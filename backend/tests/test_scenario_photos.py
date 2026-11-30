@@ -69,7 +69,9 @@ def test_photo_kind_upload_quiz_and_finish(client, question_bank, activity, cate
         assert response.status_code == 201
         sid = response.json()["session_id"]
         for _ in range(QUIZ_TURN - 1):
-            response = client.post(f"/api/elder/sessions/{sid}/turns", json={"text": "기억나요", "input_type": "CHIP"})
+            response = client.post(
+                f"/api/elder/sessions/{sid}/turns", json={"text": "네, 기억나요", "input_type": "CHIP"}
+            )
             assert response.status_code == 200
         assert response.json()["ai"]["question_type"] == expected_type
         for _ in range(MAX_TURNS - QUIZ_TURN + 1):

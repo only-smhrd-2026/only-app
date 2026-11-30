@@ -3,7 +3,7 @@
 턴 정의: AI 질문 1 + 어르신 답 1 = 1턴. sessions.turn_count = 지금까지 낸 AI 질문 수
 (만들 때 1, 최대 MAX_TURNS=5, D97 — 11/24 전 4·11/18 전 6). 그날 첫 회상 대화가 지난 대화의 이야기로 시작하면
 그 질문도 5번 안에 든다(첫 AI 턴의 fact_id — 코치에 넘기는 사진 질문 번호만 하나씩 밀린다, AI-07 D77·D79).
-생각 문제는 늘 끝에서 두 번째(QUIZ_TURN, 어제 이야기 질문도 세는 순번).
+생각 문제는 이야기가 쉬어 갈 때, 늦어도 끝에서 두 번째(QUIZ_TURN, 어제 이야기 질문도 세는 순번, D124).
 마지막(5번째) 답을 받으면 AI 가 마무리 인사(CLOSING) 를 하고 state=ENDED, end_reason=COMPLETED.
 kind=DIARY(일기 대화)는 질문 5개(DIARY_TURNS)로 끝난다. 초안·그림일기·게시는 routers/diaries.py (D36).
 kind=ALBUM(사진첩)은 질문 2개(ALBUM_TURNS)로 끝난다 (FR-ME-008).
@@ -48,6 +48,7 @@ from app.config import (
     NO_RESPONSE_END,
     OLD_PHOTO_CONF_MIN,
     PAUSE_GAP_SEC,
+    QUIZ_SHORT_WORDS,
     QUIZ_TURN,
     RUDE_END,
     SESSION_ERROR_ALERT,
@@ -153,7 +154,44 @@ def coach_context(db, room: FamilyRoom, session: TalkSession) -> coach.CoachCont
         # 분류 AI 가 본 '보이는 모습' 한 줄 (D71) — 대화에 못 쓰는 사진(usable=false)이면 넘기지 않는다.
         # 어르신이 바로잡아 주신 사진도 넘기지 않는다 — 틀렸다고 하신 짐작을 다시 꺼내지 않게 (FR-ME-009)
         scene=photo.ai_scene if photo and photo.usable is not False and not photo.elder_note else None,
+        first_today=_first_today(db, session),
     )
+
+
+def _first_today(db, session: TalkSession) -> bool:
+    """그날 먼저 시작한 회상·사진첩 대화가 없으면 True — 날짜·요일은 그 대화에서만 알려 드린다 (11/30, D124)."""
+    if session.kind not in ("MEMORY", "ALBUM"):
+        return False
+    started = session.started_at or now_kst()
+    midnight = started.astimezone(TZ).replace(hour=0, minute=0, second=0, microsecond=0)
+    earlier = db.scalar(
+        select(TalkSession.session_id)
+        .where(
+            TalkSession.room_id == session.room_id,
+            TalkSession.kind.in_(("MEMORY", "ALBUM")),
+            TalkSession.session_id != session.session_id,
+            TalkSession.started_at >= midnight,
+            TalkSession.started_at < started,
+        )
+        .limit(1)
+    )
+    return earlier is None
+
+
+def _quiz_now(session: TalkSession, turn_no: int) -> bool:
+    """생각 문제를 낼 차례인지 (FR-AI-002). 회상(MEMORY)만, 대화에 한 번.
+
+    11/30 (D124): 늘 끝에서 두 번째였던 것을 풀었다 — 두 번째 사진 질문부터 QUIZ_TURN 전까지는 어르신 직전 답이
+    아주 짧을 때(QUIZ_SHORT_WORDS 어절 이하 — 이야기가 쉬어 갈 때) 내고, 그때 못 냈으면 QUIZ_TURN 에 낸다.
+    마지막 질문은 늘 사진 이야기다 (D79).
+    """
+    if session.kind != "MEMORY" or any(t.get("question_code") for t in session.turns):
+        return False
+    if turn_no == QUIZ_TURN:
+        return True
+    said = next((t["text"] for t in reversed(session.turns) if t["speaker"] == "ELDER"), None)
+    photo_no = turn_no - _story_offset(session)  # 어제 이야기·안부 질문은 빼고 센 사진 질문 번호
+    return 2 <= photo_no and turn_no < QUIZ_TURN and said is not None and len(said.split()) <= QUIZ_SHORT_WORDS
 
 
 def _add_turn(session: TalkSession, speaker: str, text: str, **fields: Any) -> dict[str, Any]:
@@ -252,7 +290,7 @@ def _ask(
         reply, signal, private = coach.closing(ctx, turn_no - off, limit - off)
     else:
         # 문제 차례는 어제 이야기 질문도 세는 순번 — 늘 끝에서 두 번째라 마지막은 사진 이야기로 끝난다 (D79)
-        picked = quiz.pick(db, session) if session.kind == "MEMORY" and turn_no == QUIZ_TURN else None
+        picked = quiz.pick(db, session) if _quiz_now(session, turn_no) else None
         # 최대 질문 수도 넘긴다(AI 가 몇 번째인지 알고 말하게) — 사진첩 2, 오늘의 한 장 5(어제 이야기가 있으면 4)
         reply, signal, private = coach.next_question(ctx, turn_no - off, picked, limit - off)
         # 출제 기록: 은행 원문이면 그 code, AI 가 쓴 생각 문제면 GEN-유형 (D72). 마무리로 바뀐 턴은 기록 없음

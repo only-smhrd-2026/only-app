@@ -57,6 +57,8 @@ class CoachContext:
     # 일기 대화에만 (11/26): 최근 들은 이야기(story.heard — 회상 첫 질문으로 여쭌 것은 뺌)·좋아하시는 것(story.likes)
     heard: list[dict[str, str]] = field(default_factory=list)
     likes: list[str] = field(default_factory=list)
+    # 그날 첫 회상·사진첩 대화인지 (11/30, D124) — 날짜·요일은 그날 첫 대화에서만 알려 드린다 (FR-AI-003)
+    first_today: bool = True
 
 
 FALLBACK_QUESTION = CoachReply(
@@ -162,11 +164,12 @@ def _data(ctx: CoachContext, turn_no: int, closing: bool = False, max_turns: int
 def _memory_data(
     ctx: CoachContext, turn_no: int, closing: bool = False, quiz: QuizPlan | None = None, max_turns: int = MAX_TURNS
 ) -> dict[str, Any]:
-    """회상 대화용 데이터. 오늘 날짜·요일은 묻지 않고 말에 섞어 알려 주기 위해 넘긴다 (FR-AI-003)."""
+    """회상 대화용 데이터. 오늘 날짜·요일은 묻지 않고 말에 섞어 알려 주기 위해 넘긴다 (FR-AI-003).
+    그날 두 번째 대화부터는 넘기지 않는다(null) — 날마다·대화마다 같은 첫인사가 되지 않게 (11/30, D124)."""
     d = today_kst()
     quiz_data = {"type": quiz.qtype, "example": quiz.example, "recent": quiz.recent} if quiz else None
     return _data(ctx, turn_no, closing, max_turns) | {
-        "today": f"{d.month}월 {d.day}일 {WEEKDAYS[d.weekday()]}요일",
+        "today": f"{d.month}월 {d.day}일 {WEEKDAYS[d.weekday()]}요일" if ctx.first_today else None,
         "quiz": quiz_data,
     }
 
