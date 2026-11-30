@@ -7,7 +7,7 @@
  * 숫자는 서버(services/weekly_report)가 주고 문장 조각은 여기서 붙인다. 지난 주·다음 주 넘기기는 그대로.
  * 11/30 갤럭시 실사용 ⑥: 나눈 이야기 사진은 [크게] 표시 없이 작은 그림으로(겹쳐 깨져 보였음), 대화 칸 안에 리포트로.
  */
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../../api/client'
 import { MOOD_LABEL, type WeeklyOut, type WeeklyReport, type WeeklyTag, type WeeklyTrend } from '../../api/types'
@@ -261,84 +261,130 @@ function summaryOf(k: Area, r: WeeklyReport): string {
   return [checks ? `체크 ${checks}번` : '', game ? `놀이 ${game.text.replace('하셨어요', '').trim()}` : ''].filter(Boolean).join(' · ')
 }
 
-function Sub({ title, children }: { title: string; children: ReactNode }) {
-  return <div><p className="wk-sub">{title}</p>{children}</div>
+function Sub({ title, extra, children }: { title: string; extra?: ReactNode; children: ReactNode }) {
+  return <div><p className="wk-sub"><span>{title}</span>{extra}</p>{children}</div>
 }
 
 /** 비교한 앞 주 이름 — 서버는 가족방이 생긴 뒤의 앞 주를 최대 2주(WEEKLY_BASE_WEEKS)까지 견준다. trend 는 그 주들 + 이번 주 */
 const baseName = (r: WeeklyReport) => (r.talk.trend.length > 2 ? '지난 2주 평균' : '지난주')
 
-/** 지난주(또는 지난 2주 평균)와 이번 주 — 막대 두 줄 */
-function Compare({ rows, was }: { rows: [string, number | null, number | null, string][]; was: string }) {
-  const shown = rows.filter((row): row is [string, number, number, string] => row[1] !== null && row[2] !== null)
-  if (!shown.length) return null
+const fmt = (v: number) => String(Math.round(v * 10) / 10)
+const avg = (vs: number[]) => vs.reduce((s, v) => s + v, 0) / vs.length
+
+// 요일별 대화량 색 띠 — 꿀 노랑 한 색 4단계(적음 → 많음). 정확한 횟수보다 '어느 날 많았고 없었나'를 본다 (시안 11/30)
+const HEAT = ['#F5E2A8', '#ECC765', '#D49B1C', '#9A6700']
+
+function Ramp() {
+  return <span className="wk-ramp" aria-hidden="true">적음{HEAT.map((c) => <i key={c} style={{ background: c }} />)}많음</span>
+}
+
+/** 요일 7칸 — 많이 말씀하신 날일수록 진하다. 칸을 누르면(포커스) 횟수 */
+function Heat({ perDay }: { perDay: number[] }) {
+  const most = Math.max(1, ...perDay)
   return (
-    <div>
-      <div className="wk-cmpkey"><span>{was}</span><span>이번 주</span></div>
-      <div className="wk-cmp">
-        {shown.map(([name, was, now, unit]) => {
-          const max = Math.max(was, now, 1)
-          return (
-            <div key={name}>
-              <span>{name}</span>
-              <div className="wk-pair">
-                <i className="was" style={{ width: `${(was / max) * 100}%` }} /><span>{was}{unit}</span>
-                <i className="now" style={{ width: `${(now / max) * 100}%` }} /><span className="n">{now}{unit}</span>
-              </div>
-            </div>
-          )
-        })}
-      </div>
+    <ol className="wk-heat">
+      {perDay.map((n, i) => {
+        const tip = `${DAYS[i]}요일 ${n ? `${n}번 말씀` : '대화 없음'}`
+        const lv = n ? Math.ceil((n / most) * HEAT.length) : 0
+        return (
+          <li key={DAYS[i]} tabIndex={0} data-tip={tip} aria-label={tip}>
+            <i className={lv ? undefined : 'z'} style={lv ? { background: HEAT[lv - 1] } : undefined} />
+            <span aria-hidden="true">{DAYS[i]}</span>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+/** 숫자 카드 — 이번 주 값과 비교 기준 값. 10% 넘게 다르면 ▲▼ 만(판단하는 말은 칸 표시가 한다) */
+function Stat({ label, now, was, unit, base }: { label: string; now: number | null; was: number | null; unit: string; base: string }) {
+  const up = now !== null && was !== null && now > was
+  const moved = now !== null && was !== null && Math.abs(now - was) / Math.max(was, 1) >= 0.1
+  return (
+    <div className="wk-stat">
+      <span>{label}</span>
+      <strong>
+        {now === null ? '–' : fmt(now)}<small>{unit}</small>
+        {moved && <em aria-label={up ? '늘었어요' : '줄었어요'}>{up ? '▲' : '▼'}</em>}
+      </strong>
+      {/* 비교할 앞 주가 없으면 '다음 주부터 비교해 드려요'는 제목 옆 한 곳에만 */}
+      {was !== null && <p>{base} {fmt(was)}{unit}</p>}
     </div>
   )
 }
 
-/** 몇 주 흐름 — 막대 (이번 주 진하게). 값이 없는 주는 '–' */
-function Trend({ trend, week, unit, label }: { trend: WeeklyTrend; week: string; unit: string; label: string }) {
-  const max = Math.max(1, ...trend.map((t) => t.value ?? 0))
+/** 주별 흐름 꺾은선 — 마지막 점이 보는 주(진하게), 점선은 비교 기준(앞 주 최대 2주 평균). 기록 없는 주에서는 선을 끊는다 */
+function Line({ trend, label }: { trend: WeeklyTrend; label: string }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [w, setW] = useState(0)
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    const ro = new ResizeObserver(() => setW(el.clientWidth))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  const n = trend.length
+  const vals = trend.map((t) => t.value)
+  const prior = vals.slice(Math.max(0, n - 3), n - 1)
+  const base = prior.length && prior.every((v) => v !== null) ? avg(prior as number[]) : null
+  const H = 112, L = 24, T = 22, B = 22
+  const R = base === null ? 24 : 58
+  const top = Math.max(1, base ?? 0, ...vals.map((v) => v ?? 0)) * 1.25
+  const x = (i: number) => (n === 1 ? (L + w - R) / 2 : L + (i * (w - L - R)) / (n - 1))
+  const y = (v: number) => T + (H - T - B) * (1 - v / top)
+  const runs: string[][] = [[]]
+  vals.forEach((v, i) => (v === null ? runs.push([]) : runs[runs.length - 1].push(`${x(i)},${y(v)}`)))
+  const said = trend.map((t) => `${md(t.week_start)} ${t.value === null ? '기록 없음' : fmt(t.value)}`).join(', ')
   return (
-    <ol className="wk-weeks" aria-label={label}>
-      {trend.map((t) => (
-        <li key={t.week_start} className={t.week_start === week ? 'sel' : undefined}
-          aria-label={`${md(t.week_start)} 주, ${t.value === null ? '기록 없음' : t.value + unit}`}>
-          <span aria-hidden="true">{t.value ?? '–'}</span>
-          <span className="bars" aria-hidden="true"><span style={{ height: `${((t.value ?? 0) / max) * 44}px` }} /></span>
-          <span aria-hidden="true">{md(t.week_start)}</span>
-        </li>
-      ))}
-    </ol>
+    <div ref={box} className="wk-line">
+        {w > 0 && (
+          <svg viewBox={`0 0 ${w} ${H}`} role="img" aria-label={`${label}: ${said}`}>
+            {base !== null && (
+              <>
+                <line x1={L - 10} x2={w - R + 6} y1={y(base)} y2={y(base)} className="ref" />
+                <text x={w - R + 10} y={y(base) + 4} className="lab">{prior.length === 2 ? '2주 평균' : '지난주'}</text>
+              </>
+            )}
+            {runs.filter((r) => r.length > 1).map((r) => <polyline key={r[0]} points={r.join(' ')} className="path" />)}
+            {trend.map((t, i) => {
+              const on = i === n - 1
+              return (
+                <g key={t.week_start} className={on ? 'on' : undefined}>
+                  {t.value !== null && (
+                    <>
+                      <circle cx={x(i)} cy={y(t.value)} r={on ? 6 : 4} />
+                      <text x={x(i)} y={y(t.value) - 11} className="val">{fmt(t.value)}</text>
+                    </>
+                  )}
+                  <text x={x(i)} y={H - 4} className="week">{md(t.week_start)}</text>
+                </g>
+              )
+            })}
+          </svg>
+        )}
+    </div>
   )
 }
 
 function detailOf(k: Area, data: WeeklyOut): ReactNode {
   const r = data.report
   if (k === 'talk') {
-    const most = Math.max(1, ...r.talk.per_day)
     return (
       <>
-        <Sub title="요일별 대화량">
-          <ol className="wk-strip">
-            {r.talk.per_day.map((n, i) => (
-              <li key={DAYS[i]} aria-label={`${DAYS[i]}요일 ${n ? `${n}마디` : '이야기 없음'}`}>
-                <span className="bar" aria-hidden="true"><span style={{ height: `${(n / most) * 100}%` }} /></span>
-                <span aria-hidden="true">{DAYS[i]}</span>
-              </li>
-            ))}
-          </ol>
-        </Sub>
-        {r.talk.cmp && (
-          <Compare rows={[
-            ['대화한 날', r.talk.cmp.days[0], r.talk.cmp.days[1], '일'],
-            ['평균 대답 길이', r.talk.cmp.words[0], r.talk.cmp.words[1], '단어'],
-          ]} was={baseName(r)} />
-        )}
+        <Sub title="요일별 대화량" extra={<Ramp />}><Heat perDay={r.talk.per_day} /></Sub>
+        <div className="wk-stats">
+          <Stat label="대화한 날" now={r.talk.days} was={r.talk.cmp?.days[0] ?? null} unit="일" base={baseName(r)} />
+          <Stat label="평균 대답 길이" now={r.talk.avg_words} was={r.talk.cmp?.words[0] ?? null} unit="단어" base={baseName(r)} />
+        </div>
         {r.keywords.length > 0 && (
           <Sub title="자주 나온 이야기"><div className="wk-chips">{r.keywords.map((w) => <span key={w}>{w}</span>)}</div></Sub>
         )}
         {/* 평균 대답 길이 = 어르신이 한 번 말씀하실 때 띄어쓰기 덩어리(어절) 평균 — 가족에게는 '단어'로 (avg_words) */}
         {r.talk.trend.length > 0 && (
-          <Sub title={`${r.talk.trend.length}주 · 평균 대답 길이 (단어)`}>
-            <Trend trend={r.talk.trend} week={data.week_start} unit="단어" label="주마다 평균 대답 길이" />
+          <Sub title="주별 평균 대답 길이" extra={<small className="wk-unit">단어</small>}>
+            <Line trend={r.talk.trend} label="주별 평균 대답 길이" />
           </Sub>
         )}
         {data.qa_list.length > 0 && (
@@ -374,13 +420,13 @@ function detailOf(k: Area, data: WeeklyOut): ReactNode {
             ))}
           </ol>
         </Sub>
-        {r.diary.cmp && <Compare rows={[['일기 쓴 날', r.diary.cmp[0], r.diary.cmp[1], '일']]} was={baseName(r)} />}
-        {r.diary.count > 0 && (
-          <Sub title="가족 반응"><div className="wk-chips"><span>가족 ♡ {r.diary.hearts} · 댓글 {r.diary.replies}</span></div></Sub>
-        )}
+        <div className="wk-stats">
+          <Stat label="일기 쓴 날" now={r.diary.moods.filter(Boolean).length} was={r.diary.cmp?.[0] ?? null} unit="일" base={baseName(r)} />
+          <div className="wk-stat"><span>가족 반응</span><strong>♡ {r.diary.hearts}</strong><p>댓글 {r.diary.replies}개</p></div>
+        </div>
         {r.diary.trend.length > 0 && (
-          <Sub title={`${r.diary.trend.length}주 · 기분 좋았던 날`}>
-            <Trend trend={r.diary.trend} week={data.week_start} unit="일" label="주마다 기분 좋았던 날" />
+          <Sub title="주별 기분 좋았던 날" extra={<small className="wk-unit">일</small>}>
+            <Line trend={r.diary.trend} label="주별 기분 좋았던 날" />
           </Sub>
         )}
         <Link className="wk-go" to="/"><span>가족 홈에서 일기 보기</span><FamIcon name="chevRight" /></Link>

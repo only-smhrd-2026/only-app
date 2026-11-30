@@ -66,38 +66,49 @@
 .wk-area.open .wk-chev { transform:rotate(180deg); }
 .wk-more { display:grid; gap:14px; padding:2px 14px 16px; color:var(--ink2); font-size:14px; }
 .wk-more p { margin:0; }
-.wk-more .wk-sub { margin:0 0 6px; color:var(--ink); font-size:13px; font-weight:700; }
+.wk-more .wk-sub { display:flex; justify-content:space-between; align-items:center; gap:8px; margin:0 0 6px; color:var(--ink); font-size:13px; font-weight:700; }
 
-/* 요일 띠 (이야기 양 막대 · 기분 얼굴) */
+/* 요일 띠 (기분 얼굴) */
 .wk-strip { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); margin:0; padding:10px 4px 6px; border-radius:12px; background:var(--bg); list-style:none; }
 .wk-strip li { display:grid; justify-items:center; gap:5px; color:var(--ink3); font-size:12px; }
 .wk-strip .elder-ic { display:block; width:26px; height:26px; }
-.wk-strip .bar { display:flex; align-items:flex-end; width:10px; height:32px; overflow:hidden; border-radius:5px; background:var(--bg2); }
-.wk-strip .bar span { width:100%; border-radius:5px; background:var(--lip); }
 
-/* 지난 2주 평균 vs 이번 주 */
-.wk-cmpkey { display:flex; gap:12px; margin-bottom:8px; color:var(--ink3); font-size:12px; }
-.wk-cmpkey span::before { content:''; display:inline-block; width:10px; height:10px; margin-right:4px; border-radius:50%; background:#DDD5C9; vertical-align:-1px; }
-.wk-cmpkey span + span::before { background:var(--lip); }
-.wk-cmp { display:grid; gap:10px; }
-.wk-cmp > div > span { display:block; margin-bottom:3px; color:var(--ink); font-size:13px; }
-.wk-pair { display:grid; grid-template-columns:minmax(0,1fr) 52px; align-items:center; gap:3px 8px; font-size:13px; }
-.wk-pair i { display:block; height:8px; border-radius:4px; }
-.wk-pair .was { background:#DDD5C9; }
-.wk-pair .now { background:var(--lip); }
-.wk-pair span { text-align:right; white-space:nowrap; }
-.wk-pair span.n { color:var(--ink); font-weight:700; }
 
 .wk-chips { display:flex; flex-wrap:wrap; gap:6px; }
 .wk-chips span { padding:4px 10px; border-radius:999px; background:var(--bg); color:var(--ink); font-size:13px; }
 
-/* 몇 주 흐름 */
-.wk-weeks { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:4px; margin:0; padding:0; list-style:none; }
-.wk-weeks li { display:grid; justify-items:center; gap:3px; padding:6px 0 4px; border-radius:10px; color:var(--ink3); font-size:12px; }
-.wk-weeks li.sel { background:var(--bg); color:var(--ink); font-weight:700; }
-.wk-weeks .bars { display:flex; align-items:flex-end; height:44px; }
-.wk-weeks .bars span { display:block; width:16px; border-radius:5px 5px 2px 2px; background:#E9CF8A; }
-.wk-weeks li.sel .bars span { background:var(--lip); }
+
+/* 요일별 대화량 색 띠 · 숫자 카드 · 주별 꺾은선 (11/30 시안) */
+.wk-ramp { display:inline-flex; align-items:center; gap:3px; color:var(--ink3); font-size:11px; font-weight:400; }
+.wk-ramp i { display:inline-block; width:10px; height:10px; border-radius:3px; }
+.wk-unit { color:var(--ink3); font-size:11px; font-weight:400; }
+.wk-heat { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; margin:0; padding:0; list-style:none; }
+.wk-heat li { position:relative; display:grid; justify-items:center; gap:4px; color:var(--ink3); font-size:12px; outline:none; }
+.wk-heat i { display:block; width:100%; height:30px; border-radius:8px; }
+.wk-heat i.z { border:1.5px dashed #D8CDBD; }
+.wk-heat li:focus-visible i { box-shadow:0 0 0 2px var(--focus); }
+.wk-heat li:hover::after, .wk-heat li:focus::after { content:attr(data-tip); position:absolute; bottom:calc(100% + 4px); left:50%; z-index:2; transform:translateX(-50%); padding:4px 8px; border-radius:8px; background:var(--ink); color:#fff; font-size:12px; white-space:nowrap; }
+.wk-heat li:first-child:hover::after, .wk-heat li:first-child:focus::after { left:0; transform:none; }
+.wk-heat li:last-child:hover::after, .wk-heat li:last-child:focus::after { right:0; left:auto; transform:none; }
+.wk-stats { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.wk-stat { display:grid; gap:1px; padding:10px 12px; border-radius:12px; background:var(--bg); }
+.wk-stat span { color:var(--ink2); font-size:13px; }
+.wk-stat strong { color:var(--ink); font-size:24px; line-height:1.2; letter-spacing:-.02em; white-space:nowrap; }
+.wk-stat strong small { margin-left:1px; font-size:15px; }
+.wk-stat strong em { margin-left:5px; color:var(--ink3); font-size:14px; font-style:normal; }
+.wk-more .wk-stat p { color:var(--ink3); font-size:12px; }
+.wk-line { position:relative; height:112px; }
+.wk-line svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+.wk-line .ref { stroke:var(--edge); stroke-width:1.5; stroke-dasharray:3 4; }
+.wk-line .path { fill:none; stroke:var(--edge); stroke-width:2; stroke-linejoin:round; }
+.wk-line circle { fill:var(--surf); stroke:var(--edge); stroke-width:2; }
+.wk-line .on circle { fill:var(--lip); stroke:var(--lip); }
+.wk-line text { text-anchor:middle; font-size:12px; fill:var(--ink2); }
+.wk-line .val { paint-order:stroke; stroke:var(--surf); stroke-width:4px; }
+.wk-line .on .val { fill:var(--ink); font-weight:800; }
+.wk-line .week { font-size:11px; fill:var(--ink3); }
+.wk-line .on .week { fill:var(--ink); font-weight:700; }
+.wk-line .lab { text-anchor:start; font-size:11px; fill:var(--ink3); }
 
 /* 목록 (가족 소식·사진첩) */
 .wk-list { display:grid; gap:2px; margin:0; padding:0; list-style:none; }
