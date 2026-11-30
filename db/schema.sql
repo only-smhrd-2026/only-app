@@ -272,6 +272,8 @@ CREATE TABLE weekly_summaries (
     generated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     published_at TIMESTAMPTZ,
     model_version VARCHAR(30) NOT NULL,
+    -- 주간 AI 가 같이 만든 것 (11/30 주간 이야기 A안, D123): {level, headline, story, keywords[], asks[]}. NULL = 예전 주·AI 실패
+    report JSONB,
     CONSTRAINT uq_weekly_summaries_room_id_week_start UNIQUE (room_id, week_start)
 );
 
@@ -286,7 +288,8 @@ CREATE TABLE notifications (
         'NO_RECORD_2D', 'PERMISSION_OFF',
         'SESSION_ERROR_3X', 'TTS_ERROR', 'PICK_SKIPPED_2X',       -- S11 가족 알림 3종 추가
         'MOOD_URGENT', 'MOOD_LOW_2D',                             -- D55 마음 알림: 위급 표현 1번 → 바로, 기운 없는 날 7일 중 2일 → 주 1건
-        'ELDER_REPLY', 'URGENT_MISSED')),                         -- 11/23 어르신 말로 답하기 · 급한 알림 '안 받으세요'
+        'ELDER_REPLY', 'URGENT_MISSED',                           -- 11/23 어르신 말로 답하기 · 급한 알림 '안 받으세요'
+        'ASK_ANSWERED')),                                         -- 11/30 심심이가 여쭤보기 답 (D123)
     title VARCHAR(60) NOT NULL,
     body VARCHAR(200),
     link_screen VARCHAR(30),
@@ -363,3 +366,17 @@ CREATE TABLE care_days (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT uq_care_days_room_id_care_date UNIQUE (room_id, care_date)
 );
+
+-- 17. 심심이가 여쭤보기 (11/30 주간 이야기 A안, D123). 가족이 주간 '이렇게 여쭤보세요' 질문 하나를 고르면
+-- 그 방의 다음 회상·잡담 대화 첫 질문으로 한 번 여쭙고, 어르신 첫 답을 적어 가족에게 알린다. 방마다 기다리는 질문은 1개
+CREATE TABLE family_asks (
+    ask_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    room_id BIGINT NOT NULL REFERENCES family_rooms(room_id),
+    user_id BIGINT NOT NULL REFERENCES users(user_id),             -- 부탁한 가족
+    question VARCHAR(60) NOT NULL,                                 -- 주간 report.asks 중 하나 그대로
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    session_id UUID REFERENCES sessions(session_id),               -- 여쭌 대화. NULL = 아직 기다림
+    answer VARCHAR(120),                                           -- 어르신 첫 답 (비밀 부탁 대화면 적지 않음)
+    answered_at TIMESTAMPTZ
+);
+CREATE UNIQUE INDEX uq_family_asks_room_waiting ON family_asks(room_id) WHERE session_id IS NULL;

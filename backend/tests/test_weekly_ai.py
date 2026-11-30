@@ -185,6 +185,7 @@ def test_model_gets_only_question_and_answer_pairs(client, monkeypatch):
     assert (prompt_name, schema) == ("weekly_summary", WeeklyCards)
     assert data == {
         "elder_honorific": "할머니",
+        "state": {"level": "calm", "line": "평소처럼 잘 지내셨어요."},  # 맨 위 신호는 코드가 정해 준다 (D123)
         "pairs": [{"ref": "a1", "question": "누구랑 가셨어요?", "said": "큰오빠랑 둘이 갔지"}],
     }
     assert "말하지 마" not in json.dumps(data, ensure_ascii=False)

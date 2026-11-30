@@ -1,0 +1,402 @@
+"""주간 이야기 A안 리포트 (11/30, D123) — 맨 위 신호·결론 한 줄·심심이가 한 일 + 할머니 홈과 같은 칸 5개.
+
+저장하지 않고 읽을 때 계산한다(services/weekly.changes 와 같은 방법) — 지난 주를 볼 때도 그 주 기준이다.
+신호는 코드가 정한다(AI 아님). 결론 한 줄·요약·낱말·여쭐 질문은 일요일 주간 AI 가 만든 것(weekly_summaries.report)을
+쓰고, 그때 본 신호와 지금 신호가 다르거나 없으면 규칙 문장을 쓴다.
+칸: 심심이와 대화(오늘 사진 MEMORY + 잡담 CHAT) · 일기 · 가족 소식 · 사진첩(ALBUM) · 내 마음.
+한 대화를 두 칸에서 세지 않는다.
+비교 기준은 바로 앞 WEEKLY_BASE_WEEKS(2)주 — 그 주들이 가족방이 생긴 뒤일 때만.
+어르신이 하신 말 원문은 넣지 않는다(여쭤보기 답은 가족이 부탁한 것이라 예외, D123). 점수도 넣지 않는다 (NFR-DE-003).
+"""
+
+from collections import Counter
+from datetime import date, datetime, time, timedelta
+from typing import Any
+
+from sqlalchemy import select
+
+from app.config import (
+    TZ,
+    WEEKLY_BASE_WEEKS,
+    WEEKLY_DAYS_GAP,
+    WEEKLY_HOUR,
+    WEEKLY_MOOD_LOW_DAYS,
+    WEEKLY_TALK_SHORT,
+    today_kst,
+)
+from app.models import (
+    ELDER_SPOKE,
+    CareDay,
+    Diary,
+    FamilyAsk,
+    FamilyRoom,
+    MoodCheck,
+    Notification,
+    Photo,
+    TalkSession,
+    UrgentAlert,
+    WeeklySummary,
+)
+from app.routers.diaries import _member_names
+from app.routers.mood import LEVELS, RESULTS
+from app.services.care import ASK_NAMES
+
+TREND_WEEKS = 6  # 6주 흐름 (말 길이·좋았던 날)
+MOOD_CARE_DAYS = 3  # 속상·쓸쓸한 날이 이만큼이면 '살펴봐요' (WEEKLY_MOOD_LOW_DAYS 2일은 '지켜봐요')
+SAME_WORRY = 2  # 같은 걱정(돌봄 일지 주제)을 이만큼 들은 주는 '지켜봐요'
+DAYS = "월화수목금토일"
+# 결론 한 줄의 규칙 문장 — AI 문장이 없거나 신호가 바뀌었을 때 (reasons 맨 앞 것)
+TOPIC_LINE = {
+    "SLEEP": "잠을 잘 못 주무신대요.",
+    "APPETITE": "입맛이 없으시대요.",
+    "LONELY": "쓸쓸하시대요.",
+    "ENERGY": "기운이 없으시대요.",
+    "INTEREST": "요즘 재미가 없으시대요.",
+    "MOOD": "마음이 가라앉으셨대요.",
+}
+LINES = {
+    "BODY": "몸이 불편하다고 하신 날이 있었어요.",
+    "RISK": "힘든 말씀을 하신 날이 있었어요.",
+    "CHECK_HARD": "마음 체크에서 많이 힘드신 것 같았어요.",
+    "MOOD_LOW": "속상하거나 쓸쓸한 날이 많았어요.",
+    "TALK_SHORT": "말씀이 평소보다 짧아지셨어요.",
+    "TALK_FEWER": "이야기 나눈 날이 줄었어요.",
+}
+CALM_LINE = "평소처럼 잘 지내셨어요."
+CHECK_NAME = {
+    "PHQ8": "마음 체크",
+    "PHQ9": "마음 체크",
+    "UCLA3": "외로움 체크",
+    "GAD7": "걱정 체크",
+    "SMCQ": "기억력 체크",
+}
+SAID = {"OK": "괜찮다고 하셨어요", "SAME": "여전하시대요", "DENY": "그런 적 없다고 하셨어요"}  # 안부에 하신 답
+NOTICE_DID = {"MOOD_LOW_2D": "가족께 안부 전화 알림을 보냈어요", "NO_RECORD_2D": "기록이 없어 가족께 알렸어요"}
+
+
+def bounds(week: date) -> tuple[datetime, datetime]:
+    """집계 창 — 앞 일요일 19시 ~ 그 주 일요일 19시 (D19, services/weekly.window 와 같다)."""
+    end = datetime.combine(week + timedelta(days=6), time(WEEKLY_HOUR), tzinfo=TZ)
+    return end - timedelta(days=7), end
+
+
+def _day(at: datetime, week: date) -> int:
+    """그 주 월요일부터 며칠째(0~6). 창이 앞 일요일 19시부터라 그 저녁은 월요일(0)로 센다."""
+    return min(max((at.astimezone(TZ).date() - week).days, 0), 6)
+
+
+def _talk(db, room_id: int, week: date) -> dict[str, Any]:
+    """심심이와 대화 칸 — 오늘 사진(MEMORY)·잡담(CHAT). 비밀 부탁 대화는 이야기한 날·양으로만 센다 (D55 ③)."""
+    start, end = bounds(week)
+    rows = db.scalars(
+        select(TalkSession).where(
+            TalkSession.room_id == room_id,
+            TalkSession.kind.in_(("MEMORY", "CHAT")),
+            TalkSession.started_at >= start,
+            TalkSession.started_at < end,
+            ELDER_SPOKE,
+        )
+    ).all()
+    per_day, words, turns = [0] * 7, 0, 0
+    for s in rows:
+        said = [t for t in s.turns if t.get("speaker") == "ELDER"]
+        per_day[_day(s.started_at, week)] += len(said)
+        if not s.private_flag:
+            turns += len(said)
+            words += sum(len(t.get("text", "").split()) for t in said)
+    return {
+        "sessions": len(rows),
+        "days": len({_day(s.started_at, week) for s in rows}),
+        "per_day": per_day,  # 요일별 어르신 말 수 — 화면이 막대 높이로
+        "avg_words": round(words / turns, 1) if turns else None,  # 한 번에 하신 말(어절)
+        "photos": len({s.photo_id for s in rows if s.photo_id}),
+    }
+
+
+def _diaries(db, room_id: int, week: date, author: str) -> list[Diary]:
+    start, end = bounds(week)
+    return db.scalars(
+        select(Diary)
+        .where(
+            Diary.room_id == room_id,
+            Diary.author_type == author,
+            Diary.status == "POSTED",
+            Diary.posted_at >= start,
+            Diary.posted_at < end,
+        )
+        .order_by(Diary.posted_at, Diary.diary_id)
+    ).all()
+
+
+def _moods(diaries: list[Diary], week: date) -> list[str | None]:
+    """요일별 일기 기분 — 하루에 여러 편이면 마지막 것 (services/weekly.build 와 같다)."""
+    out: list[str | None] = [None] * 7
+    for d in diaries:
+        out[_day(d.posted_at, week)] = d.mood
+    return out
+
+
+def _avg(values: list[float]) -> float:
+    return round(sum(values) / len(values), 1)
+
+
+def _tag(tone: str, text: str) -> dict[str, str]:
+    return {"tone": tone, "text": text}
+
+
+def signal(db, room_id: int, week: date) -> dict[str, Any]:
+    """맨 위 신호 (코드가 정함) — {level, line(규칙 문장), tags(칸 표시), talks, diaries, has_base}.
+
+    살펴봐요(care): 급한 알림 · 마음 체크 '많이 힘드신' · 속상·쓸쓸 3일 이상
+    지켜봐요(watch): 같은 걱정 2번 이상 · 말 길이가 지난 2주의 70% 미만 · 이야기 한 날 2일 이상 줄어듦 · 속상·쓸쓸 2일
+    """
+    room = db.get(FamilyRoom, room_id)
+    start, end = bounds(week)
+    born = room.created_at.astimezone(TZ).date()
+    weeks = [week - timedelta(weeks=n) for n in range(TREND_WEEKS - 1, -1, -1)]
+    # 가족방이 생기기 전 주는 흐름·비교에 넣지 않는다 (보는 주는 늘 넣는다)
+    weeks = [w for w in weeks if w == week or w + timedelta(days=6) >= born]
+    talks = {w: _talk(db, room_id, w) for w in weeks}
+    diaries = {w: _diaries(db, room_id, w, "ELDER") for w in weeks}
+    base = [week - timedelta(weeks=n) for n in range(1, WEEKLY_BASE_WEEKS + 1)]
+    has_base = all(w in talks for w in base)
+    talk, moods = talks[week], _moods(diaries[week], week)
+    reasons: list[tuple[str, str]] = []  # (level, 규칙 문장 열쇠) — 위에 쌓인 것이 결론 한 줄
+    tags: dict[str, dict[str, str]] = {}
+
+    kinds = db.scalars(
+        select(UrgentAlert.kind).where(
+            UrgentAlert.room_id == room_id, UrgentAlert.created_at >= start, UrgentAlert.created_at < end
+        )
+    ).all()
+    reasons += [("care", k) for k, a in (("BODY", "BODY"), ("RISK", "MOOD")) if a in kinds]
+    hard = db.scalar(
+        select(MoodCheck.check_id).where(
+            MoodCheck.room_id == room_id,
+            MoodCheck.kind.in_(("PHQ8", "PHQ9")),
+            MoodCheck.level == "HARD",
+            MoodCheck.check_date >= week,
+            MoodCheck.check_date <= week + timedelta(days=6),
+        )
+    )
+    if hard:
+        reasons.append(("care", "CHECK_HARD"))
+        tags["mind"] = _tag("care", "많이 힘드신 것 같아요")
+    low = sum(m in ("UPSET", "LONELY") for m in moods)
+    if low >= MOOD_CARE_DAYS:
+        reasons.append(("care", "MOOD_LOW"))
+        tags["diary"] = _tag("care", "속상한 날이 많아요")
+    elif low >= WEEKLY_MOOD_LOW_DAYS:
+        reasons.append(("watch", "MOOD_LOW"))
+        tags["diary"] = _tag("watch", f"속상한 날이 {low}일이에요")
+    topics = Counter(
+        db.scalars(
+            select(CareDay.topic).where(
+                CareDay.room_id == room_id,
+                CareDay.care_date >= week,
+                CareDay.care_date <= week + timedelta(days=6),
+                CareDay.topic.is_not(None),
+            )
+        ).all()
+    )
+    worry = next((t for t, n in topics.most_common() if n >= SAME_WORRY), None)
+    if worry:
+        reasons.append(("watch", f"TOPIC:{worry}"))
+    if has_base:
+        was_days = _avg([talks[w]["days"] for w in base])
+        lens = [talks[w]["avg_words"] for w in base if talks[w]["avg_words"]]
+        was_len = _avg(lens) if len(lens) == len(base) else None
+        if was_len and talk["avg_words"] and talk["avg_words"] < was_len * WEEKLY_TALK_SHORT:
+            reasons.append(("watch", "TALK_SHORT"))
+            tags["talk"] = _tag("watch", "말이 짧아졌어요")
+        if was_days - talk["days"] >= WEEKLY_DAYS_GAP:
+            reasons.append(("watch", "TALK_FEWER"))
+            tags.setdefault("talk", _tag("watch", f"이야기 {round(was_days - talk['days'])}일 줄었어요"))
+    # 살펴봐요 이유를 결론 한 줄로 먼저 — 쌓인 순서는 위급·마음 체크·기분·걱정·대화
+    reasons.sort(key=lambda r: r[0] != "care")
+    level = reasons[0][0] if reasons else "calm"
+    key = reasons[0][1] if reasons else None
+    line = CALM_LINE if key is None else TOPIC_LINE[key[6:]] if key.startswith("TOPIC:") else LINES[key]
+    return {
+        "level": level,
+        "line": line,
+        "tags": tags,
+        "weeks": weeks,
+        "talks": talks,
+        "diaries": diaries,
+        "base": base if has_base else None,
+    }
+
+
+def build(db, row: WeeklySummary, latest: bool) -> dict[str, Any]:
+    """WeeklyOut.report — 화면 WEEKLY_001 이 그대로 그린다. 숫자만 주고 칸 이름·단위는 화면이 붙인다.
+
+    latest = 가장 최근 주 — 기다리는 여쭤보기·오늘 할 안부(예정)를 함께 싣는다.
+    """
+    room_id, week = row.room_id, row.week_start
+    sig = signal(db, room_id, week)
+    talks, diaries, base, weeks, tags = sig["talks"], sig["diaries"], sig["base"], sig["weeks"], sig["tags"]
+    talk, mine = talks[week], diaries[week]
+    moods = _moods(mine, week)
+    saved = row.report or {}
+    # AI 한 줄은 그때 본 신호와 같을 때만 — 늦게 들어온 일기로 신호가 바뀌면 규칙 문장
+    headline = saved.get("headline") if saved.get("level") == sig["level"] and saved.get("headline") else sig["line"]
+    names = _member_names(db, room_id)
+
+    news = [
+        {"who": names.get(d.author_user_id, "가족"), "text": d.body[:18], "heard": d.elder_read_at is not None}
+        for d in _diaries(db, room_id, week, "FAMILY")
+    ]
+    heard = sum(n["heard"] for n in news)
+    if news and heard * 2 < len(news):
+        tags["news"] = _tag("watch", "덜 들으셨어요")
+
+    start, end = bounds(week)
+    albums = db.scalars(
+        select(TalkSession)
+        .where(
+            TalkSession.room_id == room_id,
+            TalkSession.kind == "ALBUM",
+            TalkSession.started_at >= start,
+            TalkSession.started_at < end,
+            ELDER_SPOKE,
+        )
+        .order_by(TalkSession.started_at)
+    ).all()
+    pids = {a.photo_id for a in albums if a.photo_id}
+    photos = {p.photo_id: p for p in db.scalars(select(Photo).where(Photo.photo_id.in_(pids)))} if pids else {}
+
+    def photo_name(pid: int | None) -> str:
+        p = photos.get(pid)
+        if p is None:
+            return "사진"
+        year = p.taken_at.year if p.taken_at else p.taken_year
+        return f"{f'{year} ' if year else ''}{p.caption or '옛날 사진'}"[:24]
+
+    album = [
+        {
+            "title": photo_name(a.photo_id),
+            "minutes": max(1, round((a.ended_at - a.started_at).total_seconds() / 60)) if a.ended_at else None,
+        }
+        for a in albums
+    ]
+
+    # 내 마음 — 체크 결과는 얼굴과 말로만 (11/23, 점수 없음). 기억력 놀이는 횟수만
+    checks = db.scalars(
+        select(MoodCheck)
+        .where(
+            MoodCheck.room_id == room_id,
+            MoodCheck.check_date >= week,
+            MoodCheck.check_date <= week + timedelta(days=6),
+        )
+        .order_by(MoodCheck.check_date, MoodCheck.check_id)
+    ).all()
+    mind = []
+    for c in checks:
+        if c.kind == "MEMGAME":
+            continue
+        face, title, _ = RESULTS["PHQ" if c.kind.startswith("PHQ") else c.kind][LEVELS.index(c.level)]
+        mind.append({"face": face, "name": CHECK_NAME[c.kind], "text": title, "date": c.check_date.isoformat()})
+    games = sum(c.kind == "MEMGAME" for c in checks)
+    if games:
+        mind.append({"face": "🧩", "name": "기억력 놀이", "text": f"{games}번 하셨어요", "date": None})
+
+    return {
+        "level": sig["level"],
+        "headline": headline,
+        "story": saved.get("story") or None,
+        "keywords": saved.get("keywords") or [],
+        "asks": saved.get("asks") or [],
+        "log": _did(db, room_id, week, names, latest),
+        "pending_ask": _waiting(db, room_id, names) if latest else None,
+        "talk": {
+            **talk,
+            "cmp": {
+                "days": [_avg([talks[w]["days"] for w in base]), talk["days"]],
+                "words": [
+                    _avg([talks[w]["avg_words"] for w in base]) if all(talks[w]["avg_words"] for w in base) else None,
+                    talk["avg_words"],
+                ],
+            }
+            if base
+            else None,
+            "trend": [{"week_start": w.isoformat(), "value": talks[w]["avg_words"]} for w in weeks],
+            "tag": tags.get("talk"),
+        },
+        "diary": {
+            "count": len(mine),
+            "moods": moods,
+            "good_days": moods.count("GOOD"),
+            "cmp": [_avg([7 - _moods(diaries[w], w).count(None) for w in base]), 7 - moods.count(None)]
+            if base
+            else None,
+            "hearts": sum(r.get("kind") != "REPLY" for d in mine for r in d.reactions),
+            "replies": sum(r.get("kind") == "REPLY" for d in mine for r in d.reactions),
+            "trend": [{"week_start": w.isoformat(), "value": _moods(diaries[w], w).count("GOOD")} for w in weeks],
+            "tag": tags.get("diary"),
+        },
+        "news": {"items": news, "heard": heard, "tag": tags.get("news")},
+        "album": {"items": album},
+        "mind": {"items": mind, "tag": tags.get("mind")},
+    }
+
+
+def _waiting(db, room_id: int, names: dict[int, str]) -> dict[str, str] | None:
+    """아직 여쭙지 않은 부탁 질문 (방마다 1개, uq_family_asks_room_waiting)."""
+    ask = db.scalar(select(FamilyAsk).where(FamilyAsk.room_id == room_id, FamilyAsk.session_id.is_(None)))
+    return {"question": ask.question, "who": names.get(ask.user_id, "가족")} if ask else None
+
+
+def _did(db, room_id: int, week: date, names: dict[int, str], latest: bool) -> list[dict[str, Any]]:
+    """이번 주 심심이가 한 일 — 여쭌 안부와 답, 가족께 간 알림, 부탁받은 질문. 가장 최근 주면 할 일(예정)도."""
+    start, end = bounds(week)
+    out: list[tuple[datetime, str, bool]] = []
+    for c in db.scalars(
+        select(CareDay).where(CareDay.room_id == room_id, CareDay.asked_at >= start, CareDay.asked_at < end)
+    ):
+        said = f" · {SAID[c.reaction]}" if c.reaction in SAID else ""
+        out.append((c.asked_at, f"{ASK_NAMES[c.topic]} 안부를 여쭸어요{said}", False))
+    for at in db.scalars(
+        select(UrgentAlert.created_at).where(
+            UrgentAlert.room_id == room_id, UrgentAlert.created_at >= start, UrgentAlert.created_at < end
+        )
+    ):
+        out.append((at, "가족께 급한 알림을 보냈어요", False))
+    # 알림은 가족 한 사람마다 한 줄 — 같은 때 보낸 묶음(sent_at 이 같다)은 한 번
+    sent = db.execute(
+        select(Notification.kind, Notification.sent_at)
+        .where(
+            Notification.room_id == room_id,
+            Notification.kind.in_(list(NOTICE_DID)),
+            Notification.sent_at >= start,
+            Notification.sent_at < end,
+        )
+        .distinct()
+    ).all()
+    out += [(at, NOTICE_DID[kind], False) for kind, at in sent]
+    for ask in db.scalars(
+        select(FamilyAsk).where(
+            FamilyAsk.room_id == room_id, FamilyAsk.answered_at >= start, FamilyAsk.answered_at < end
+        )
+    ):
+        answer = f" · “{ask.answer}”" if ask.answer else ""
+        out.append((ask.answered_at, f"{names.get(ask.user_id, '가족')}님 질문을 여쭤봤어요{answer}", False))
+    if latest:
+        later = datetime.combine(today_kst(), time(23, 59), tzinfo=TZ)
+        plan = db.scalar(
+            select(CareDay).where(
+                CareDay.room_id == room_id,
+                CareDay.care_date == today_kst(),
+                CareDay.topic.is_not(None),
+                CareDay.asked_at.is_(None),
+            )
+        )
+        if plan:
+            out.append((later, f"{ASK_NAMES[plan.topic]} 안부를 이어서 여쭐게요", True))
+        if (waiting := _waiting(db, room_id, names)) is not None:
+            out.append((later, f"{waiting['who']}님 질문을 다음 대화에서 여쭐게요", True))
+    out.sort(key=lambda x: x[0])
+    # 예정은 요일 대신 '곧' — 보는 주가 끝난 뒤의 날이라 그 주 요일과 섞이지 않게
+    return [
+        {"day": "곧" if nxt else DAYS[at.astimezone(TZ).weekday()], "text": text, "next": nxt} for at, text, nxt in out
+    ]
