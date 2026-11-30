@@ -1,6 +1,8 @@
 """11/30 음성 대화 자연스럽게 (D124): 날짜는 그날 첫 회상·사진첩 대화에서만, 생각 문제는 이야기가 쉬어 갈 때 앞당김."""
 
-from app.ai import llm
+from datetime import date, timedelta
+
+from app.ai import coach, llm
 from app.config import QUIZ_TURN
 from tests.conftest import setup_elder
 from tests.test_quiz import _answer, _create
@@ -44,3 +46,11 @@ def test_long_answers_keep_quiz_at_quiz_turn(client, question_bank):
     sid = _create(client, ctx)
     assert _answer(client, sid, QUIZ_TURN - 2, text="네, 기억나요")["ai"]["question_type"] == "RECALL"
     assert _answer(client, sid, 1, text="네, 기억나요")["ai"]["question_type"] != "RECALL"
+
+
+def test_day_say_changes_by_date_and_names_the_weekday():
+    days = [date(2026, 11, 30) + timedelta(days=n) for n in range(4)]
+    said = [coach.day_say(d) for d in days]
+    assert len(set(s.split()[0] for s in said)) > 1  # 날마다 말투가 바뀐다
+    assert all(f"{coach.WEEKDAYS[d.weekday()]}요일" in s for d, s in zip(days, said, strict=True))
+    assert coach.day_say(days[0]) == said[0]  # 같은 날에는 같다

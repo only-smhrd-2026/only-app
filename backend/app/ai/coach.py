@@ -145,6 +145,14 @@ URGENT_CLOSINGS = {"RISK": RISK_CLOSING, "BODY": BODY_CLOSING}  # 위급 마무�
 # 호출자(routers/sessions._ask)는 NONE 처럼 이어 가되, 돌봄 일지에 '괜찮다고 하셨어요'로 적지 않는다 (11/19)
 UNREAD = "UNREAD"
 WEEKDAYS = "월화수목금토일"
+# 요일 한 마디 — 날짜마다 돌아가며 (11/30 실사용 '매일 같은 첫인사', D124). 모델에 맡기면 같은 말투로 굳는다
+# 안부 첫인사는 '~하셨죠'로 이어지니 '~죠'로 끝나는 말투는 넣지 않는다
+DAY_SAYS = ("오늘은 {w}요일이에요.", "벌써 {w}요일이네요.", "{w}요일이에요, 반가워요.", "오늘은 {w}요일이네요.")
+
+
+def day_say(d: date) -> str:
+    """그날 첫 대화에서 알려 드릴 요일 한 마디 (FR-AI-003) — 날짜마다 말투가 바뀌고, 같은 날에는 같다."""
+    return DAY_SAYS[d.toordinal() % len(DAY_SAYS)].format(w=WEEKDAYS[d.weekday()])
 
 
 def _data(ctx: CoachContext, turn_no: int, closing: bool = False, max_turns: int = MAX_TURNS) -> dict[str, Any]:
@@ -170,6 +178,7 @@ def _memory_data(
     quiz_data = {"type": quiz.qtype, "example": quiz.example, "recent": quiz.recent} if quiz else None
     return _data(ctx, turn_no, closing, max_turns) | {
         "today": f"{d.month}월 {d.day}일 {WEEKDAYS[d.weekday()]}요일" if ctx.first_today else None,
+        "day_say": day_say(d) if ctx.first_today else None,  # 그날 첫 대화에서 그대로 한 번 (D124)
         "quiz": quiz_data,
     }
 
@@ -315,6 +324,7 @@ def story_question(ctx: CoachContext, fact: str, when: str, heard_on: date) -> C
         "elder_name": ctx.elder_name,
         "elder_honorific": ctx.elder_honorific,
         "today": _day(today_kst()),
+        "day_say": day_say(today_kst()),  # 부르는 말 뒤에 그대로 (D124)
         "when": when,
         "heard_on": _day(heard_on),
         "fact": fact,
