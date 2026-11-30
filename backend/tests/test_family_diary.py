@@ -32,6 +32,20 @@ def test_same_request_twice_makes_one_diary(client):
     assert _count(request_id) == 1
 
 
+def test_three_a_day_per_person(client):
+    """한 사람·한 방 하루 3편 (11/30 실사용 ④) — 4편째는 429, 앞서 보낸 것을 같은 번호로 다시 보내면 그대로 돌려준다."""
+    signup(client)
+    room_id = make_room(client)["room_id"]
+    ids = [str(uuid.uuid4()) for _ in range(3)]
+    sent = [_post(client, room_id, request_id=i) for i in ids]
+    assert all(r.status_code == 201 for r in sent), [r.text for r in sent]
+    fourth = _post(client, room_id)
+    assert fourth.status_code == 429, fourth.text
+    assert fourth.json()["code"] == "FAMILY_DIARY_LIMIT"
+    again = _post(client, room_id, request_id=ids[0])
+    assert again.status_code == 201, again.text
+
+
 def test_response_shape(client):
     signup(client)
     room_id = make_room(client)["room_id"]

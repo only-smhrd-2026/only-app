@@ -4,6 +4,7 @@
  * (서버가 400px 로 줄이고, 화면은 동그라미로 보여 준다). 라이브러리 없이 canvas 만 쓴다.
  */
 import { useMemo, useRef, useState, type PointerEvent } from 'react'
+import { useBackClose } from '../hooks/useBackClose'
 import './PhotoCrop.css'
 
 const BOX = 280 // 자르는 칸 크기(px) — 가장 좁은 폰(320px)에서도 판 안에 들어감
@@ -30,6 +31,7 @@ export default function PhotoCrop({
   const [pos, setPos] = useState<Pos>({ x: 0, y: 0, zoom: 1 })
   const [failed, setFailed] = useState(false)
   const drag = useRef<{ id: number; x: number; y: number }>(null)
+  useBackClose(true, onCancel)
 
   // 짧은 변이 칸을 꽉 채우는 배율 × 확대. 사진이 칸 밖으로 비지 않게 위치를 묶는다
   const scaleOf = (zoom: number) => (size ? (BOX / Math.min(size.w, size.h)) * zoom : 1)
