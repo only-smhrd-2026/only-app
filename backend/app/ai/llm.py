@@ -179,7 +179,15 @@ def _mock(prompt_name: str, data: dict[str, Any], schema: type[T]) -> T:
             {"ref": p["ref"], "answer": f"'{p['said'][:30]}'라고 하셨어요.", "quote": p["said"][:30]}
             for p in data["pairs"][:WEEKLY_CARDS_MAX]
         ]
-        return schema.model_validate({"cards": cards})
+        # 맨 위 보고 (D123) — 규칙 한 줄 그대로·첫 답들의 첫 낱말·고정 질문
+        words = [w for p in data["pairs"][:3] for w in p["said"].split()[:1] if len(w) <= 10]
+        report = {
+            "headline": data.get("state", {}).get("line", ""),
+            "story": "이번 주에도 이야기를 들려주셨어요.",
+            "keywords": words,
+            "asks": ["요즘 어떻게 지내세요?", "요즘 제일 즐거운 일은 뭐예요?"],
+        }
+        return schema.model_validate({"cards": cards} | report)
     if prompt_name == "story_facts":  # 첫 답을 그대로 따온 기억 하나 — 키 없는 PC 에서도 이어 묻기가 돌게 (D77)
         facts = [
             {"ref": p["ref"], "kind": "EVENT", "fact": f"'{p['said'][:30]}'라고 하셨어요.", "quote": p["said"][:30]}

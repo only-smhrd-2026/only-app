@@ -58,7 +58,7 @@
 .gr-cta { padding:6px 8px 2px; }
 .gr-cta-two { display:flex; gap:8px; }
 .gr-cta-two .fam-btn { flex:1; }
-.gr-btn-danger { background:var(--danger); color:#fff; }
+.gr-btn-danger { border-color:var(--danger); background:var(--danger); color:#fff; }
 .gr-leave { align-self:center; margin:4px 0 8px; } /* 맨 아래 [이 가족방 나가기] — 44px 는 공통 fam-text-btn */
 .gr-person { display:flex; align-items:center; gap:12px; padding:0 12px 10px; }
 .gr-person > div { display:flex; flex-direction:column; line-height:1.35; }

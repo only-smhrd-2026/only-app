@@ -2,7 +2,8 @@
  * FDIARY_001 — 오늘 소식 보내기 (이슈 #41, 11/23 시안 f-today: 옛 3단계 '오늘 한 장' FDIARY_001~003 을 한 화면으로, D70).
  * 사진첩 탭(PHOTO_001)의 하위 화면(위 ←). 가족이 쓴 소식은 어르신 홈 '가족 소식'에서 읽어 드린다.
  * 오늘 사진 1장(안 골라도 됨) · 글(200자) · 기분 → [○○께 보내기] = 지금 보는 가족방 하나에 (사진이 있으면) 사진 올리기 → 일기 올리기.
- * 일기 동무(AI 질문 하나 → 답 → 다듬기)는 고를 때만 — 바쁜 날은 쓰고 바로 보낸다. 내 PC(AI 키 없음)는 고정 질문·쓴 말을 이은 초안.
+ * [AI로 다듬기]는 고를 때만 — 쓴 글을 바로 다듬고 [처음 글로]로 되돌린다. 11/30 갤럭시 실사용 ③⑤: 질문·답 단계는 뺌
+ * ('요약인 줄 알았는데 질문이 나와 어색'). 바쁜 날은 쓰고 바로 보낸다. 내 PC(AI 키 없음)는 쓴 말 그대로.
  * 쓰던 것은 lib/familyDiaryDraft 에 바로 담아 ← 로 나갔다 와도 남는다.
  */
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
@@ -11,7 +12,6 @@ import { api, ApiError } from '../../api/client'
 import {
   MOOD_LABEL,
   type DiaryOut,
-  type FamilyAskOut,
   type FamilyDraftOut,
   type MemberOut,
   type Mood,
@@ -21,7 +21,6 @@ import {
 } from '../../api/types'
 import FamIcon from '../../components/FamIcon'
 import MoodIcon from '../../components/MoodIcon'
-import Sim from '../../components/Sim'
 import { useFetch } from '../../hooks/useFetch'
 import { clearFamilyDiaryDraft, familyDiaryDraft as d, restoreFamilyDiaryText, saveFamilyDiaryText } from '../../lib/familyDiaryDraft'
 import { fitPhoto, MAX_BYTES } from '../../lib/fitPhoto' // 상한 넘는 사진 줄이기·10MB(서버와 같은 값)
@@ -114,12 +113,9 @@ function Write({ me, room }: { me: UserOut; room: RoomOut }) {
   const [photo, setPhoto] = useState<File | null>(start.photo)
   const [text, setText] = useState(start.text)
   const [before, setBefore] = useState(start.before)
-  const [question, setQuestion] = useState(start.question)
-  const [answer, setAnswer] = useState(start.answer)
   const [mood, setMood] = useState<Mood>(start.mood)
-  // 일기 동무 판: 닫힘 · 열림(질문·답) · 다듬음
-  const [buddy, setBuddy] = useState<'off' | 'open' | 'done'>(start.before ? 'done' : 'off')
-  const [busy, setBusy] = useState<'ask' | 'draft' | 'post' | null>(null)
+  const [polished, setPolished] = useState(!!start.before) // AI 가 다듬은 글이 칸에 있다 — [처음 글로]
+  const [busy, setBusy] = useState<'draft' | 'post' | null>(null)
   const [preparing, setPreparing] = useState(false) // 큰 사진 줄이는 중 — 그동안 고르기·보내기 막기
   const [error, setError] = useState('')
   const [nick, setNick] = useState<string | null>(null) // 이 방에서 내 호칭 — 읽어 드리는 첫 문장이 어르신 화면과 같게
@@ -183,25 +179,7 @@ function Write({ me, room }: { me: UserOut; room: RoomOut }) {
     setBusy(null)
   }
 
-  /** [일기 동무에게 다듬어 달라기] — 질문은 한 편에 한 번만 받는다(글을 고쳐도 다시 받지 않음) */
-  async function openBuddy() {
-    setBuddy('open')
-    if (question || busy) return
-    const signal = leaving.current?.signal
-    setBusy('ask')
-    setError('')
-    try {
-      const out = await api<FamilyAskOut>(`/api/rooms/${room.room_id}/family-diary/ask`, { body: { text }, signal })
-      if (signal?.aborted) return
-      setQuestion(out.question)
-      d.question = out.question
-      saveFamilyDiaryText()
-      setBusy(null)
-    } catch (e) {
-      fail(e, signal)
-    }
-  }
-
+  /** [AI로 다듬기] — 쓴 글만 보내 다듬는다(질문·답 없이, 서버 family-diary/draft 의 빈 question·answer) */
   async function makeDraft() {
     if (busy || !text.trim()) return
     const signal = leaving.current?.signal
@@ -209,14 +187,14 @@ function Write({ me, room }: { me: UserOut; room: RoomOut }) {
     setError('')
     try {
       const out = await api<FamilyDraftOut>(`/api/rooms/${room.room_id}/family-diary/draft`, {
-        body: { text, question, answer },
+        body: { text },
         signal,
       })
       if (signal?.aborted) return
       setBefore(text)
       d.before = text
       editText(out.body)
-      setBuddy('done')
+      setPolished(true)
       setBusy(null)
     } catch (e) {
       fail(e, signal)
@@ -227,7 +205,7 @@ function Write({ me, room }: { me: UserOut; room: RoomOut }) {
     editText(before)
     setBefore('')
     d.before = ''
-    setBuddy('off')
+    setPolished(false)
   }
 
   async function post() {
@@ -335,53 +313,21 @@ function Write({ me, room }: { me: UserOut; room: RoomOut }) {
           {text.length}/{MAX}
         </span>
 
-        {buddy === 'open' ? (
-          <section className="fd-buddy" aria-label="일기 동무">
-            <div className="fd-row">
-              <span className="fd-av" aria-hidden="true">
-                <Sim face="ask" size={32} />
-              </span>
-              <b className="fd-grow">일기 동무</b>
-              <button type="button" className="fam-text-btn" onClick={() => setBuddy('off')}>
-                닫기
-              </button>
-            </div>
-            {/* 늘 그려 두는 aria-live 칸 — 안의 글이 바뀌어야 화면 읽기 기능이 새 질문을 읽어 준다 */}
-            <p aria-live="polite">{busy === 'ask' ? '질문을 생각하는 중…' : question}</p>
-            {question && (
-              <>
-                <input
-                  className="st-input"
-                  type="text"
-                  maxLength={MAX}
-                  value={answer}
-                  placeholder="답 (안 적어도 돼요)"
-                  aria-label="일기 동무에게 답하기"
-                  autoComplete="off"
-                  disabled={!!busy}
-                  onChange={(e) => (setAnswer(e.target.value), (d.answer = e.target.value), saveFamilyDiaryText())}
-                />
-                <button type="button" className="fam-btn fam-btn--primary" disabled={!!busy || !text.trim()} onClick={makeDraft}>
-                  {busy === 'draft' ? '일기 동무가 다듬는 중…' : '이 답까지 넣어 다듬기'}
-                </button>
-              </>
-            )}
-          </section>
-        ) : buddy === 'done' ? (
+        {polished ? (
           <p className="st-note">
             <FamIcon name="check" />
             <span>
-              일기 동무가 다듬었어요. 고쳐도 돼요 ·{' '}
+              AI 가 다듬었어요. 고쳐도 돼요 ·{' '}
               <button type="button" className="st-link fd-inline" onClick={undoDraft}>
                 처음 글로
               </button>
             </span>
           </p>
         ) : (
-          // 질문은 쓴 글을 보고 만든다 — 글이 있어야 누를 수 있다
-          <button type="button" className="fam-text-btn fd-buddy-on" disabled={!text.trim() || !!busy} onClick={openBuddy}>
+          // 쓴 글을 다듬는다 — 글이 있어야 누를 수 있다. 확실히 누르는 버튼으로 (11/30 갤럭시 실사용 ③)
+          <button type="button" className="fam-btn fam-btn--tonal fam-btn--sm fd-polish" disabled={!text.trim() || !!busy} onClick={makeDraft}>
             <FamIcon name="pencil" />
-            일기 동무에게 다듬어 달라기 <small>(선택)</small>
+            {busy === 'draft' ? '다듬는 중…' : 'AI로 다듬기'}
           </button>
         )}
 

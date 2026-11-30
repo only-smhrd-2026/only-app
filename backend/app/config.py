@@ -124,7 +124,7 @@ WEEKLY_PAIRS_MAX = 60  # 주간 요약 AI 에 주는 질문·답 쌍 수. 넘으
 WEEKLY_STT_MIN = 0.7  # 음성 인식 신뢰도가 이보다 낮은 답은 가족에게 전하지 않는다 (FR-FD-006)
 INTEGRATION_TREND_WEEKS = 4  # 꼬마심심이 연동 요약의 대화량 추이가 담는 주 수 — 그 주까지 최근 4주 (FR-API-002)
 # 주간 이야기 '이번 주 달라진 점' (11/18 멘토링) — services/weekly.changes 가 그 주를 앞 주들과 견줄 때 쓴다
-WEEKLY_BASE_WEEKS = 4  # 바로 앞 이만큼의 주를 '평소'로 본다
+WEEKLY_BASE_WEEKS = 2  # 바로 앞 이만큼의 주를 '평소'로 본다 (11/30 주간 A안 4→2, D123)
 WEEKLY_BASE_MIN_WEEKS = 2  # 앞 주가 이보다 적으면 견주지 않는다 (처음 몇 주는 평소를 모른다)
 WEEKLY_DAYS_GAP = 2  # 이야기한 날이 평소보다 이만큼 이상 다르면 '줄었다·늘었다'
 WEEKLY_TALK_SHORT = 0.7  # 한마디 길이가 평소의 이 비율보다 짧으면 '짧아졌어요'
@@ -151,6 +151,7 @@ MOOD_LOW_WINDOW_DAYS = 7  # 위 날수를 세는 기간이자, 같은 알림을 
 # 일기 사진이 옛 사진이면(분류 is_old + 신뢰도 이 이상) 일기 1·2번 질문을 그 사진 속 그때로 (FR-DI-002, D58)
 OLD_PHOTO_CONF_MIN = 0.8
 FAMILY_TEXT_MAX = 200  # 가족 일기 한마디·답 글자 수 (FR-DI-006)
+FAMILY_DIARY_PER_DAY = 3  # 한 사람·한 가족방 하루 가족 일기 수 — 가족 소식이 한 사람 글로 덮이지 않게 (11/30 ④)
 FAMILY_DRAFT_MAX = 200  # 가족 일기 AI 초안 글자 수 — 어르신 가족 소식 화면에 한 번에 보이는 만큼 (D61)
 FAMILY_AI_RATE_PER_MIN = 10  # 가족 일기 동무(질문·초안) 같은 사람 분당 상한. 한 사람이 하루 상한을 다 쓰지 못하게 (D58)
 STT_MAX_BYTES = 5 * 1024 * 1024

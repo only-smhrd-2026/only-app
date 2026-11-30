@@ -299,6 +299,11 @@ class WeeklyCard(BaseModel):
 
 class WeeklyCards(BaseModel):
     cards: list[WeeklyCard]
+    # 주간 이야기 A안 (D123) — 맨 위 보고. 모양만 보고 규칙 검사는 ai/weekly.report_of 가 한다(걸린 칸만 비운다)
+    headline: str = ""  # 결론 한 줄 — 입력 state.level 에 맞춰
+    story: str = ""  # 이번 주 하신 이야기 1~2문장
+    keywords: list[str] = []  # 자주 나온 이야기 낱말 (said 에 글자 그대로 있어야 함)
+    asks: list[str] = []  # 가족이 여쭤볼 질문
 
 
 class StoryFactItem(BaseModel):

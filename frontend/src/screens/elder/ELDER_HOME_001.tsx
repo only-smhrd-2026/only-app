@@ -75,7 +75,7 @@ function pickOf<T>(list: T[], seed: string): T {
 }
 
 /* 칸 그림 — 꼬마심심이처럼 도톰하게 (시안 ART) */
-const ART = {
+export const ART = {
   mind: (
     <svg viewBox="0 0 120 110" aria-hidden="true">
       <defs><linearGradient id="gM1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#FFB3C1" /><stop offset="1" stopColor="#EE6A84" /></linearGradient></defs>

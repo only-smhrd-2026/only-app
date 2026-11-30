@@ -129,7 +129,16 @@ def test_talk_length_needs_two_weeks_with_talk(client):
     _week(room_id, 2)  # 말이 없던 주
     _week(room_id, avg=2.0)
     assert [kind for kind, *_ in _changes(client, room_id)] == ["TALK_DAYS"]
-    _week(room_id, 3, avg=10.0)
+    _week(room_id, 3, avg=10.0)  # 평소는 바로 앞 2주뿐 (D123, 4→2) — 3주 전은 세지 않는다
+    assert [kind for kind, *_ in _changes(client, room_id)] == ["TALK_DAYS"]
+
+
+def test_talk_length_compares_with_last_two_weeks(client):
+    """앞 2주 모두 말이 있으면 견준다 (D123)."""
+    room_id = _room(client)
+    _week(room_id, 1, avg=10.0)
+    _week(room_id, 2, avg=10.0)
+    _week(room_id, avg=2.0)
     assert [kind for kind, *_ in _changes(client, room_id)] == ["TALK_DAYS", "TALK_LENGTH"]
 
 

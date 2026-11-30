@@ -2,11 +2,11 @@
  * GROUP_002 — 가족방 탭 (11/23 시안 f-room, 이슈 #24). 위 막대에서 고른 분의 가족방 한 화면:
  * 할머니 폰(연결됨·마지막으로 연 때 / 연결 3단계) → '내 정보 ›'(ME_001, 11/27 — 옛 '올린 사진' 칸 자리) → 구성원(초대·내보내기·쓸 수 있는 링크)
  * → 할머니 화면 설정(#52, D74 — 글자 크기·말 속도·목소리·말하는 방법은 칩을 누르면 바로 저장, 추억 시간·이름·부르는 말은 판에서)
- * → 위험한 설정(방장은 폰 연결 끊기·가족방 삭제, 구성원은 가족방 나가기).
+ * → 맨 아래 빨간 버튼(방장은 폰 연결 끊기·가족방 삭제, 구성원은 가족방 나가기 — 제목 없음, 11/30).
  * 링크 주소(토큰)는 이 화면 state 에만 둔다 (D16 — localStorage·console 금지). 서버는 토큰을 저장하지 않아 나가면 다시 못 본다.
  */
 import { useEffect, useState } from 'react'
-import { Link, Navigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { api, ApiError } from '../../api/client'
 import type {
   InviteCreatedOut,
@@ -22,6 +22,7 @@ import FamIcon from '../../components/FamIcon'
 import { Avatar } from '../../components/FamilyFrame'
 import PhotoCrop from '../../components/PhotoCrop'
 import Sim from '../../components/Sim'
+import { leaveSheet, useBackClose } from '../../hooks/useBackClose'
 import { useFamily } from '../../hooks/useFamily'
 import { useFetch } from '../../hooks/useFetch'
 import { PROMPT, say, stopSpeaking } from '../../lib/audio'
@@ -163,6 +164,7 @@ function RoomTab() {
   // 링크 목록은 방장만 부를 수 있다 — 방장이 아니면 부르지 않는다
   const invites = useFetch<InviteOut[]>(room?.is_owner ? `/api/rooms/${roomId}/invites` : null)
   const [sheet, setSheet] = useState<Sheet>()
+  const navigate = useNavigate()
   const regionSheet = sheet?.t === 'set' && sheet.s.key === 'weather_region'
   const regions = useFetch<RegionOut[]>(regionSheet ? '/api/rooms/regions' : null)
   const [regionDo, setRegionDo] = useState<string>() // 동네 판에서 고른 도 — 그 안의 시·군을 보여 준다
@@ -182,6 +184,7 @@ function RoomTab() {
 
   const open = (s: Sheet) => (setError(undefined), setSheet(s))
   const close = () => (setSheet(undefined), setError(undefined), setRegionDo(undefined))
+  useBackClose(!!sheet, () => !(busy && sheet?.t === 'delete') && close()) // 지우는 중에는 바깥 누르기처럼 닫지 않는다
   /** 글로 고치기 판 — 지금 값을 넣어 둔 채 연다 */
   const openText = (s: TextSheet, value: string) => (setText(value), open(s))
 
@@ -279,7 +282,8 @@ function RoomTab() {
       }
     }
     // 뒤로 가기로 방 화면에 돌아오지 않게 한다. 홈이 열리는 동안에는 버튼을 잠가 둔다.
-    window.location.replace('/')
+    // 확인 판이 쌓은 기록 칸을 먼저 뺀다 — 안 빼면 뒤로 키가 지운 방 화면으로 간다 (useBackClose)
+    leaveSheet(() => window.location.replace('/'))
   }
 
   /** [링크 만들고 보내기] — 폰 공유 창(카카오톡·문자), 없으면 복사, 둘 다 안 되면 판 안에 주소 (HOME_001 시작 3단계와 같은 방법) */
@@ -624,22 +628,22 @@ function RoomTab() {
         {!sheet && note === undefined && error === undefined ? null : null}
       </section>
 
+      {/* 제목 없이 빨간 바탕 흰 글씨 — 누르면 확인 판이 한 번 더 묻는다 (11/30 실사용 ⑧) */}
       <section className="fam-card gr-card">
-        <h2>위험한 설정</h2>
         {owner && room.device_connected && (
           <>
-            <button type="button" className="fam-btn fam-btn--danger" onClick={() => open({ t: 'unlink' })}>
+            <button type="button" className="fam-btn gr-btn-danger" onClick={() => open({ t: 'unlink' })}>
               {hon} 폰 연결 끊기
             </button>
             <p className="fam-mini">끊으면 {hon} 폰에 사진과 소식이 더 가지 않아요. 다시 쓰려면 새 연결 링크가 필요해요.</p>
           </>
         )}
         {owner ? (
-          <button type="button" className="fam-btn fam-btn--danger" onClick={() => open({ t: 'delete' })}>
+          <button type="button" className="fam-btn gr-btn-danger" onClick={() => open({ t: 'delete' })}>
             이 가족방 삭제
           </button>
         ) : (
-          <button type="button" className="fam-btn fam-btn--danger" onClick={() => open({ t: 'leave' })}>
+          <button type="button" className="fam-btn gr-btn-danger" onClick={() => open({ t: 'leave' })}>
             이 가족방 나가기
           </button>
         )}
@@ -677,7 +681,8 @@ function RoomTab() {
                       <FamIcon name="lock" />
                       추억 사진을 3장 올리면 만들 수 있어요 (지금 {room.photo_count}장)
                     </p>
-                    <Link className="fam-text-btn gr-to-upload" to="/upload">
+                    <Link className="fam-text-btn gr-to-upload" to="/upload"
+                      onClick={(e) => (e.preventDefault(), leaveSheet(() => (close(), navigate('/upload'))))}>
                       사진 올리기
                     </Link>
                   </>

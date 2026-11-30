@@ -1,5 +1,5 @@
 /**
- * NOTI_001 — 어르신별 알림 (FR-NT-003, 11/23 시안 f-noti). 맨 위 카드에서 폰 알림(웹 푸시)을 켜고 끄고,
+ * NOTI_001 — 어르신별 알림 (FR-NT-003, 11/23 시안 f-noti). 맨 위 카드에서 폰 알림(웹 푸시)을 켜고(끄기는 없음, 11/30),
  * 일기·주간·돌봄 알림을 묶음별로 끈다(GET/PUT /api/push/prefs — 급한 알림은 끌 수 없다).
  * 알림을 누르면 그 화면으로 — 일기 알림은 그 일기(link_id), 급한 알림은 빨간 테두리 + '급한 알림' 꼬리표.
  */
@@ -11,7 +11,7 @@ import FamIcon, { type FamIconName } from '../../components/FamIcon'
 import Sim from '../../components/Sim'
 import { useFetch } from '../../hooks/useFetch'
 import { getInstallState } from '../../lib/installPrompt'
-import { disablePush, enablePush, FAMILY_PUSH, pushKey, pushState, type PushState } from '../../lib/push'
+import { enablePush, FAMILY_PUSH, pushKey, pushState, type PushState } from '../../lib/push'
 import './NOTI_001.css'
 
 const LINKS: Record<string, (n: NotificationOut) => string | null> = {
@@ -50,7 +50,7 @@ function period(sentAt: string, today: string) {
 }
 
 /**
- * 폰 알림(웹 푸시) 카드 — 이 브라우저로 폰 알림을 켜고 끈다 (lib/push). 그 아래 묶음별 끄기.
+ * 폰 알림(웹 푸시) 카드 — 이 브라우저로 폰 알림을 켠다(켜진 뒤엔 상태만, lib/push). 그 아래 묶음별 끄기.
  * 서버에 푸시 키가 없거나, 아이폰이 아닌데 푸시를 못 쓰는 브라우저면 켜기 줄은 그리지 않는다.
  */
 function PushCard() {
@@ -70,14 +70,12 @@ function PushCard() {
       alive = false
     }
   }, [])
-  async function toggle() {
+  // [끄기]는 뺐다 (11/30 실사용 ⑦) — 끄면 급한 알림도 폰으로 안 온다. 줄이는 것은 아래 묶음별 스위치, 로그아웃하면 꺼진다(lib/logout)
+  async function turnOn() {
     setBusy(true)
     setFailed(false)
     try {
-      if (state === 'on') {
-        await disablePush()
-        setState('off')
-      } else setState(await enablePush(FAMILY_PUSH))
+      setState(await enablePush(FAMILY_PUSH))
     } catch {
       setFailed(true)
     }
@@ -116,9 +114,9 @@ function PushCard() {
             <b>폰 알림 {state === 'on' ? '켜짐' : '꺼짐'}</b>
             <p className="fam-mini" role={failed ? 'alert' : undefined}>{guide}</p>
           </div>
-          {(state === 'on' || state === 'off') && (
-            <button type="button" className={`fam-btn fam-btn--sm${state === 'on' ? '' : ' fam-btn--primary'}`} onClick={toggle} disabled={busy}>
-              {state === 'on' ? '끄기' : '켜기'}
+          {state === 'off' && (
+            <button type="button" className="fam-btn fam-btn--sm fam-btn--primary" onClick={turnOn} disabled={busy}>
+              켜기
             </button>
           )}
         </div>

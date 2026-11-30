@@ -49,6 +49,7 @@ from app.config import (
     ELDER_DIARY_LIST_LIMIT,
     ELDER_HEARTS_LIMIT,
     ELDER_VOICE_REPLY_MAX_SEC,
+    FAMILY_DIARY_PER_DAY,
     STT_FAMILY_PER_DAY,
     STT_MAX_BYTES,
     STT_PER_DAY,
@@ -373,6 +374,25 @@ def post_family_diary(room_id: int, body: DiaryCreateIn, user: CurrentUser, db: 
             or photo.uploaded_by != user.user_id
         ):
             raise ApiError(404, "PHOTO_NOT_FOUND", "사진을 찾을 수 없어요")
+    # 하루 상한 (11/30 실사용 ④) — 같은 request_id 다시 보내기는 이미 저장된 일기라 세지 않고 아래에서 그대로 돌려준다
+    again = db.scalar(select(Diary.diary_id).where(Diary.room_id == room_id, Diary.request_id == body.request_id))
+    if again is None:
+        today = now_kst().replace(hour=0, minute=0, second=0, microsecond=0)
+        sent = db.scalar(
+            select(func.count())
+            .select_from(Diary)
+            .where(
+                Diary.room_id == room_id,
+                Diary.author_type == "FAMILY",
+                Diary.author_user_id == user.user_id,
+                Diary.status == "POSTED",
+                Diary.posted_at >= today,
+            )
+        )
+        if sent >= FAMILY_DIARY_PER_DAY:
+            raise ApiError(
+                429, "FAMILY_DIARY_LIMIT", f"오늘은 {FAMILY_DIARY_PER_DAY}편까지 보낼 수 있어요. 내일 또 보내 주세요"
+            )
     # session_id 는 저장하지 않는다(어르신 대화용 칸). illustration_type 은 요청 값을 믿지 않고 서버가 정한다
     db.execute(
         pg_insert(Diary)

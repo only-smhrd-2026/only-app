@@ -62,7 +62,7 @@ from app.config import (
 )
 from app.deps import DB, CurrentDevice
 from app.errors import ApiError
-from app.models import DailyPick, FamilyRoom, Notification, Photo, TalkSession
+from app.models import DailyPick, FamilyAsk, FamilyRoom, Notification, Photo, RoomMember, TalkSession, User
 from app.routers.devices import notify_family
 from app.routers.mood import LOW_DAYS_TITLE
 from app.schemas.sessions import (
@@ -134,7 +134,7 @@ def coach_context(db, room: FamilyRoom, session: TalkSession) -> coach.CoachCont
         turns=[
             {"speaker": t["speaker"], "text": plain_jamo(t["text"])}
             | ({"quiz": True} if t.get("question_code") else {})
-            | ({"story": True} if t.get("fact_id") or t.get("care") else {})
+            | ({"story": True} if t.get("fact_id") or t.get("care") or t.get("ask_id") else {})
             | ({"rude": True} if t.get("rude") else {})
             for t in session.turns
         ],
@@ -215,7 +215,8 @@ def _story_offset(session: TalkSession) -> int:
 
     최대 질문 수·문제 차례는 밀리지 않는다 — 어제 이야기 질문도 MAX_TURNS 5번 안에 든다 (D79·D97)."""
     first = session.turns[0] if session.turns else {}
-    return 1 if first.get("fact_id") or first.get("care") else 0  # 오늘의 안부(돌봄 루프)도 같은 자리
+    # 오늘의 안부(돌봄 루프)·가족이 부탁한 질문(D123)도 같은 자리
+    return 1 if first.get("fact_id") or first.get("care") or first.get("ask_id") else 0
 
 
 def _reopens(session: TalkSession) -> list[int]:
@@ -319,6 +320,10 @@ def _ask(
     # 읽지 못한 답은 적지 않는다 — '괜찮다고 하셨어요'로 남아 가족이 잘못 안심하지 않게
     if read and last and last.get("care") and session.turns[-1].get("reply_to_turn_no") == last["turn_no"]:
         care.react(db, session.room_id, signal)
+    # 가족이 부탁한 질문에 하신 답 (D123) — 첫 답 하나만
+    if last and last.get("ask_id") and session.turns[-1].get("reply_to_turn_no") == last["turn_no"]:
+        keep = not (private or session.private_flag or signal in ("RISK", "BODY", "RUDE"))
+        _answer_family(db, session, last["ask_id"], session.turns[-1]["text"], keep)
     if signal == "DENY":  # '그런 말 안 했어' — 바로 앞 질문이 어제 이야기일 때만 그 기억을 끈다 (FR-AI-008, D77)
         if last and last.get("fact_id"):
             story.deny(db, session.room_id, last["fact_id"])
@@ -359,7 +364,9 @@ def _ask_story(db, session: TalkSession, ctx: coach.CoachContext) -> CoachReply 
     화면이 첫 말을 기다리는 15초를 넘을 수 있다 (시간 초과 한 번이 약 9초).
     """
     t0 = time.perf_counter()
-    plan = care.pick(db, session.room_id)  # 오늘의 안부가 먼저 (11/19 돌봄 루프) — 없으면 지난 이야기
+    plan = care.pick(db, session.room_id)  # 오늘의 안부가 먼저 (11/19 돌봄 루프) — 없으면 가족 부탁 질문, 지난 이야기
+    if plan is None and (asked := _ask_family(db, session)) is not None:
+        return asked
     fact = story.pick(db, session.room_id) if plan is None else None
     if plan is not None:
         reply = coach.story_question(ctx, care.fact(plan), story.when(plan.heard_on), plan.heard_on)
@@ -385,6 +392,57 @@ def _ask_story(db, session: TalkSession, ctx: coach.CoachContext) -> CoachReply 
     )
     _last_reply[session.session_id] = reply
     return reply
+
+
+ASK_CHIPS = ["좋아요", "그저 그래요", "잘 모르겠어요"]  # 가족 부탁 질문의 칩 — 버튼만 쓰시는 분도 답할 수 있게
+
+
+def _ask_family(db, session: TalkSession) -> CoachReply | None:
+    """[심심이가 여쭤보기] (D123) — 가족이 고른 주간 질문을 회상·잡담 첫 질문으로 한 번. 없으면 None.
+
+    AI 를 부르지 않는다(질문은 주간 AI 가 만들고 검사한 것). 누가 궁금해하는지 먼저 말해
+    어르신이 가족에게 전해지는 걸 아시게.
+    같은 질문을 두 대화가 함께 가져가지 않게 줄을 잠근다(skip_locked).
+    """
+    ask = db.scalar(
+        select(FamilyAsk)
+        .where(FamilyAsk.room_id == session.room_id, FamilyAsk.session_id.is_(None))
+        .with_for_update(skip_locked=True)
+    )
+    if ask is None:
+        return None
+    nick, name = db.execute(
+        select(RoomMember.nickname, User.name)
+        .join(User, User.user_id == RoomMember.user_id)
+        .where(RoomMember.room_id == session.room_id, RoomMember.user_id == ask.user_id)
+    ).one_or_none() or (None, "가족")
+    text = f"{nick or name}님이 궁금해하세요. {ask.question}"
+    if session.kind == "CHAT":
+        reply: CoachReply = coach.ChatReply.model_construct(
+            text=text, suggestions=[], question_type="NONE", choice_mode="CHIPS", face="ask"
+        )
+    else:
+        reply = CoachReply.model_construct(
+            text=text, suggestions=ASK_CHIPS, question_type="RECALL", choice_mode="CHIPS"
+        )
+    ask.session_id = session.session_id
+    _add_turn(session, "AI", text, question_type=reply.question_type, ask_id=ask.ask_id)
+    _last_reply[session.session_id] = reply
+    return reply
+
+
+def _answer_family(db, session: TalkSession, ask_id: int, said: str, keep: bool) -> None:
+    """부탁 질문에 하신 첫 답 → family_asks 에 적고 가족에게 알림 1건 (D123). keep=False 면 답 글은 적지 않는다
+    (비밀 부탁·거친 말·위급 — 위급은 급한 알림이 따로 간다). 폰(잠금 화면)에는 제목만 간다 (services/push)."""
+    ask = db.get(FamilyAsk, ask_id)
+    if ask is None or ask.answered_at is not None:
+        return
+    ask.answered_at = now_kst()
+    ask.answer = " ".join(said.split())[:120] if keep else None
+    room = db.get(FamilyRoom, session.room_id)
+    title = f"{room.elder_honorific}께서 부탁하신 질문에 답하셨어요"  # 잠금 화면에 보여 이름은 넣지 않는다 (D94)
+    notify_family(db, room.room_id, "ASK_ANSWERED", title, ask.answer, "WEEKLY_001")
+    log.info("family ask answered room=%s ask=%s kept=%s", room.room_id, ask_id, keep)
 
 
 _MOOD_RANK = {"NONE": 0, "SAD": 1, "LOW": 1, "RISK": 2}  # 대화의 emotion_flag 는 올라가기만 한다
@@ -671,6 +729,8 @@ def create_session(body: SessionCreateIn, device: CurrentDevice, db: DB):
     ctx = coach_context(db, room, session)
     # 그날 첫 회상 대화는 지난 대화의 이야기로 시작할 수 있다 (AI-07, D77). 물을 기억이 없으면 평소처럼 사진 질문
     reply = _ask_story(db, session, ctx) if session.kind == "MEMORY" else None
+    if session.kind == "CHAT" and resume_of is None:  # 잡담 첫 말 — 가족이 부탁한 질문이 있으면 그것부터 (D123)
+        reply = _ask_family(db, session)
     if reply is None:
         reply, _ = _ask(db, session, ctx, resume_of=resume_of)  # 어르신 말 전이라 signal 은 늘 NONE (coach)
     db.commit()

@@ -13,6 +13,7 @@ from app.models import (
     CareDay,
     DailyPick,
     Diary,
+    FamilyAsk,
     FamilyRoom,
     GroupVocab,
     MoodCheck,
@@ -96,6 +97,7 @@ def _fill_room(room_id, user_id) -> list[str]:
             [
                 UrgentAlert(room_id=room_id, session_id=memory.session_id, kind="MOOD", acked_by=user_id),
                 CareDay(room_id=room_id, care_date=yesterday, level="WATCH"),
+                FamilyAsk(room_id=room_id, user_id=user_id, question="요즘 어떠세요?", session_id=memory.session_id),
                 PushSubscription(room_id=room_id, endpoint=endpoint, p256dh="p", auth="a"),
             ]
         )

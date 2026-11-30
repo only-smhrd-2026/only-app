@@ -46,6 +46,7 @@ FAMILY_KINDS = (
     "NO_RECORD_2D",
     "ELDER_REPLY",
     "URGENT_MISSED",
+    "ASK_ANSWERED",  # 심심이가 여쭤보기 답 (D123) — 폰에는 제목만
 )
 # 가족이 끌 수 있는 묶음 (11/23, users.push_muted). 표에 없는 종류(급한 알림 MOOD_URGENT·URGENT_MISSED)는 늘 보낸다.
 # 끈 묶음도 앱 안 알림 목록 줄은 그대로 생긴다 — 폰만 안 울린다
@@ -55,6 +56,7 @@ MUTE_GROUP = {
     "WEEKLY_READY": "WEEKLY",
     "MOOD_LOW_2D": "CARE",
     "NO_RECORD_2D": "CARE",
+    "ASK_ANSWERED": "WEEKLY",
 }
 # '이틀째 기록 없음'은 알림 제목에 어르신 이름이 들어 있다 — 폰(잠금 화면)에는 이름 없는 이 제목으로 보낸다 (D94)
 NO_RECORD_TITLE = "이틀째 기록이 없어요. 전화 한 통 드려 보세요"
