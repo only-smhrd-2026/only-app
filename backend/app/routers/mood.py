@@ -17,6 +17,7 @@ from app.config import (
     MOOD_CHECK_DOWN_MIN,
     MOOD_CHECK_EVERY_DAYS,
     MOOD_CHECK_HARD_MIN,
+    MOOD_FIRST_DAYS,
     MOOD_HISTORY_LIMIT,
     MOOD_WEEK_DAYS,
     TZ,
@@ -142,6 +143,9 @@ def last_check_date(db: Session, room_id: int):
 def check_due(db: Session, room_id: int) -> bool:
     """마음 체크 할 차례인지 — GET /elder/mood-check 와 어르신 홈 mood_due 가 같이 쓴다."""
     today = today_kst()
+    connected = db.get(FamilyRoom, room_id).device_connected_at
+    if connected and today - connected.astimezone(TZ).date() < timedelta(days=MOOD_FIRST_DAYS):
+        return False
     last = last_check_date(db, room_id)
     if last and today - last < timedelta(days=MOOD_CHECK_EVERY_DAYS):
         return False

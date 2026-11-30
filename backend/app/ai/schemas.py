@@ -57,11 +57,17 @@ def plain_jamo(text: str) -> str:
     return text
 
 
+FIELD_NAME = re.compile(r"[A-Za-z]+_[A-Za-z_]+")  # 영어 낱말_낱말 꼴 — 프롬프트 JSON 칸 이름
+
+
 def check_banned(text: str) -> str:
     # 거친 말도 AI 답·칩에 넣지 않는다 — 어르신 말을 되받다가(되짚기 규칙) 그 말을 따라 하지 않게 (D112)
     hit = [w for w in (*BANNED_WORDS, *RUDE_WORDS) if w in text]
     if hit:
         raise ValueError(f"금지어 포함: {hit}")
+    # 입력 칸 이름(turn_no 등)을 어르신께 읽어 드리지 않게 — 다시 쓰게 하고, 또 그러면 고정 문장 (11/30 점검 ①)
+    if FIELD_NAME.search(text):
+        raise ValueError("입력 칸 이름 포함")
     return text
 
 
@@ -197,6 +203,13 @@ class CoachTurn(BaseModel):
     @classmethod
     def _chip_rules(cls, v: list[str]) -> list[str]:
         return check_model_chips(v)
+
+
+class CoachClosing(CoachTurn):
+    """회상 대화 마무리 인사. 글자 수는 여기서 막지 않는다 — coach 가 문장 단위로 60자 안까지 살린다
+    (11/30 점검 ⑥: 60자를 넘은 인사가 두 번 다 버려져 어르신 마지막 답에 반응 없는 고정 문장이 나갔다)."""
+
+    text: str = Field(min_length=1)
 
 
 class DiaryTurn(CoachReply):

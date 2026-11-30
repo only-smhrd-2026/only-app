@@ -5,7 +5,7 @@ from datetime import datetime, time, timedelta
 import pytest
 from sqlalchemy import text
 
-from app.config import TZ, today_kst
+from app.config import TZ, now_kst, today_kst
 from app.db import SessionLocal
 from app.models import DailyPick, FamilyRoom, Photo
 from app.services import picks, scheduler
@@ -17,6 +17,17 @@ def room_photo(client):
     signup(client)
     room_id = make_room(client)["room_id"]
     return room_id, add_photos(room_id, 1)[0]
+
+
+def test_first_day_uses_today_photo(room_photo):
+    """오늘의 한 장이 한 번도 없던 방은 오늘 올린 사진도 바로 고른다 (11/30 점검 ②)."""
+    room_id, photo_id = room_photo
+    with SessionLocal() as db:
+        db.get(Photo, photo_id).uploaded_at = now_kst()
+        db.commit()
+        assert picks.never_picked(db, room_id)
+        assert picks.select_pick(db, room_id, today_kst()).photo_id == photo_id
+        assert not picks.never_picked(db, room_id)
 
 
 @pytest.mark.parametrize("usable", [False, None, True])
@@ -37,6 +48,8 @@ def test_upload_kst_midnight(room_photo, offset_us):
     room_id, photo_id = room_photo
     today = today_kst()
     with SessionLocal() as db:
+        # 오늘의 한 장이 있었던 방 — 첫날 예외(오늘 올린 사진도 바로) 밖 (11/30 점검 ②)
+        db.add(DailyPick(room_id=room_id, pick_date=today - timedelta(days=30), photo_id=photo_id, status="COMPLETED"))
         db.get(Photo, photo_id).uploaded_at = datetime.combine(today, time.min, tzinfo=TZ) + timedelta(
             microseconds=offset_us
         )

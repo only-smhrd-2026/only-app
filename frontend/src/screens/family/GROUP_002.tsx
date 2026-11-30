@@ -424,7 +424,7 @@ function RoomTab() {
             </li>
             <li>
               <b>{hon} 폰에서 링크 열기</b>
-              <span className="fam-mini">[시작하기] → 마이크 '허용' · 곁에 계시면 같이 눌러 드려요</span>
+              <span className="fam-mini">[시작하기] → 마이크·알림 둘 다 '허용' · 곁에 계시면 같이 눌러 드려요</span>
             </li>
             <li>
               <b>홈 화면에 추가</b>

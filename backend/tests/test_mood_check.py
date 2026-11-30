@@ -5,15 +5,39 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import select
 
-from app.config import today_kst
+from app.config import MOOD_FIRST_DAYS, today_kst
 from app.db import SessionLocal
 from app.models import DailyPick, FamilyRoom, MoodCheck
 from app.routers import mood
 from tests.conftest import setup_elder
 
 
+def _setup(client) -> dict:
+    """연결하고 MOOD_FIRST_DAYS 가 지난 기기 — 첫 사흘은 마음 체크를 권하지 않는다 (11/30 점검 ③)."""
+    ctx = setup_elder(client)
+    with SessionLocal() as db:
+        room = db.get(FamilyRoom, ctx["room_id"])
+        room.device_connected_at -= timedelta(days=MOOD_FIRST_DAYS)
+        db.commit()
+    return ctx
+
+
+def test_first_days_not_due(client):
+    ctx = setup_elder(client)
+    client.post("/api/elder/picks/today/skip")
+    assert client.get("/api/elder/mood-check").json() == {"due": False}  # 연결 당일 — 오늘의 한 장을 넘겨도
+    with SessionLocal() as db:
+        room = db.get(FamilyRoom, ctx["room_id"])
+        room.device_connected_at -= timedelta(days=MOOD_FIRST_DAYS - 1)
+        db.commit()
+        assert client.get("/api/elder/mood-check").json() == {"due": False}
+        room.device_connected_at -= timedelta(days=1)
+        db.commit()
+    assert client.get("/api/elder/mood-check").json() == {"due": True}
+
+
 def test_pending_and_skipped(client):
-    setup_elder(client)
+    _setup(client)
     response = client.get("/api/elder/mood-check")
     assert response.status_code == 200
     assert response.json() == {"due": False}
@@ -22,7 +46,7 @@ def test_pending_and_skipped(client):
 
 
 def test_interval_boundary(client):
-    ctx = setup_elder(client)
+    ctx = _setup(client)
     client.post("/api/elder/picks/today/skip")
     with SessionLocal() as db:
         check = MoodCheck(
@@ -41,7 +65,7 @@ def test_interval_boundary(client):
 
 
 def test_completed_and_no_pick(client):
-    ctx = setup_elder(client)
+    ctx = _setup(client)
     with SessionLocal() as db:
         pick = db.scalar(select(DailyPick).where(DailyPick.room_id == ctx["room_id"]))
         pick.status = "COMPLETED"

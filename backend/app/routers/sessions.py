@@ -216,6 +216,7 @@ def _ask(
     end: str | None = None,
     turn_no: int | None = None,
     resume_of: uuid.UUID | None = None,
+    max_turns: int | None = None,
 ) -> tuple[CoachReply, str]:
     """코치 호출 + AI 턴 저장 (latency_ms 기록). end(종료 사유)가 있으면 질문 대신 마무리 인사.
 
@@ -228,15 +229,17 @@ def _ask(
     """
     t0 = time.perf_counter()
     turn_no = turn_no or session.turn_count
+    # [더 이야기할래요]는 다시 연 표시(more)를 붙이기 전에 묻는다 — 늘어난 최대 수를 호출자가 넘긴다 (11/30 점검 ①)
+    limit = max_turns or _max_turns(session)
     off = _story_offset(session)  # 코치에는 사진 질문 번호로 넘긴다 — 어제 이야기 질문은 세지 않는다 (D77)
     signal, private, code = "NONE", False, None
     if session.kind == "CHAT":
         room = db.get(FamilyRoom, session.room_id)
-        data = chat.data(db, room, session, closing=end is not None, max_turns=_max_turns(session), resume_of=resume_of)
+        data = chat.data(db, room, session, closing=end is not None, max_turns=limit, resume_of=resume_of)
         reply, signal, private = coach.chat_reply(data)
     elif session.kind == "DIARY":
         if end is None:
-            reply = coach.diary_question(ctx, turn_no, _max_turns(session))
+            reply = coach.diary_question(ctx, turn_no, limit)
             # 일기 동무 AI 가 직전 답에서 본 신호 (11/19 S3) — 2~4번째 질문을 만들 때만 온다(1번은 어르신 말 전,
             # 5번 기분 질문과 고정 문장에는 없다). 위급이면 회상 대화와 같은 코드 문장으로 마무리
             if any(t["speaker"] == "ELDER" for t in ctx.turns):
@@ -246,12 +249,12 @@ def _ask(
             reply = coach.diary_closing(ctx) if end in DIARY_SAVED else coach.DIARY_STOP
             signal = getattr(reply, "signal", "NONE")  # 마지막 답이 뜻 모를 말·거친 말일 때만 온다 (D112)
     elif end:
-        reply, signal, private = coach.closing(ctx, turn_no - off, _max_turns(session) - off)
+        reply, signal, private = coach.closing(ctx, turn_no - off, limit - off)
     else:
         # 문제 차례는 어제 이야기 질문도 세는 순번 — 늘 끝에서 두 번째라 마지막은 사진 이야기로 끝난다 (D79)
         picked = quiz.pick(db, session) if session.kind == "MEMORY" and turn_no == QUIZ_TURN else None
         # 최대 질문 수도 넘긴다(AI 가 몇 번째인지 알고 말하게) — 사진첩 2, 오늘의 한 장 5(어제 이야기가 있으면 4)
-        reply, signal, private = coach.next_question(ctx, turn_no - off, picked, _max_turns(session) - off)
+        reply, signal, private = coach.next_question(ctx, turn_no - off, picked, limit - off)
         # 출제 기록: 은행 원문이면 그 code, AI 가 쓴 생각 문제면 GEN-유형 (D72). 마무리로 바뀐 턴은 기록 없음
         code = quiz.record_code(picked, reply.text) if picked and signal not in coach.ENDING_SIGNALS else None
     # AI 가 실패한 턴은 어르신 말을 읽지 못한 것(coach.UNREAD) — 아래부터는 신호 없음(NONE)으로 이어 간다
@@ -895,7 +898,9 @@ def talk_more(session_id: uuid.UUID, device: CurrentDevice, db: DB):
     room = db.get(FamilyRoom, session.room_id)
     session.ended_at = session.end_reason = None
     q = session.turn_count + 1
-    reply, signal = _ask(db, session, coach_context(db, room, session), turn_no=q)
+    reply, signal = _ask(
+        db, session, coach_context(db, room, session), turn_no=q, max_turns=max(_max_turns(session), q - 1 + MORE_TURNS)
+    )
     if signal == "RISK":
         return _comfort(db, session, room)
     if signal in coach.ENDING_SIGNALS:  # 앞 답을 다시 읽고 마무리로 왔다 — 다시 끝낸다 (다시 연 횟수에 세지 않음)

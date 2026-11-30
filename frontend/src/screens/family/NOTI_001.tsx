@@ -137,7 +137,7 @@ function PushCard() {
           )
         })}
       {prefFailed && <p className="fam-error" role="alert">알림 설정을 바꾸지 못했어요. 다시 눌러 주세요.</p>}
-      <p className="fam-mini">급한 알림은 끌 수 없어요 — 늘 폰으로 알려 드려요</p>
+      <p className="fam-mini">급한 알림은 끌 수 없어요 — 폰 알림을 켜 두셔야 폰으로 와요</p>
     </section>
   )
 }

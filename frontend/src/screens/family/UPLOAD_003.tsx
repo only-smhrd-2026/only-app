@@ -51,6 +51,11 @@ export default function UPLOAD_003() {
     (room) => ok.some((r) => r.room_id === room.room_id) && !room.device_connected && !toLink.includes(room),
   )
 
+  // 이번이 그 방의 첫 사진이면 오늘의 한 장이 지금 바로 정해진다 (서버 picks.never_picked, 11/30 점검 ②)
+  const first = (rooms.data ?? []).some(
+    (room) => ok.some((r) => r.room_id === room.room_id) && room.photo_count <= ok[0].photos.length,
+  )
+
   return (
     <main className="st">
       <div className="st-body">
@@ -61,7 +66,7 @@ export default function UPLOAD_003() {
               {ok.map((r) => `${r.name}네`).join(' · ')}에 {ok[0].photos.length}장 올렸어요
             </h1>
             <p>
-              내일부터 하루 1장씩 '오늘의 한 장'으로 보여 드려요.
+              {first ? "첫 사진은 지금 바로 '오늘 사진'으로 보여 드려요. 그다음부터 하루 1장씩이에요." : "내일부터 하루 1장씩 '오늘의 한 장'으로 보여 드려요."}
               <br />
               보여 드리기 전에는 사진첩에서 뺄 수 있어요.
             </p>

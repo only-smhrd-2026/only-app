@@ -32,6 +32,7 @@ import { useFamily } from '../../hooks/useFamily'
 import { useFetch } from '../../hooks/useFetch'
 import { getInstallState, promptInstall, subscribeInstallPrompt } from '../../lib/installPrompt'
 import { logout } from '../../lib/logout'
+import { enablePush, FAMILY_PUSH, pushKey, pushState, type PushState } from '../../lib/push'
 import { weeklySeen } from '../../lib/weeklySeen'
 import './HOME_001.css'
 
@@ -70,6 +71,71 @@ function talkLabel(iso: string) {
 }
 
 const INSTALL_LATER_KEY = 'haru.fam.install-later'
+
+const PUSH_LATER_KEY = 'haru.fam.push-later'
+const PUSH_LATER_DAYS = 3 // [다음에]를 눌러도 이 날수 뒤 다시 — 급한 알림이 폰으로 와야 하니 아주 끄지 않는다
+
+/**
+ * 폰 알림 켜기 안내 (11/30 점검 ④) — 꺼져 있으면 설치 안내 대신 맨 위에. 켜면 사라지고 설치 안내로 돌아간다.
+ * 아이폰은 홈 화면 앱에서만 알림을 켤 수 있어(브라우저에 PushManager 없음) 설치 순서를 함께 보여 준다.
+ */
+function SetupCard({ hon }: { hon: string }) {
+  const [push, setPush] = useState<PushState | 'none' | null>(null) // none = 서버가 푸시를 안 씀
+  const [later, setLater] = useState(() => {
+    try {
+      return Date.now() - Number(localStorage.getItem(PUSH_LATER_KEY) ?? 0) < PUSH_LATER_DAYS * 864e5
+    } catch {
+      return false
+    }
+  })
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    let alive = true
+    void Promise.all([pushKey(), pushState()]).then(([key, state]) => alive && setPush(key ? state : 'none'))
+    return () => {
+      alive = false
+    }
+  }, [])
+  const iphone = /iPhone/i.test(navigator.userAgent)
+  if (push === null || push === 'on' || push === 'none' || later || (push === 'unsupported' && !iphone))
+    return <InstallCard />
+
+  function dismiss() {
+    try {
+      localStorage.setItem(PUSH_LATER_KEY, String(Date.now()))
+    } catch {
+      /* 저장을 막은 폰에서도 지금 열린 안내는 닫는다 */
+    }
+    setLater(true)
+  }
+  async function turnOn() {
+    if (busy) return
+    setBusy(true)
+    setPush(await enablePush(FAMILY_PUSH).catch(() => 'off' as const))
+    setBusy(false)
+  }
+
+  return (
+    <section className="fam-card home-install home-push" aria-label="폰 알림 안내">
+      <p>폰 알림을 켜 주세요</p>
+      <p className="home-install-guide">{hon}께서 힘든 말씀을 하시거나 일기가 오면 바로 폰으로 알려 드려요.</p>
+      {push === 'unsupported' && (
+        <p className="home-install-guide">아이폰은 ① 아래 공유 버튼 → 홈 화면에 추가 ② 홈 화면 아이콘으로 열기 ③ 여기서 [알림 켜기]</p>
+      )}
+      {push === 'denied' && (
+        <p className="home-install-guide">알림이 막혀 있어요. 폰 설정 → 애플리케이션 → 브라우저 → 알림에서 허용해 주세요.</p>
+      )}
+      <div className="home-install-actions">
+        {push === 'off' && (
+          <button type="button" className="fam-btn fam-btn--primary fam-btn--sm" onClick={turnOn} disabled={busy}>
+            알림 켜기
+          </button>
+        )}
+        <button type="button" className="fam-text-btn" onClick={dismiss}>다음에</button>
+      </div>
+    </section>
+  )
+}
 
 /** 가족 폰 설치 안내 — 설치 가능한 크롬과 아이폰에서만 보여 준다. */
 function InstallCard() {
@@ -544,7 +610,7 @@ function StartHome({ room, reloadRooms }: { room: RoomOut; reloadRooms: () => vo
   const sentDevice = link?.kind === 'ELDER_DEVICE' ? link : undefined
   return (
     <main className="fam-stack">
-      <InstallCard />
+      <SetupCard hon={room.elder_honorific} />
       {!ready && upload}
       <section className="fam-card home-connect">
         <div className="home-connect-h">
@@ -565,7 +631,7 @@ function StartHome({ room, reloadRooms }: { room: RoomOut; reloadRooms: () => vo
           </li>
           <li>
             <b>{hon} 폰에서 링크 열기</b>
-            <span className="fam-mini">[시작하기] → 마이크 '허용' · 곁에 계시면 같이 눌러 드려요</span>
+            <span className="fam-mini">[시작하기] → 마이크·알림 둘 다 '허용' · 곁에 계시면 같이 눌러 드려요</span>
           </li>
           <li>
             <b>홈 화면에 추가</b>
@@ -754,7 +820,7 @@ function RoomHome({ room, me, reloadRooms }: { room: RoomOut; me: UserOut; reloa
   return (
     <main className="fam-stack" ref={setMain}>
       <UrgentCard roomId={room.room_id} who={`${room.elder_name} ${room.elder_honorific}`} />
-      <InstallCard />
+      <SetupCard hon={room.elder_honorific} />
       <SummaryCard room={room} week={mood.data} notes={notes} />
       {anything && (
         <div className="fam-seg home-filter" role="group" aria-label="누가 쓴 일기" ref={filter}>

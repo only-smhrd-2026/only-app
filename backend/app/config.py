@@ -198,6 +198,7 @@ KAKAO_STEP_MIN = 10  # 카카오 로그인 중간 쿠키(state·가입 대기) �
 KAKAO_TIMEOUT_SEC = 5.0  # 카카오 서버(토큰·회원번호) 응답을 기다리는 시간. 넘으면 로그인 화면으로 돌려보낸다
 MOOD_WEEK_DAYS = 7  # 가족 홈 마음 카드가 보여 주는 날수
 MOOD_CHECK_EVERY_DAYS = 14  # 마음 체크 초대 간격 — 마지막 마음 체크 뒤 이 날수가 지나면 다시 권함, D56
+MOOD_FIRST_DAYS = 3  # 연결하고 이 날수 동안은 마음 체크를 권하지 않는다 — 첫인상이 설문지가 되지 않게 (11/30 점검 ③)
 MOOD_CHECK_DOWN_MIN = 5  # PHQ-8·PHQ-9 답 합이 이 이상이면 DOWN '조금 가라앉으신 편이에요' (공식 '가벼움' 5점부터)
 MOOD_CHECK_HARD_MIN = (
     10  # PHQ-8·PHQ-9 답 합이 이 이상이면 HARD '많이 힘드신 것 같아요' (공식 '중간' 10점부터). DOWN 미만은 USUAL
