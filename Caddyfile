@@ -40,6 +40,12 @@
 
 	# SPA: 파일이 없으면 index.html (React Router 가 경로를 처리)
 	handle {
+		# 캐시 표시가 없으면 안드로이드 크롬은 '마지막 수정 뒤 지난 시간의 10%' 동안 옛 index.html 을 쓴다
+		# (배포 뒤 갤럭시만 옛 화면, 11/30). 껍데기·sw.js 는 매번 서버에 묻고, 이름에 해시가 붙은 /assets 만 오래 둔다
+		@hashed path /assets/*
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+		@shell not path /assets/*
+		header @shell Cache-Control "no-cache"
 		root * /srv
 		try_files {path} /index.html
 		file_server
