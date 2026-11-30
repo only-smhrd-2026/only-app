@@ -4,6 +4,7 @@
  * 말풍선은 하루 상태 순서로 '지금 할 일'을 말하고, 가리키는 칸은 노란 테두리로 한 번 더 짚는다(글을 못 읽으셔도 어디를 누를지 보이게):
  *   하던 이야기(30분 안, D52 ⑥) → 오늘의 한 장 → 일기(17시부터) → 가족 소식 → 마음 체크(PHQ-9 2주마다) → 사진 없는 날이면 사진첩.
  *   할 일이 없으면 시간대 인사 + 추천 하나(잡담·사진첩·지난 소식·외로움·걱정·기억력 체크·기억력 놀이 중 무작위, 11/27).
+ *   오늘 할 일을 다 하셨으면 늘 잡담 권하기(11/30 사용자).
  *   문장은 상태마다 여러 개 — 같은 날·상태·시간대면 같은 문장(pickOf).
  * 옛 '오늘의 한 장' 팝업·건너뛰기(ELDER_TODAY_001, D65·D78)는 이 말풍선과 회상 칸으로 합쳤다 — /elder/today 도 이 화면.
  * 마음 체크는 말풍선·'내 마음' 칸으로만 권한다 — 홈 위에 판으로 띄우지 않는다(D97, 홈으로 돌아올 때 화면을 덮음). /elder/mood 도 이 화면.
@@ -259,8 +260,9 @@ export default function ELDER_HOME_001() {
                 : home && !home.diary_today ? 'later' : 'done'
   const timeIdx = TIME_LINES.findIndex(([until]) => hour < until)
   const seed = `${kstDate()}|${msg}|${timeIdx}`
-  // 할 일이 없으면 추천 하나(마음 체크·사진첩·잡담 …), 있으면 그 일
-  const rec = msg === 'later' || msg === 'done' ? pickOf(RECS, `${seed}|rec`) : null
+  // 할 일이 없으면 추천 하나(마음 체크·사진첩·잡담 …), 있으면 그 일.
+  // 오늘 할 일을 다 하셨으면(done) 늘 잡담 — 방금 하신 마음 체크·놀이를 또 권하지 않게 (11/30 사용자)
+  const rec = msg === 'done' ? RECS[0] : msg === 'later' ? pickOf(RECS, `${seed}|rec`) : null
   const todo = rec ? null : HMSG[msg as keyof typeof HMSG]
   const [msgText, msgTileRaw, actLabel] = todo
     ? [pickOf(todo[0], seed), todo[1], todo[2]]
