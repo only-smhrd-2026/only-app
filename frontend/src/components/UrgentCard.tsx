@@ -9,6 +9,7 @@
 import { useState } from 'react'
 import { api } from '../api/client'
 import type { AlertOut } from '../api/types'
+import { useBackClose } from '../hooks/useBackClose'
 import { useFetch } from '../hooks/useFetch'
 import FamIcon from './FamIcon'
 import './UrgentCard.css'
@@ -36,6 +37,7 @@ const clock = (iso: string) => new Date(iso).toLocaleTimeString('ko-KR', { hour:
 export default function UrgentCard({ roomId, who }: { roomId: number; who: string }) {
   const { data, reload } = useFetch<AlertOut | null>(`/api/rooms/${roomId}/alert`)
   const [sheet, setSheet] = useState(false)
+  useBackClose(sheet, () => setSheet(false))
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   // '안 받으세요' 뒤에는 다시 읽은 카드에 missed_at·missed_by_name 이 실려 온다

@@ -9,6 +9,7 @@
 import { useEffect, useState } from 'react'
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import type { NotificationListOut, RoomOut, UserOut } from '../api/types'
+import { leaveSheet, useBackClose } from '../hooks/useBackClose'
 import type { FamilyCtx } from '../hooks/useFamily'
 import { useFetch } from '../hooks/useFetch'
 import { logout } from '../lib/logout'
@@ -134,6 +135,8 @@ export default function FamilyFrame() {
   const [picked, setPicked] = useState(savedRoom)
   const [sheet, setSheet] = useState(false)
   const [add, setAdd] = useState(false) // 가운데 [+] 판
+  useBackClose(sheet, () => setSheet(false))
+  useBackClose(add, () => setAdd(false))
 
   // 설치형 앱은 다시 열어도 화면이 새로 뜨지 않는다 → 돌아올 때마다 가족방(폰 연결·사진 수)·알림 수를 다시 읽는다
   const reloadRooms = rooms.reload
@@ -161,17 +164,14 @@ export default function FamilyFrame() {
   const room = list.find((r) => r.room_id === (inPath ?? picked)) ?? list[0] ?? null
   const unread = noti.data?.unread ?? 0
   const hon = room ? `${room.elder_name} ${room.elder_honorific}` : '어르신'
-  const go = (to: string) => {
-    setAdd(false)
-    nav(to)
-  }
+  const go = (to: string) => leaveSheet(() => (setAdd(false), nav(to)))
 
   function pick(roomId: number) {
     setPicked(roomId)
     saveRoom(roomId)
-    setSheet(false)
     const m = pathname.match(ROOM_IN_PATH)
-    if (m) nav(pathname.replace(m[0], `/${m[1]}/${roomId}`), { replace: true })
+    if (m) leaveSheet(() => (setSheet(false), nav(pathname.replace(m[0], `/${m[1]}/${roomId}`), { replace: true })))
+    else setSheet(false)
   }
 
   return (
@@ -276,10 +276,10 @@ export default function FamilyFrame() {
                 </button>
               )
             })}
-            <button type="button" className="fam-btn" onClick={() => nav('/groups/new')}>
+            <button type="button" className="fam-btn" onClick={() => leaveSheet(() => (setSheet(false), nav('/groups/new')))}>
               <FamIcon name="plus" />새 가족방 만들기
             </button>
-            <button type="button" className="fam-btn fam-btn--text fam-logout" onClick={() => logout(nav)}>
+            <button type="button" className="fam-btn fam-btn--text fam-logout" onClick={() => leaveSheet(() => void logout(nav))}>
               로그아웃
             </button>
             {me.data && <p className="fam-me">{me.data.name} 님으로 로그인했어요</p>}
