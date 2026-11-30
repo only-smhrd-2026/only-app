@@ -53,7 +53,7 @@ def test_family_correction_drives_memory_context_and_quiz(client, question_bank,
     sid = start.json()["session_id"]
     assert captured[0][1]["photo"]["activity"] == (None if corrected == "none" else corrected)
     for _ in range(QUIZ_TURN - 1):
-        turn = client.post(f"/api/elder/sessions/{sid}/turns", json={"text": "기억나요", "input_type": "CHIP"})
+        turn = client.post(f"/api/elder/sessions/{sid}/turns", json={"text": "네, 기억나요", "input_type": "CHIP"})
         assert turn.status_code == 200
     assert turn.json()["ai"]["question_type"] == ("THEN_NOW" if corrected == "none" else "KNOWHOW")
     for _ in range(MAX_TURNS - QUIZ_TURN + 1):
