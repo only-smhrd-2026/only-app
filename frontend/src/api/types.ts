@@ -135,6 +135,44 @@ export type WeeklyOut = {
     text: string
     tone: 'calm' | 'watch'
   }[]
+  report: WeeklyReport // 주간 이야기 A안 (D123) — 서버 services/weekly_report.build
+}
+
+// ---- 주간 이야기 A안 (11/30, D123). 신호는 코드가 정하고, 한 줄·요약·낱말·질문은 주간 AI(없으면 규칙 문장·빈칸)
+export type WeeklyLevel = 'calm' | 'watch' | 'care' // 평소와 같아요 · 지켜봐요 · 살펴봐요
+export type WeeklyTag = { tone: 'watch' | 'care'; text: string } | null // 칸 표시 — 평소와 같으면 null
+export type WeeklyTrend = { week_start: string; value: number | null }[] // 6주 흐름 (가족방이 생긴 뒤 주만)
+export type WeeklyReport = {
+  level: WeeklyLevel
+  headline: string
+  story: string | null
+  keywords: string[] // 자주 나온 이야기 (지난 주·AI 실패면 [])
+  asks: string[] // 이렇게 여쭤보세요 (지난 주·AI 실패면 [])
+  log: { day: string; text: string; next: boolean }[] // 이번 주 심심이가 한 일 (next = 예정)
+  pending_ask: { question: string; who: string } | null // 아직 여쭙지 않은 부탁 질문 (가장 최근 주만)
+  talk: {
+    sessions: number
+    days: number
+    per_day: number[] // 요일별 어르신 말 수 (월~일)
+    avg_words: number | null // 한 번에 하신 말(어절)
+    photos: number
+    cmp: { days: [number, number]; words: [number | null, number | null] } | null // [지난 2주 평균, 이번 주]
+    trend: WeeklyTrend
+    tag: WeeklyTag
+  }
+  diary: {
+    count: number
+    moods: (Mood | null)[]
+    good_days: number
+    cmp: [number, number] | null // 일기 쓴 날 [지난 2주 평균, 이번 주]
+    hearts: number
+    replies: number
+    trend: WeeklyTrend // 좋았던 날
+    tag: WeeklyTag
+  }
+  news: { items: { who: string; text: string; heard: boolean }[]; heard: number; tag: WeeklyTag }
+  album: { items: { title: string; minutes: number | null }[] }
+  mind: { items: { face: string; name: string; text: string; date: string | null }[]; tag: WeeklyTag }
 }
 
 export type AiOut = {

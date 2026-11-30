@@ -1,7 +1,9 @@
 """주간 요약 AI-09 (#56, FR-FD-005·006, D62) — 한 주의 회상·잡담 대화에서 가족에게 전할 질문·답 카드를 고른다.
 (잡담 D106 은 11/26 부터 넣는다 — D112)
 
-summarize(db, room_id, week_start) 가 weekly_summaries 한 줄의 qa_list·notes·rule_check_passed·model_version 을 채운다.
+summarize(db, room_id, week_start) 가 weekly_summaries 한 줄의 qa_list·notes·report·rule_check_passed·model_version
+을 채운다.
+report (D123) = 같은 호출에서 받은 결론 한 줄·요약·낱말·여쭐 질문 + 그때 코드가 본 신호(level) — 검사는 report_of.
 집계(services/weekly.build) 뒤에 예약 작업이 부른다. AI 가 실패해도 예외를 내지 않고, AI 는 한 주에 한 번만 부른다.
 
 - 모델에는 '질문 + 어르신 답' 쌍만 JSON 데이터로 준다 (D14). 모델은 쌍을 고르고(ref) 전달형 한 문장(answer)과
@@ -109,6 +111,36 @@ def check(cards: list[WeeklyCard], pairs: list[dict[str, Any]]) -> list[tuple[di
     return list(passed.values())[:WEEKLY_CARDS_MAX]
 
 
+HEADLINE_MAX = 30  # 결론 한 줄 (D123)
+STORY_MAX = 80  # 이번 주 이야기 요약
+KEYWORD_MAX = 10  # 자주 나온 이야기 낱말 하나
+ASK_MAX = 40  # 여쭤볼 질문 하나 (family_asks.question 은 60)
+
+
+def report_of(out: WeeklyCards, pairs: list[dict[str, Any]], level: str) -> dict[str, Any]:
+    """맨 위 보고 칸들의 규칙 검사 (D123) — 걸린 칸만 비운다. level 은 그때 코드가 본 신호(services/weekly_report).
+
+    낱말은 어르신 답(said)에 글자 그대로 있어야 한다. 한 줄·요약·질문은 금지어·길이·어미만 본다
+    — 뜻이 맞는지는 못 잡는다.
+    """
+    said = _squeeze(" ".join(pair["said"] for pair in pairs))
+
+    def clean(text: str, limit: int, ending: str) -> str:
+        text = " ".join(text.split())
+        ok = 0 < len(text) <= limit and text.rstrip(" .!~").endswith(ending)
+        return text if ok and not any(word in text for word in BANNED_WORDS) else ""
+
+    keywords = [k for k in dict.fromkeys(" ".join(k.split()) for k in out.keywords) if 0 < len(k) <= KEYWORD_MAX]
+    asks = [a for a in (clean(a, ASK_MAX, "?") for a in out.asks) if a]
+    return {
+        "level": level,
+        "headline": clean(out.headline, HEADLINE_MAX, "요"),
+        "story": clean(out.story, STORY_MAX, "요"),
+        "keywords": [k for k in keywords if _squeeze(k) in said and not any(w in k for w in BANNED_WORDS)][:3],
+        "asks": list(dict.fromkeys(asks))[:2],
+    }
+
+
 def _fixes(db: Session, room_id: int, end: datetime) -> list[dict[str, Any]]:
     """이 주에 새로 알게 된 사진 바로잡기 카드 (FR-ME-009) — "이 사진은 고사리 다듬는 거래요."
 
@@ -212,6 +244,11 @@ def summarize(db: Session, room_id: int, week_start: date) -> None:
     for card in fixes:
         card["photo_url"] = photo_urls.get(card["photo_id"])
     honorific = db.get(FamilyRoom, room_id).elder_honorific
+    # 맨 위 신호 (D123) — 코드가 정하고, AI 는 그 신호에 맞춰 결론 한 줄만 쓴다. 안에서 routers 를 읽어 여기서 불러온다
+    from app.services.weekly_report import signal
+
+    state = signal(db, room_id, week_start)
+    report: dict[str, Any] = {"level": state["level"]}  # AI 를 안 부르거나 실패하면 화면이 규칙 문장을 쓴다
     db.commit()  # AI 를 기다리는 동안(최대 30초) DB 연결을 쥐지 않는다
 
     cards: list[dict[str, Any]] = []
@@ -219,6 +256,7 @@ def summarize(db: Session, room_id: int, week_start: date) -> None:
     if pairs:  # 전할 답이 없는 주는 AI 를 부르지 않는다
         data = {
             "elder_honorific": honorific,
+            "state": {"level": state["level"], "line": state["line"]},
             "pairs": [{key: pair[key] for key in ("ref", "question", "said")} for pair in pairs],
         }
         out = _call_once_more(data)
@@ -240,12 +278,14 @@ def summarize(db: Session, room_id: int, week_start: date) -> None:
                 for pair, answer in check(out.cards, pairs)
             ]
             row.qa_list = cards
+            report = report_of(out, pairs, state["level"])
             row.rule_check_passed = True  # 저장한 카드는 모두 규칙 검사를 통과한 것
             row.model_version = (settings.LLM_MODEL if settings.LLM_PROVIDER == "anthropic" else "mock")[:30]
     if fixes:  # 정정 카드는 전할 답이 없던 주·AI 가 실패한 주에도 보인다 — 새벽 작업이 이미 규칙 검사를 한 문장
         row.qa_list = fixes + cards
         row.rule_check_passed = True
     row.notes = {"lines": [CARE_LINE]} if care else None
+    row.report = report
     db.commit()
     log.info(
         "weekly summarize room=%s pairs=%d made=%d kept=%d care=%s version=%s",

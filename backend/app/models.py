@@ -271,6 +271,7 @@ class WeeklySummary(Base):
     generated_at: Mapped[datetime] = mapped_column(TS, server_default=NOW)
     published_at: Mapped[datetime | None] = mapped_column(TS)
     model_version: Mapped[str] = mapped_column(String(30))
+    report: Mapped[Any | None] = mapped_column(JSONB)  # 결론 한 줄·요약·낱말·여쭐 질문 (D123, ai/weekly)
 
 
 class Notification(Base):
@@ -353,3 +354,18 @@ class CareDay(Base):
     asked_at: Mapped[datetime | None] = mapped_column(TS)
     reaction: Mapped[str | None] = mapped_column(String(4))  # OK | SAME | DENY
     created_at: Mapped[datetime] = mapped_column(TS, server_default=NOW)
+
+
+class FamilyAsk(Base):
+    """심심이가 여쭤보기 (D123). 가족이 고른 주간 질문 → 다음 회상·잡담 첫 질문 → 어르신 첫 답 → 가족 알림."""
+
+    __tablename__ = "family_asks"
+
+    ask_id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    room_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("family_rooms.room_id"))
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.user_id"))
+    question: Mapped[str] = mapped_column(String(60))
+    created_at: Mapped[datetime] = mapped_column(TS, server_default=NOW)
+    session_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("sessions.session_id"))  # None = 기다림
+    answer: Mapped[str | None] = mapped_column(String(120))
+    answered_at: Mapped[datetime | None] = mapped_column(TS)

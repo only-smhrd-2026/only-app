@@ -20,6 +20,7 @@ from app.models import (
     CareDay,
     DailyPick,
     Diary,
+    FamilyAsk,
     FamilyRoom,
     GroupVocab,
     MoodCheck,
@@ -53,6 +54,7 @@ WITHDRAWN_NAME = "탈퇴한 가족"  # 남은 일기의 글쓴이 이름 (users.
 _ROOM_TABLES = (
     PushSubscription,  # 어르신 기기의 푸시 구독
     CareDay,
+    FamilyAsk,  # → sessions, users (심심이가 여쭤보기, D123)
     UrgentAlert,  # → sessions, users(acked_by 는 계정 줄이 남아 그대로)
     Notification,
     MoodCheck,
