@@ -14,7 +14,7 @@ import { useLive, type ElderNavState } from '../../hooks/useElderSession'
 import { speak, stopSpeaking } from '../../lib/audio'
 import { resizeImage } from '../../lib/resizeImage'
 
-const ASK = '오늘은 뭐 하셨어요? 사진을 찍을까요, 고를까요, 말로만 할까요?'
+const ASK = '오늘 일기는 어떻게 쓸까요?' // 질문 하나 — 아래 세 버튼이 답 (11/30 점검 ⑪)
 type From = 'photo' | 'pick' // 사진 찍기 / 사진 고르기
 
 export default function ELDER_DIARY_001() {

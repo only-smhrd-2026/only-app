@@ -18,6 +18,7 @@ const VOICES = [['FEMALE', '여자 목소리'], ['MALE', '남자 목소리']] as
 const FONTS = [['L', '보통', 22], ['XL', '크게', 24], ['XXL', '아주 크게', 28]] as const
 type Font = (typeof FONTS)[number][0]
 const MIC = '안녕하세요, 저는 꼬마심심이예요. 마이크로 말씀을 들어요. 이런 창이 뜨면 방문 중 허용을 눌러 주세요.'
+const NOTIFY = '가족 소식이 오면 폰으로 알려 드릴게요. 이런 창이 뜨면 허용을 눌러 주세요.' // 11/30 점검 ⑤
 const FONT_ASK = '글자가 잘 보이세요? 제일 편한 크기를 눌러 주세요.'
 const CARE_NOTE = '힘든 말씀을 하시면 가족에게도 알려요.' // 마음 알림 동의 (D55·D94 — 전화 버튼은 없어서 '통화' 말은 뺌)
 
@@ -29,13 +30,14 @@ export default function ELDER_CONNECT_001() {
     token ? undefined : '링크가 올바르지 않아요. 가족에게 다시 받아 주세요.',
   )
   const [busy, setBusy] = useState(false)
-  const [step, setStep] = useState<'invite' | 'permissions' | 'font' | 'voice'>('invite')
+  const [step, setStep] = useState<'invite' | 'permissions' | 'notify' | 'font' | 'voice'>('invite')
   const [font, setFont] = useState<Font>(() => {
     const now = document.documentElement.dataset.font
     return now === 'L' || now === 'XXL' ? now : 'XL'
   })
   const [picked, setPicked] = useState<'FEMALE' | 'MALE'>('FEMALE')
   const connected = useRef(false)
+  const mic = useRef(false) // 마이크 허용 결과 — 알림 단계가 끝날 때 함께 서버에 알린다
   const name = status ? `${status.elder_name} 님` : ''
   const guidance = error ?? {
     invite: status
@@ -44,6 +46,7 @@ export default function ELDER_CONNECT_001() {
         : '이 링크는 더 쓸 수 없어요. 가족에게 새 링크를 받아 주세요.'
       : undefined,
     permissions: MIC,
+    notify: NOTIFY,
     font: FONT_ASK,
     voice: undefined, // 아래에서 고정 안내 mp3 로
   }[step]
@@ -117,22 +120,34 @@ export default function ELDER_CONNECT_001() {
     stopSpeaking()
     setBusy(true)
     setError(undefined)
+    await navigator.storage?.persist?.().catch(() => false) // 설치 직후 1회, 쿠키·캐시가 지워지지 않게 (D2)
     try {
-      await navigator.storage?.persist?.().catch(() => false) // 설치 직후 1회, 쿠키·캐시가 지워지지 않게 (D2)
-      let perm_mic = false
-      try {
-        const s = await navigator.mediaDevices.getUserMedia({ audio: true })
-        s.getTracks().forEach((t) => t.stop())
-        perm_mic = true
-      } catch {
-        /* 거부해도 버튼 모드로 진행 */
-      }
-      // 알림 — 허용하면 이 폰을 구독시켜 추억·일기 시간에 폰 알림(웹 푸시)을 받는다 (lib/push). 거부해도 진행.
-      // 푸시를 쓰는 서버·브라우저에서만 묻는다 — 아니면 칸을 비워(undefined) 마이크만 알린다
-      const perm_notification = pushSupported() && (await pushKey())
-        ? (await enablePush(ELDER_PUSH).catch(() => 'off')) === 'on'
-        : undefined
-      await api('/api/devices/me/permissions', { method: 'PATCH', body: { perm_mic, perm_notification } })
+      const s = await navigator.mediaDevices.getUserMedia({ audio: true })
+      s.getTracks().forEach((t) => t.stop())
+      mic.current = true
+    } catch {
+      /* 거부해도 버튼 모드로 진행 */
+    }
+    setBusy(false)
+    // 알림은 따로 한 장 더 안내한다 — 마이크 창 다음에 말없이 알림 창이 또 뜨면 '차단'을 누르시기 쉽다 (11/30 점검 ⑤).
+    // 푸시를 쓰는 서버·브라우저에서만 묻는다 — 아니면 마이크만 알린다
+    if (pushSupported() && (await pushKey())) return setStep('notify')
+    await savePerms(undefined)
+  }
+
+  /** 알림 안내의 [다음] — 허용하면 이 폰을 구독시켜 추억·일기 시간에 폰 알림(웹 푸시)을 받는다 (lib/push). 거부해도 진행 */
+  async function allowNotify() {
+    if (busy) return
+    stopSpeaking()
+    setBusy(true)
+    setError(undefined)
+    await savePerms((await enablePush(ELDER_PUSH).catch(() => 'off')) === 'on')
+  }
+
+  async function savePerms(perm_notification: boolean | undefined) {
+    setBusy(true)
+    try {
+      await api('/api/devices/me/permissions', { method: 'PATCH', body: { perm_mic: mic.current, perm_notification } })
       setStep('font')
       setBusy(false)
     } catch (e) {
@@ -201,6 +216,26 @@ export default function ELDER_CONNECT_001() {
         <p className="econ-perm-cap">이런 창이 뜨면 <b>‘방문 중 허용’</b>을 눌러 주세요</p>
         {errorLine}
         <button type="button" className="elder-btn" onClick={() => void allow()} disabled={busy}>{busy ? '잠시만요…' : '다음'}</button>
+      </main>
+    )
+
+  if (step === 'notify')
+    return (
+      <main className="elder elder--fit">
+        <h1>알림도 허락해 주세요</h1>
+        <div className="elder-greet">
+          <Sim face="hello" size={84} className="elder-sim" />
+          <Bub text="가족 소식이 오면 폰으로 알려 드릴게요." speed={0.9} className="elder-bub--tail" />
+        </div>
+        <div className="econ-perm elder-grow" aria-hidden="true">
+          <div className="econ-perm-box">
+            <b>{window.location.host}에서 알림을 보내려고 합니다</b>
+            <span className="econ-perm-row"><i>차단</i><i className="yes">허용</i></span>
+          </div>
+        </div>
+        <p className="econ-perm-cap">이런 창이 뜨면 <b>‘허용’</b>을 눌러 주세요</p>
+        {errorLine}
+        <button type="button" className="elder-btn" onClick={() => void allowNotify()} disabled={busy}>{busy ? '잠시만요…' : '다음'}</button>
       </main>
     )
 

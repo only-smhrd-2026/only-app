@@ -29,7 +29,9 @@ from app.ai import llm
 from app.ai.quiz import Quiz, QuizPlan
 from app.ai.schemas import (
     BANNED_WORDS,
+    MODEL_TEXT_MAX,
     ChatTurn,
+    CoachClosing,
     CoachReply,
     CoachTurn,
     ComfortTurn,
@@ -170,10 +172,18 @@ def _memory_data(
 
 
 def _closing_reply(text: str) -> CoachReply:
-    """모델이 쓴 마무리 인사. 질문이 섞이면 고정 인사로 (마무리는 질문 없이)."""
-    if question_marks(text):
+    """모델이 쓴 마무리 인사. 질문 문장은 빼고(마무리는 질문 없이), 앞 문장부터 60자 안까지만 (11/30 점검 ⑥).
+    남는 문장이 없으면 고정 인사."""
+    kept = ""
+    for sentence in re.split(r"(?<=[.!?？])\s+", text.strip()):
+        if question_marks(sentence):
+            continue
+        if len(f"{kept} {sentence}".strip()) > MODEL_TEXT_MAX:
+            break
+        kept = f"{kept} {sentence}".strip()
+    if not kept:
         return FALLBACK_CLOSING
-    return CoachReply(text=text, suggestions=[], question_type="CLOSING", choice_mode="TWO_BUTTONS")
+    return CoachReply(text=kept, suggestions=[], question_type="CLOSING", choice_mode="TWO_BUTTONS")
 
 
 def _is_skip(text: str) -> bool:
@@ -279,7 +289,7 @@ def next_question(
 def closing(ctx: CoachContext, turn_no: int, max_turns: int = MAX_TURNS) -> tuple[CoachReply, str, bool]:
     """마무리 인사와 signal·private. 마지막 답의 기운 없음·위급도 남기도록 signal 을 돌려준다 (D55)."""
     try:
-        out = llm.call_json("memory_coach", _memory_data(ctx, turn_no, closing=True, max_turns=max_turns), CoachTurn)
+        out = llm.call_json("memory_coach", _memory_data(ctx, turn_no, closing=True, max_turns=max_turns), CoachClosing)
     except (llm.LlmError, NotImplementedError):
         return FALLBACK_CLOSING, UNREAD, False
     if out.signal in URGENT_CLOSINGS:

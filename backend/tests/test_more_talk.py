@@ -117,3 +117,35 @@ def test_more_button_album_and_refusals(client):
     assert client.post("/api/elder/sessions", json={"session_id": diary, "kind": "DIARY"}).status_code == 201
     client.post(f"/api/elder/sessions/{diary}/end", json={"reason": "COMPLETED"})
     assert _more(client, diary).json()["code"] == "MORE_NOT_ALLOWED"
+
+
+@pytest.mark.parametrize("kind,base", [("ALBUM", ALBUM_TURNS), ("MEMORY", MAX_TURNS)])
+def test_more_button_tells_coach_new_max(client, monkeypatch, kind, base):
+    """다시 연 첫 질문에도 늘어난 최대 수를 넘긴다 — 11/30 점검 ①: '3번째 질문/최대 2'를 받은 AI 가
+    'turn_no와 max_turns가 맞지 않네요'를 어르신께 말했다."""
+    ctx = setup_elder(client)
+    sid = str(uuid.uuid4())
+    body = {"session_id": sid, "kind": kind}
+    body |= {"pick_id": ctx["pick"]["pick_id"]} if kind == "MEMORY" else {"photo_id": ctx["photo_ids"][0]}
+    assert client.post("/api/elder/sessions", json=body).status_code == 201
+    _done(client, sid, base)
+    seen = []
+    real = coach.next_question
+
+    def spy(ctx_, turn_no, picked=None, max_turns=MAX_TURNS):
+        seen.append((turn_no, max_turns))
+        return real(ctx_, turn_no, picked, max_turns)
+
+    monkeypatch.setattr(coach, "next_question", spy)
+    assert _more(client, sid).json()["state"] == "CONTINUE"
+    turn_no, max_turns = seen[0]
+    assert turn_no == base + 1 and max_turns == base + MORE_TURNS
+
+
+def test_field_names_never_reach_elder():
+    """입력 칸 이름(영어 낱말_낱말)이 섞인 답은 검사에서 걸러 다시 쓰게 한다 (11/30 점검 ①)."""
+    from app.ai.schemas import CoachTurn
+
+    with pytest.raises(ValueError):
+        CoachTurn(text="할머니, 그런데 turn_no와 max_turns가 맞지 않네요.")
+    assert CoachTurn(text="할머니, 손주들이랑 어디서 드셨어요?").text

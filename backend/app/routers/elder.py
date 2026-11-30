@@ -158,7 +158,8 @@ def home(device: CurrentDevice, db: DB):
     room = db.get(FamilyRoom, device.room_id)
     today = today_kst()
     pick = picks.today_pick(db, room.room_id, today)
-    if pick is None and now_kst().time() >= room.memory_time:
+    # 추억 시간 전이어도 첫날은 바로 (11/30 점검 ②)
+    if pick is None and (now_kst().time() >= room.memory_time or picks.never_picked(db, room.room_id)):
         pick = picks.select_pick(db, room.room_id, today)  # 매시 정각 잡보다 먼저 열었거나 잡이 놓쳤을 때 보정 (D9)
     today_pick = None
     if pick:

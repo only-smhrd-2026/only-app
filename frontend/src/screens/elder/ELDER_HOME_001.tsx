@@ -183,6 +183,7 @@ export default function ELDER_HOME_001() {
   const loadedDate = useRef<string | null>(null) // 홈을 마지막으로 읽은 날(한국 시간)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('') // 잠깐 말풍선에 띄우는 말(오류·'오늘 이야기는 다 나눴어요')
+  const [askAlbum, setAskAlbum] = useState(false) // 사진 없는 날 [오늘 사진]을 누름 → 말풍선이 사진첩을 권한다 (11/30 점검 ②)
   const noticeTimer = useRef<number | undefined>(undefined)
   const live = useLive()
 
@@ -249,12 +250,13 @@ export default function ELDER_HOME_001() {
   const [hour] = useState(() => (new Date().getUTCHours() + 9) % 24) // 홈을 열 때 시각(한국)
   const diaryTime = hour >= DIARY_FROM
   const msg: Msg = paused ? 'paused'
-    : pick?.status === 'PENDING' ? 'photo'
-      : home && !home.diary_today && diaryTime ? 'diary'
-        : home && home.unread_family_news > 0 ? 'news'
-          : home?.mood_due ? 'mind'
-            : !pick ? 'nophoto'
-              : home && !home.diary_today ? 'later' : 'done'
+    : askAlbum && !pick ? 'nophoto'
+      : pick?.status === 'PENDING' ? 'photo'
+        : home && !home.diary_today && diaryTime ? 'diary'
+          : home && home.unread_family_news > 0 ? 'news'
+            : home?.mood_due ? 'mind'
+              : !pick ? 'nophoto'
+                : home && !home.diary_today ? 'later' : 'done'
   const timeIdx = TIME_LINES.findIndex(([until]) => hour < until)
   const seed = `${kstDate()}|${msg}|${timeIdx}`
   // 할 일이 없으면 추천 하나(마음 체크·사진첩·잡담 …), 있으면 그 일
@@ -325,7 +327,11 @@ export default function ELDER_HOME_001() {
     if (!home) return
     const p = preview ? null : readPaused() // 한 번 더 읽는다 — 홈을 켜 둔 사이 30분이 지났을 수 있다
     if (p && p.kind !== 'DIARY') return nav(resumePath(p), { state: { home } })
-    if (!pick) return nav('/elder/album', { state: { home } })
+    // 말없이 사진첩으로 넘기지 않는다 — 심심이가 오늘 사진이 없다고 먼저 말하고 [사진첩 보기]를 권한다 (11/30 점검 ②)
+    if (!pick) {
+      if (msg === 'nophoto') void speak(greeting, speed) // 이미 그 말이면 다시 읽어 준다
+      return setAskAlbum(true)
+    }
     if (pick.status === 'PENDING') return void startMemory()
     flash(pick.status === 'COMPLETED' ? '오늘 이야기는 다 나눴어요.' : pick.status === 'SKIPPED' ? '오늘 사진은 건너뛰었어요.' : '오늘 사진은 지났어요.')
   }
@@ -410,7 +416,6 @@ export default function ELDER_HOME_001() {
           <b>내 마음</b>
           <span className="ehome-mind-say">{home.mood_due ? '여쭤볼 차례' : '요즘 마음 보기'}</span>
           <span aria-hidden="true">›</span>
-          {home.mood_due && <b className="elder-badge" aria-label="할 차례">!</b>}
         </button>
       </div>
     </main>

@@ -61,7 +61,7 @@ const MAX_STT_FAIL = 2 // /api/stt 실패 연속 (장애·말소리 없음·시�
 const MAX_TEXT = 500 // 서버 TurnIn.text 상한
 const YES_CHIP = '맞아요'
 const REDO_CHIP = '다시 말할게요' // 서버 확인 질문의 칩(coach.CONFIRM_SUGGESTIONS) — 말할 수 있으면 보내지 않고 바로 녹음
-const DEFAULT_CHIPS = ['네', '잘 모르겠어요'] // 모델 칩이 모자랄 때 (FR-VS-003)
+const DEFAULT_CHIPS = ['글쎄요', '잘 모르겠어요'] // 모델 칩이 모자랄 때 (FR-VS-003). '네'는 열린 질문에 어색해 뺐다 (11/30 점검 ⑨)
 const MAX_CHIPS = 2 // 추천 답변은 늘 2개 (11/12 사용자, D52 ④). 서버는 그대로 3개까지 줄 수 있다
 const NUDGE = "말씀하시려면 아래 큰 '눌러서 말하기' 버튼을 눌러 주세요." // 11/23 시안 — 색 이름은 안 씀
 const OFFLINE = '연결이 잠깐 끊겼어요. 하신 말씀은 그대로 있어요.' // 11/23 시안
@@ -675,13 +675,14 @@ export default function VoiceSession(props: Props) {
       ? OFFLINE
       : (note ?? (redoing && (phase === 'IDLE' || phase === 'RECORDING') ? '다시 말씀해 주세요.' : lead ? `${lead} ${ai.text}` : ai.text))
 
-  // 심심이 표정 (시안 talkHtml pose). 위로 중에는 웃는 얼굴만 — 손 흔들기·엄지는 쓰지 않는다
-  const face: SimFace =
-    phase === 'RECORDING' || phase === 'IDLE'
+  // 심심이 표정 (시안 talkHtml pose). 위로 중에는 차분한 얼굴(ask)만 — 힘든 말씀에 활짝 웃지 않게 (11/30 점검 ⑩)
+  const face: SimFace = care
+    ? 'ask'
+    : phase === 'RECORDING' || phase === 'IDLE'
       ? 'curious'
       : phase === 'THINKING' || phase === 'TRANSCRIBING' || phase === 'OFFLINE'
         ? 'ask'
-        : phase === 'SPEAKING' || care
+        : phase === 'SPEAKING'
           ? 'smile'
           : phase === 'ENDED'
             ? 'thumbs'
@@ -902,14 +903,13 @@ export default function VoiceSession(props: Props) {
   if (chat) {
     // 잡담 모양 (D106): 위 심심이 무대 · 말풍선(지난 이야기 → 이번 잡담 → 지금 심심이 말) · 받침
     const earlier = chat.earlier ?? []
-    const chatFace: SimFace =
-      phase === 'RECORDING' || phase === 'IDLE'
+    const chatFace: SimFace = care
+      ? 'ask' // 위로 중에는 날씨 그림·웃는 얼굴 대신 차분한 얼굴 (11/30 점검 ⑩)
+      : phase === 'RECORDING' || phase === 'IDLE'
         ? 'curious'
         : phase === 'THINKING' || phase === 'TRANSCRIBING' || phase === 'OFFLINE'
           ? 'ask'
-          : care
-            ? 'smile'
-            : // 말할 때 기본 얼굴(웃음·인사)은 날씨 그림 (11/26 사용자) — 기쁨·엄지 같은 감정 표정은 그대로
+          : // 말할 때 기본 얼굴(웃음·인사)은 날씨 그림 (11/26 사용자) — 기쁨·엄지 같은 감정 표정은 그대로
               !ai.face || ai.face === 'smile' || ai.face === 'hello'
               ? (chat.weather ?? ai.face ?? 'smile')
               : ai.face

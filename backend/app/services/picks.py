@@ -74,13 +74,20 @@ def _pool(db: Session, room_id: int, candidates: list[int], today: date) -> list
     return [p for p in candidates if p not in rest for _ in range(weight(p))] or list(candidates)
 
 
+def never_picked(db: Session, room_id: int) -> bool:
+    """오늘의 한 장이 한 번도 없던 가족방 — 연결 첫날 (11/30 점검 ②)."""
+    return db.scalar(select(DailyPick.pick_id).where(DailyPick.room_id == room_id).limit(1)) is None
+
+
 def select_pick(db: Session, room_id: int, today: date) -> DailyPick | None:
+    # 평소엔 어제까지 올린 사진만 — 첫날은 오늘 올린 사진도 바로 (연결한 날 [오늘 사진]이 비지 않게, 11/30 점검 ②)
+    since = None if never_picked(db, room_id) else datetime.combine(today, time.min, tzinfo=TZ)
     usable = (
         Photo.room_id == room_id,
         Photo.status == "ACTIVE",
         Photo.source == "FAMILY",
         Photo.usable.is_not(False),
-        Photo.uploaded_at < datetime.combine(today, time.min, tzinfo=TZ),
+        *([Photo.uploaded_at < since] if since else []),
     )
     recent = select(DailyPick.photo_id).where(
         DailyPick.room_id == room_id,

@@ -221,8 +221,11 @@ def test_signal_rules(monkeypatch):
     monkeypatch.setattr(llm, "call_json", lambda *a: CoachTurn(text="많이 그리우시죠.", signal="SAD"))
     assert coach.next_question(quiz_answer("그때 생각하면 눈물이 나요"), QUIZ_TURN + 1)[1] == "SAD"  # 슬픔은 그대로
 
+    # 마무리에 질문이 섞이면 질문 문장만 뺀다 — 전부 질문이면 고정 인사 (11/30 점검 ⑥)
     monkeypatch.setattr(llm, "call_json", lambda *a: CoachTurn(text="고마워요. 내일 또 할까요?"))
-    assert coach.closing(CTX, MAX_TURNS)[0] == coach.FALLBACK_CLOSING  # 마무리에 질문이 섞임 → 고정 인사
+    assert coach.closing(CTX, MAX_TURNS)[0].text == "고마워요."
+    monkeypatch.setattr(llm, "call_json", lambda *a: CoachTurn(text="내일 또 할까요?"))
+    assert coach.closing(CTX, MAX_TURNS)[0] == coach.FALLBACK_CLOSING
 
 
 def test_common_is_in_api_contract():
