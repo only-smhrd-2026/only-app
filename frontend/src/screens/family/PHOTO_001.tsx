@@ -20,6 +20,7 @@ import type { DiaryOut, PhotoListOut, PhotoOut, RoomOut } from '../../api/types'
 import FamIcon from '../../components/FamIcon'
 import Sim from '../../components/Sim'
 import VoicePlay from '../../components/VoicePlay'
+import { leaveSheet, useBackClose } from '../../hooks/useBackClose'
 import { useFamily } from '../../hooks/useFamily'
 import { useFetch } from '../../hooks/useFetch'
 import './steps.css'
@@ -124,6 +125,8 @@ function Album({ room }: { room: RoomOut }) {
   const [anim, setAnim] = useState('') // 달을 넘길 때 미끄러지는 방향
   const [all, setAll] = useState(false) // '모든 사진' 판
   const [mini, setMini] = useState(false) // 내리면 연도 줄을 숨긴다
+  const [yearSheet, setYearSheet] = useState(false) // 연도 고르기 판 (11/30 갤럭시 실사용 ②)
+  useBackClose(yearSheet, () => setYearSheet(false))
   const [viewId, setViewId] = useState<number | undefined>(saved?.viewId) // 사진 보기
   const [sheet, setSheet] = useState<Sheet>()
   const [busy, setBusy] = useState(false)
@@ -181,6 +184,9 @@ function Album({ room }: { room: RoomOut }) {
   const ci = Math.max(0, months.findIndex(([k]) => k === mk))
   const cur = months[ci]
   const curKey = cur?.[0]
+  // 달 탭은 지금 연도(2026년·옛날 사진·날짜 모름)의 달만 — 해마다 '11월'이 겹치지 않게 (11/30 갤럭시 실사용 ②)
+  const curYear = curKey === undefined ? undefined : groupName(curKey)
+  const years = [...new Set(months.map(([k]) => groupName(k)))]
   useEffect(() => {
     const tabs = tabsRef.current
     const on = tabs?.querySelector<HTMLElement>('[aria-current="true"]')
@@ -256,6 +262,7 @@ function Album({ room }: { room: RoomOut }) {
   const n = page?.waiting
   const view = viewId === undefined ? undefined : page?.photos.find((p) => p.photo_id === viewId)
   const closeSheet = () => !busy && (setSheet(undefined), setEdit(undefined), setSheetError(''))
+  useBackClose(!!sheet, closeSheet)
   const canEdit = !!view && view.source === 'FAMILY' && (view.is_mine || room.is_owner) // 서버와 같은 규칙: 올린 사람·방장
   const canDel = !!view && view.source === 'FAMILY' && view.is_mine && !view.shown
   const chips: [Who, string][] = [['', '전체'], ['ELDER', hon], ['FAMILY', '가족']]
@@ -272,13 +279,20 @@ function Album({ room }: { room: RoomOut }) {
   return (
     <main className="ph">
       <div ref={topRef} className={`ph-top${mini ? ' mini' : ''}`}>
-        <div className="ph-year">{cur ? (!cur[0] ? '날짜 모름' : isOld(cur[0]) ? '옛날 사진' : cur[0].slice(0, 4)) : ''}</div>
+        <div className="ph-year">
+          {curYear && (
+            <button type="button" className="ph-year-btn" aria-label={`${curYear} — 누르면 연도 고르기`} onClick={() => setYearSheet(true)}>
+              {curYear}
+              <FamIcon name="chevDown" />
+            </button>
+          )}
+        </div>
         <div className="ph-months">
           <button type="button" className="ph-grid-btn" aria-label="모든 달 보기" onClick={() => setAll(true)} disabled={!months.length}>
             <FamIcon name="grid" />
           </button>
           <nav ref={tabsRef} className="ph-mtabs" aria-label="달">
-            {months.map(([k]) => (
+            {months.filter(([k]) => groupName(k) === curYear).map(([k]) => (
               <button key={k || 'none'} type="button" className="ph-mtab" aria-current={k === cur?.[0]} onClick={() => goMonth(k)}>
                 {tabName(k)}
               </button>
@@ -348,7 +362,7 @@ function Album({ room }: { room: RoomOut }) {
             </button>
           </header>
           <div className="ph-all-in">
-            {[...new Set(months.map(([k]) => groupName(k)))].map((g) => (
+            {years.map((g) => (
               <section key={g}>
                 <h3>{g}</h3>
                 <div className="ph-allg">
@@ -366,6 +380,29 @@ function Album({ room }: { room: RoomOut }) {
             ))}
           </div>
         </div>
+      )}
+
+      {yearSheet && (
+        <>
+          <button type="button" className="fam-scrim" aria-label="닫기" onClick={() => setYearSheet(false)} />
+          <div className="fam-sheet" role="dialog" aria-modal="true" aria-label="연도 고르기" onKeyDown={(e) => e.key === 'Escape' && setYearSheet(false)}>
+            <span className="fam-grab" />
+            <h2>연도 고르기</h2>
+            {years.map((g) => {
+              const ms = months.filter(([k]) => groupName(k) === g)
+              return (
+                <button key={g} type="button" className={g === curYear ? 'fam-opt on' : 'fam-opt'} autoFocus={g === curYear}
+                  onClick={() => leaveSheet(() => (setYearSheet(false), goMonth(ms[0][0])))}>
+                  <span>
+                    <b>{g}</b>
+                    <small>사진 {ms.reduce((n, [, xs]) => n + xs.length, 0)}장</small>
+                  </span>
+                  {g === curYear && <FamIcon name="check" className="fam-ok" />}
+                </button>
+              )
+            })}
+          </div>
+        </>
       )}
 
       {view && (
@@ -606,6 +643,8 @@ function MonthPage(props: {
       )}
       {next !== undefined ? (
         <button type="button" className="ph-next" onClick={() => onMonth(next)}>
+          {/* 해가 바뀌면 연도도 — 탭은 그 해 달만 보이니 '11월'만으로는 어느 해인지 모른다 (11/30 ②) */}
+          {groupName(next) !== groupName(k) && !isOld(next) && next ? `${next.slice(0, 4)}년 ` : ''}
           {tabName(next)} 사진 보기
           <FamIcon name="chevRight" />
         </button>
