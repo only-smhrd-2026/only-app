@@ -81,7 +81,7 @@ def test_shorter_talk_than_last_two_weeks_is_watch(client):
         _talk(db, room_id, _at(11), texts=["응"])
         db.commit()
     level, line, tags = _signal(room_id)
-    assert (level, line, tags["talk"]["text"]) == ("watch", "말씀이 평소보다 짧아지셨어요.", "말이 짧아졌어요")
+    assert (level, line, tags["talk"]["text"]) == ("watch", "대답이 평소보다 짧아지셨어요.", "대답이 짧아졌어요")
 
 
 def test_report_shape_in_weekly_response(client):
@@ -102,6 +102,27 @@ def test_report_shape_in_weekly_response(client):
     assert len(report["album"]["items"]) == 1
     assert report["talk"]["cmp"] is None  # 앞 2주는 가족방이 생기기 전
     assert report["pending_ask"] is None
+
+
+def test_second_week_shows_numbers_but_no_judgement(client):
+    """가족방 2주째: 앞 1주와 비교 막대는 나오고, '짧아졌어요' 표시·신호는 앞 2주가 찰 때까지 없다."""
+    room_id = _room(client)
+    with SessionLocal() as db:
+        db.execute(  # 가족방이 한 주 전에 생긴 것으로 — 앞 주가 1주뿐
+            weekly_report.FamilyRoom.__table__.update()
+            .where(weekly_report.FamilyRoom.room_id == room_id)
+            .values(created_at=_at(3))
+        )
+        _talk(db, room_id, _at(3), texts=["고향 바닷가에서 조개를 많이 캤었지"])
+        _talk(db, room_id, _at(10), texts=["응"])
+        db.commit()
+        weekly.build(db, room_id, NOW)
+    report = client.get(f"/api/rooms/{room_id}/weekly").json()["report"]
+    assert report["talk"]["cmp"] == {"days": [1.0, 1], "words": [5.0, 1.0]}
+    assert report["diary"]["cmp"] == [0.0, 0]
+    assert len(report["talk"]["trend"]) == 2
+    assert report["talk"]["tag"] is None
+    assert report["level"] == "calm"
 
 
 def test_report_of_drops_rule_breakers():

@@ -50,7 +50,7 @@
 .wk-acts .fam-ic { width:20px; height:20px; }
 
 /* 하신 것 — 할머니 홈과 같은 칸 5개 */
-.wk-h { display:flex; justify-content:space-between; align-items:baseline; margin:10px var(--gut) 0; font-size:17px; font-weight:800; letter-spacing:-.02em; }
+.wk-h { display:flex; flex-wrap:wrap; column-gap:8px; justify-content:space-between; align-items:baseline; margin:10px var(--gut) 0; font-size:17px; font-weight:800; letter-spacing:-.02em; }
 .wk-h small { color:var(--ink3); font-size:13px; font-weight:400; }
 .wk-areas { overflow:hidden; padding:0; }
 .wk-area + .wk-area { border-top:1px solid var(--line); }

@@ -124,7 +124,8 @@ function Week({ data, roomId, onWeek, reload }: { data: WeeklyOut; roomId: numbe
       <Hero data={data} roomId={roomId} latest={latest} reload={reload} />
 
       <h2 className="wk-h">
-        {hon}께서 {latest ? '이번 주' : '그 주'} 하신 것 {r.talk.cmp && <small>지난 2주 대비</small>}
+        {hon}께서 {latest ? '이번 주' : '그 주'} 하신 것{' '}
+        <small>{r.talk.cmp ? `${baseName(r)} 대비` : '다음 주부터 비교해 드려요'}</small>
       </h2>
       <section className="fam-card wk-areas">
         {AREAS.map(([k, name, art]) => {
@@ -264,13 +265,16 @@ function Sub({ title, children }: { title: string; children: ReactNode }) {
   return <div><p className="wk-sub">{title}</p>{children}</div>
 }
 
-/** 지난 2주 평균과 이번 주 — 막대 두 줄 */
-function Compare({ rows }: { rows: [string, number | null, number | null, string][] }) {
+/** 비교한 앞 주 이름 — 서버는 가족방이 생긴 뒤의 앞 주를 최대 2주(WEEKLY_BASE_WEEKS)까지 견준다. trend 는 그 주들 + 이번 주 */
+const baseName = (r: WeeklyReport) => (r.talk.trend.length > 2 ? '지난 2주 평균' : '지난주')
+
+/** 지난주(또는 지난 2주 평균)와 이번 주 — 막대 두 줄 */
+function Compare({ rows, was }: { rows: [string, number | null, number | null, string][]; was: string }) {
   const shown = rows.filter((row): row is [string, number, number, string] => row[1] !== null && row[2] !== null)
   if (!shown.length) return null
   return (
     <div>
-      <div className="wk-cmpkey"><span>지난 2주 평균</span><span>이번 주</span></div>
+      <div className="wk-cmpkey"><span>{was}</span><span>이번 주</span></div>
       <div className="wk-cmp">
         {shown.map(([name, was, now, unit]) => {
           const max = Math.max(was, now, 1)
@@ -312,7 +316,7 @@ function detailOf(k: Area, data: WeeklyOut): ReactNode {
     const most = Math.max(1, ...r.talk.per_day)
     return (
       <>
-        <Sub title="날마다 이야기 양">
+        <Sub title="요일별 대화량">
           <ol className="wk-strip">
             {r.talk.per_day.map((n, i) => (
               <li key={DAYS[i]} aria-label={`${DAYS[i]}요일 ${n ? `${n}마디` : '이야기 없음'}`}>
@@ -324,16 +328,17 @@ function detailOf(k: Area, data: WeeklyOut): ReactNode {
         </Sub>
         {r.talk.cmp && (
           <Compare rows={[
-            ['이야기 한 날', r.talk.cmp.days[0], r.talk.cmp.days[1], '일'],
-            ['한 번에 하신 말', r.talk.cmp.words[0], r.talk.cmp.words[1], '낱말'],
-          ]} />
+            ['대화한 날', r.talk.cmp.days[0], r.talk.cmp.days[1], '일'],
+            ['평균 대답 길이', r.talk.cmp.words[0], r.talk.cmp.words[1], '단어'],
+          ]} was={baseName(r)} />
         )}
         {r.keywords.length > 0 && (
           <Sub title="자주 나온 이야기"><div className="wk-chips">{r.keywords.map((w) => <span key={w}>{w}</span>)}</div></Sub>
         )}
-        {r.talk.trend.length > 1 && (
-          <Sub title={`${r.talk.trend.length}주 · 한 번에 하신 말 (낱말)`}>
-            <Trend trend={r.talk.trend} week={data.week_start} unit="낱말" label="주마다 한 번에 하신 말" />
+        {/* 평균 대답 길이 = 어르신이 한 번 말씀하실 때 띄어쓰기 덩어리(어절) 평균 — 가족에게는 '단어'로 (avg_words) */}
+        {r.talk.trend.length > 0 && (
+          <Sub title={`${r.talk.trend.length}주 · 평균 대답 길이 (단어)`}>
+            <Trend trend={r.talk.trend} week={data.week_start} unit="단어" label="주마다 평균 대답 길이" />
           </Sub>
         )}
         {data.qa_list.length > 0 && (
@@ -369,11 +374,11 @@ function detailOf(k: Area, data: WeeklyOut): ReactNode {
             ))}
           </ol>
         </Sub>
-        {r.diary.cmp && <Compare rows={[['일기 쓴 날', r.diary.cmp[0], r.diary.cmp[1], '일']]} />}
+        {r.diary.cmp && <Compare rows={[['일기 쓴 날', r.diary.cmp[0], r.diary.cmp[1], '일']]} was={baseName(r)} />}
         {r.diary.count > 0 && (
           <Sub title="가족 반응"><div className="wk-chips"><span>가족 ♡ {r.diary.hearts} · 댓글 {r.diary.replies}</span></div></Sub>
         )}
-        {r.diary.trend.length > 1 && (
+        {r.diary.trend.length > 0 && (
           <Sub title={`${r.diary.trend.length}주 · 기분 좋았던 날`}>
             <Trend trend={r.diary.trend} week={data.week_start} unit="일" label="주마다 기분 좋았던 날" />
           </Sub>
