@@ -12,7 +12,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from app.config import ELDER_REPLY_MAX, FAMILY_DRAFT_MAX, ROOT
+from app.config import ELDER_REPLY_MAX, FAMILY_DRAFT_MAX, ROOT, WEEKLY_CHAT_ANSWER_MAX
 
 BANNED_WORDS: list[str] = json.loads((ROOT / "data" / "banned_words.json").read_text("utf-8"))["words"]
 # 위급 표현 조각 (D55 ① 안전망). 띄어쓰기를 뺀 어르신 말에 들어 있으면 AI 판단과 상관없이 위급으로 본다
@@ -272,6 +272,47 @@ class FamilyDraft(BaseModel):
     @classmethod
     def _body_rules(cls, v: str) -> str:
         return check_banned(v.strip())
+
+
+# 답에 쓰면 안 되는 약속 — 할 일은 코드가 버튼과 고정 문장으로만 알린다 (D134). 이미 하는 일을 '해요'로 말하는 건 괜찮다
+WEEKLY_PROMISE = re.compile(r"(드릴|해 ?둘|넣어 ?둘|골라 ?둘|여쭤 ?볼|고를|할|챙길|알릴|전할)게요")
+
+
+class WeeklyChat(BaseModel):
+    """심심이에게 묻기의 답 (D134) — 가족에게 보이는 답·근거 이름·모를 때 여쭐 질문·부탁 낱말."""
+
+    # weekly_chat 의 모델 출력. sources 는 서비스(services/weekly_chat)가 허용 목록으로 다시 거른다
+    kind: Literal["ANSWER", "UNKNOWN", "REQUEST", "REFUSE"]
+    text: str = Field(min_length=1, max_length=WEEKLY_CHAT_ANSWER_MAX)
+    sources: list[str] = Field(default_factory=list, max_length=3)
+    ask: str | None = Field(default=None, max_length=ELDER_REPLY_MAX)
+    topic: str | None = Field(default=None, max_length=10)
+
+    @field_validator("text")
+    @classmethod
+    def _text_rules(cls, v: str) -> str:
+        return check_banned(" ".join(v.split()))
+
+    @field_validator("ask")
+    @classmethod
+    def _ask_rules(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        v = check_banned(v.strip())
+        if question_marks(v) != 1 or not v.endswith(("?", "？")):
+            raise ValueError("여쭐 질문은 하나로, 물음표(?)로 끝낸다")
+        return v
+
+    @model_validator(mode="after")
+    def _kind_fields(self):
+        if self.kind == "UNKNOWN" and not self.ask:
+            raise ValueError("UNKNOWN 이면 ask 가 있어야 한다")
+        if self.kind == "REQUEST" and not (self.topic or "").strip():
+            raise ValueError("REQUEST 면 topic 이 있어야 한다")
+        # 부탁 답은 서비스가 고정 문장으로 바꾼다(모델이 '모아 드릴게요'를 자꾸 씀, 12/2 실측) — 그 밖의 답만 검사
+        if self.kind != "REQUEST" and WEEKLY_PROMISE.search(self.text):
+            raise ValueError("약속하는 말은 쓰지 않는다 (~할게요)")
+        return self
 
 
 class ElderReply(BaseModel):

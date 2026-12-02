@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from app.config import TZ
 from app.db import SessionLocal
-from app.models import Diary, FamilyRoom, MoodCheck, RoomMember, TalkSession
+from app.models import Diary, FamilyRoom, MoodCheck, RoomMember, TalkSession, UrgentAlert
 from app.routers import mood
 from tests.conftest import make_room, signup
 
@@ -82,6 +82,7 @@ def test_empty_week(client, context):
         "last_check": None,
         "other_checks": [],
         "last_talk_at": None,  # 11/23 마지막 대화 시각
+        "alerts": [],  # 12/2 최근 7일 위급 알림
     }
 
 
@@ -209,3 +210,14 @@ def test_last_check_latest_date_and_level_only(client, context):
     assert response.json()["last_check"] == {"check_date": "2026-11-03", "level": "DOWN"}
     assert "total" not in response.text
     assert "answers" not in response.text
+
+
+def test_recent_urgent_alert_stays_on_summary(client, context):
+    """12/2 — 알림 카드가 내려간 뒤에도 요약 카드에 최근 7일 위급 알림이 남는다. 8일 전 것은 빠진다."""
+    room_id, midnight, _ = context
+    with SessionLocal() as db:
+        db.add(UrgentAlert(room_id=room_id, kind="BODY", created_at=midnight - timedelta(days=2)))
+        db.add(UrgentAlert(room_id=room_id, kind="MOOD", created_at=midnight - timedelta(days=8)))
+        db.commit()
+    alerts = _get(client, room_id)["alerts"]
+    assert [(a["kind"], a["acked_by_name"], a["missed_by_name"]) for a in alerts] == [("BODY", None, None)]

@@ -50,7 +50,7 @@ def test_kin_words_cut_particles_only():
     assert kin_words("며느리한테, 사위도!") == ["며느리", "사위"]
 
 
-def test_quiet_week_has_usual_plan_and_no_recs(client):
+def test_quiet_week_has_usual_plan_and_one_default_rec(client):
     room_id = _room(client)
     r = _report(client, room_id)
     assert [row["key"] for row in r["rows"]] == [
@@ -58,7 +58,9 @@ def test_quiet_week_has_usual_plan_and_no_recs(client):
     ]  # fmt: skip
     assert {row["state"] for row in r["rows"]} == {"same"}
     assert [p["kind"] for p in r["plan"]] == ["USUAL"]
-    assert r["recs"] == [] and r["results"] == [] and r["say"] is None
+    # 걸리는 줄이 없어도 추천 카드가 비지 않는다 — 소식 남기기 하나 (D134 첫 주 보완)
+    assert [(x["kind"], x["title"]) for x in r["recs"]] == [("NEWS", "소식 하나 남기기")]
+    assert r["results"] == [] and r["say"] is None
 
 
 def test_worry_missed_alert_and_kin_make_plan_recs_and_links(client):

@@ -1,9 +1,0 @@
-/* 가족 홈 요즘 안부 — 11/27 팀 회의: 표 대신 아이콘 + 한 줄. 색은 FamilyFrame.css 변수 */
-.care { display:flex; flex-direction:column; gap:10px; }
-.care-title { font-size:16px; font-weight:800; letter-spacing:-.02em; }
-.care-title small { margin-left:6px; color:var(--text-3); font-size:13px; font-weight:700; }
-.care-lines { display:flex; flex-direction:column; gap:8px; margin:0; padding:0; list-style:none; font-size:15px; line-height:1.5; }
-.care-lines li { display:flex; align-items:flex-start; gap:8px; }
-.care-lines .fam-ic { flex:none; width:18px; height:18px; margin-top:2px; color:var(--acc); }
-.care-more { display:flex; flex-direction:column; gap:6px; }
-.care .care-toggle { align-self:flex-start; margin:-6px 0 -8px -10px; }

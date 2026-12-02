@@ -5,6 +5,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.config import WEEKLY_CHAT_ANSWER_MAX, WEEKLY_CHAT_HISTORY, WEEKLY_CHAT_MAX
+
 
 class WeeklyChange(BaseModel):
     """'이번 주 달라진 점' 한 줄 — 문장은 서버가 만든다 (services/weekly.changes). 화면 쪽 짝은 api/types.ts."""
@@ -40,3 +42,41 @@ class AskIn(BaseModel):
 
 class AskOut(BaseModel):
     question: str
+
+
+class ChatLine(BaseModel):
+    """묻기 창에 앞서 나눈 말 한 줄 — 서버는 대화를 저장하지 않아 화면이 들고 있다가 보낸다 (D134)."""
+
+    who: Literal["가족", "심심이"]
+    text: str = Field(max_length=WEEKLY_CHAT_ANSWER_MAX)
+
+
+class ChatIn(BaseModel):
+    """심심이에게 묻기 (D134) — 그 주 자료로 답한다."""
+
+    week_start: date
+    message: str = Field(min_length=1, max_length=WEEKLY_CHAT_MAX)
+    history: list[ChatLine] = Field(default_factory=list, max_length=WEEKLY_CHAT_HISTORY)
+
+
+class ChatAction(BaseModel):
+    """답 아래 버튼 하나 — ASK 여쭤보기 맡기기 · PLAN 계획에 넣기 · UPLOAD 사진 올리기. note 는 코드가 쓴 고정 문장."""
+
+    kind: Literal["ASK", "PLAN", "UPLOAD"]
+    question: str | None = None
+    topic: str | None = None
+    note: str
+
+
+class ChatOut(BaseModel):
+    kind: Literal["ANSWER", "UNKNOWN", "REQUEST", "REFUSE"]
+    text: str
+    sources: list[str]  # 근거 — 표 줄 이름·화면 칸 이름
+    action: ChatAction | None
+    left: int  # 오늘 남은 횟수
+
+
+class RequestIn(BaseModel):
+    """계획에 넣기 (D134) — 바로 앞 답이 내놓은 사진 낱말 그대로."""
+
+    topic: str = Field(min_length=1, max_length=10)

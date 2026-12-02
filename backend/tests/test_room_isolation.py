@@ -36,6 +36,8 @@ CASES = [
     ("POST", "/rooms/{room_id}/family-diary/draft", {"text": "소식이에요"}),
     ("GET", "/rooms/{room_id}/weekly", None),
     ("POST", "/rooms/{room_id}/weekly/asks", {"week_start": "2026-11-23", "question": "요즘 어떠세요?"}),
+    ("POST", "/rooms/{room_id}/weekly/chat", {"week_start": "2026-11-23", "message": "요즘 어떠셔?"}),  # D134
+    ("POST", "/rooms/{room_id}/weekly/requests", {"topic": "꽃"}),  # D134
     ("GET", "/rooms/{room_id}/calendar", None),  # 가족 일기 달력 (11/25)
     ("GET", "/rooms/{room_id}/memories", None),  # 회상 카드 (D115, 11/27)
     ("GET", "/rooms/{room_id}/calendar/{day}", None),

@@ -335,7 +335,9 @@ def summarize(db: Session, room_id: int, week_start: date) -> None:
         row.qa_list = fixes + cards
         row.rule_check_passed = True
     row.notes = {"lines": [CARE_LINE]} if care else None
-    row.report = report
+    # 가족 부탁(D134 '계획에 넣기')은 주간 AI 가 다시 돌아도 남긴다 — AI 가 만든 칸이 아니다
+    kept = (row.report or {}).get("requests")
+    row.report = report | ({"requests": kept} if kept else {})
     db.commit()
     log.info(
         "weekly summarize room=%s pairs=%d made=%d kept=%d care=%s version=%s",

@@ -72,8 +72,8 @@ ASK_NAMES = {
 }
 REACTIONS = {
     "OK": "괜찮다고 하셨어요.",
-    "SAME": "아직 편치 않다고 하셨어요. 전화 한 통 드려 보세요.",
-    "DENY": "그런 적 없다고 하셔서 더 여쭙지 않아요.",
+    "SAME": "아직 불편하다고 하셨어요.",  # 12/2 AI 티 나는 권유 뺌
+    "DENY": "그런 적 없다고 하셨어요.",
 }
 NOTES = {
     "TALK_DOWN": "말수가 평소보다 줄었어요.",
@@ -349,7 +349,8 @@ def journal(db: Session, room_id: int, days: int = 7) -> list[dict[str, Any]]:
                 "heard": FACTS[(row.source, row.topic)] if row.topic else None,
                 "did": did,
                 "reaction": REACTIONS.get(row.reaction),
-                "notes": [NOTES[r] for r in row.reasons if r in NOTES],
+                # QUIET(이야기·일기 없던 날)은 요약 카드 요일 칸 회색이 같은 뜻이라 일지에는 안 적는다 (12/2)
+                "notes": [NOTES[r] for r in row.reasons if r in NOTES and r != "QUIET"],
             }
         )
     return out

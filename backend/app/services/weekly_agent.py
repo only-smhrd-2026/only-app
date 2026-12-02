@@ -442,6 +442,15 @@ def _recs(
                 "rows": [],
             }
         )
+    if not out:  # 걸리는 줄이 없을 때(새 방 첫 주 등) 카드가 비지 않게 — 소식 남기기 하나 (D134)
+        out.append(
+            {
+                "kind": "NEWS",
+                "title": "소식 하나 남기기",
+                "why": f"{extra['hon']} 화면에서 읽어 드려요.",
+                "rows": ["news"],
+            }
+        )
     return out[:WEEKLY_RECS]
 
 
@@ -540,6 +549,21 @@ def build(
         return rows, plan, recs
 
     rows, plan, recs = week_of(week, latest)
+    # 가족 부탁 (D134 '계획에 넣기') — 그 주에 저장된 주제마다 한 줄, 있으면 '평소처럼' 줄은 뺀다(가중은 picks)
+    asked = [
+        {
+            "kind": "FAMILY",
+            "text": f"{r['topic']} 사진 더 자주 고르기",
+            "when": "매일",
+            "why": f"{'·'.join(names.get(u, '가족') for u in r['user_ids'])}님이 부탁하셨어요",
+            "say": None,
+            "topic": r["topic"],
+            "rows": [],
+        }
+        for r in saved.get("requests") or []
+    ]
+    if asked:
+        plan = [p for p in plan if p["kind"] != "USUAL"] + asked
     by = {r["key"]: r for r in rows}
     for prefix, items in (("p", plan), ("r", recs)):
         for i, item in enumerate(items):

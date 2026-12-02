@@ -210,7 +210,7 @@ export type WeeklyRow = {
 }
 export type WeeklyPlan = {
   id: string
-  kind: 'CARE' | 'REST' | 'LIKED' | 'ASKED' | 'USUAL'
+  kind: 'CARE' | 'REST' | 'LIKED' | 'ASKED' | 'USUAL' | 'FAMILY' // FAMILY = 가족 부탁 '계획에 넣기' (D134)
   text: string
   when: string // '다음 대화'·'매일'·'당분간'
   why: string
@@ -224,6 +224,16 @@ export type WeeklyRec = {
   why: string
   note?: string // PLAN: 'O요일에 말씀하셨어요'
   question?: string // ASK: 맡길 질문
+}
+// ---- 심심이에게 묻기 (D134, backend/app/schemas/weekly.py ChatIn·ChatOut). 대화는 서버에 저장하지 않는다
+export type WeeklyChatLine = { who: '가족' | '심심이'; text: string }
+export type WeeklyChatOut = {
+  kind: 'ANSWER' | 'UNKNOWN' | 'REQUEST' | 'REFUSE'
+  text: string
+  sources: string[] // 근거 — 표 줄 이름·화면 칸 이름
+  // 답 아래 버튼 하나 — ASK 여쭤보기 맡기기(question) · PLAN 계획에 넣기(topic) · UPLOAD 사진 올리기. note = 코드가 쓴 안내
+  action: { kind: 'ASK' | 'PLAN' | 'UPLOAD'; question: string | null; topic: string | null; note: string } | null
+  left: number // 오늘 남은 횟수
 }
 export type WeeklyResult = {
   text: string
@@ -348,7 +358,9 @@ export const MOOD_LABEL: Record<Mood, string> = { GOOD: '좋았어요', SO_SO: '
 // ---- 가족 홈 마음 카드 (backend/app/schemas/mood.py)
 export type MoodDayOut = { date: string; talked: boolean; diary_mood: Mood | null; low: boolean }
 export type MoodCheckOut = { check_date: string; level: 'USUAL' | 'DOWN' | 'HARD' } // 마음 체크 마지막 결과. 점수는 오지 않음
-export type MoodWeekOut = { days: MoodDayOut[]; talked_days: number; low_days: number; last_check: MoodCheckOut | null; other_checks: MoodOtherOut[]; last_talk_at: string | null } // days 는 7칸, 오래된 날 → 오늘
+export type MoodWeekOut = { days: MoodDayOut[]; talked_days: number; low_days: number; last_check: MoodCheckOut | null; other_checks: MoodOtherOut[]; last_talk_at: string | null; alerts: MoodAlertOut[] } // days 는 7칸, 오래된 날 → 오늘
+// 12/2 최근 7일 위급 알림 (새 것부터) — 알림 카드가 내려간 뒤에도 요약 카드에 남긴다. 어르신 말은 없음
+export type MoodAlertOut = { kind: 'MOOD' | 'BODY'; created_at: string; acked_at: string | null; acked_by_name: string | null; missed_by_name: string | null }
 // 11/23 외로움·걱정·기억력 체크·기억력 놀이 — 종류마다 마지막 결과, 점수 없이 얼굴·말만
 export type MoodOtherOut = { kind: 'UCLA3' | 'GAD7' | 'SMCQ' | 'MEMGAME'; check_date: string; face: string; title: string }
 export type MoodCheckDueOut = { due: boolean } // 어르신 홈 마음 체크 초대 (D56)

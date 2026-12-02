@@ -140,7 +140,7 @@ def test_still_bad_is_asked_again_after_a_rest_and_not_forever(client, monkeypat
     _say(client, sid, "아니 또 못 잤어")
     assert _row(room_id).reaction == "SAME"
     day = client.get(f"/api/rooms/{room_id}/care").json()["days"][0]
-    assert day["reaction"] == "아직 편치 않다고 하셨어요. 전화 한 통 드려 보세요."
+    assert day["reaction"] == "아직 불편하다고 하셨어요."
     # 내일은 쉬고(어제 여쭌 안부), 모레 다시 — 들은 날은 처음 그날 그대로
     assert _plan(room_id, 1).topic is None
     again = _plan(room_id, 2)
@@ -167,7 +167,7 @@ def test_denied_care_question_is_dropped(client, monkeypatch):
     assert _row(ctx["room_id"]).reaction == "DENY"
     assert _plan(ctx["room_id"], 2).topic is None
     day = client.get(f"/api/rooms/{ctx['room_id']}/care").json()["days"][0]
-    assert day["reaction"] == "그런 적 없다고 하셔서 더 여쭙지 않아요."
+    assert day["reaction"] == "그런 적 없다고 하셨어요."
 
 
 def test_ai_failure_keeps_the_care_question_for_later(client, monkeypatch):

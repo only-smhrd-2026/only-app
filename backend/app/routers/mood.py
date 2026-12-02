@@ -25,9 +25,10 @@ from app.config import (
     today_kst,
 )
 from app.deps import DB, CurrentDevice, CurrentUser, require_member
-from app.models import ELDER_SPOKE, Diary, FamilyRoom, MoodCheck, TalkSession
+from app.models import ELDER_SPOKE, Diary, FamilyRoom, MoodCheck, TalkSession, UrgentAlert
 from app.routers.devices import notify_family
 from app.schemas.mood import (
+    MoodAlertOut,
     MoodCheckDueOut,
     MoodCheckIn,
     MoodCheckOut,
@@ -204,6 +205,25 @@ def mood_week(room_id: int, user: CurrentUser, db: DB):
     last_talk_at = db.scalar(
         select(func.max(TalkSession.started_at)).where(TalkSession.room_id == room_id, ELDER_SPOKE)
     )
+    # 12/2 최근 7일 위급 알림 — 알림 카드(UrgentCard)는 하루 뒤 내려가니 요약 카드에 남긴다
+    rows = db.scalars(
+        select(UrgentAlert)
+        .where(UrgentAlert.room_id == room_id, UrgentAlert.created_at >= since)
+        .order_by(UrgentAlert.created_at.desc())
+    ).all()
+    from app.routers.diaries import _member_names  # 위에서 부르면 diaries → sessions → mood 로 돌아 순환 import
+
+    names = _member_names(db, room_id) if rows else {}
+    alerts_out = [
+        MoodAlertOut(
+            kind=a.kind,
+            created_at=a.created_at,
+            acked_at=a.acked_at,
+            acked_by_name=names.get(a.acked_by),
+            missed_by_name=names.get(a.missed_by),
+        )
+        for a in rows
+    ]
     return MoodWeekOut(
         days=days,
         talked_days=sum(day.talked for day in days),
@@ -211,6 +231,7 @@ def mood_week(room_id: int, user: CurrentUser, db: DB):
         last_check=last_check,
         other_checks=[others[k] for k in OTHER_KINDS if k in others],
         last_talk_at=last_talk_at,
+        alerts=alerts_out,
     )
 
 

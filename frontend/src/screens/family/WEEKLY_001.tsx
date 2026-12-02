@@ -1,29 +1,29 @@
 /**
  * WEEKLY_001 — 주간 이야기 (FR-FD-007). 12/2 판단과 다음 할 일 (D133, 시안 설계자료/목업_1202_에이전트주간/합친안_3.html):
- *   맨 위 — 신호(코드가 정한 평소와 같아요·지켜봐요·살펴봐요) · 결론 한 줄 + 심심이 말 · 요약
+ *   맨 위 — 결론 한 줄 · 요약, 신호(코드가 정한 calm·watch·care)는 카드 왼쪽 띠 색만 (12/2 꼬리표·심심이 말 뺌)
  *   이번 주 변화 — 표 12줄(영역별). 줄을 누르면 쉬운 문장·6주 막대(평소 점선)·판단 기준·이어진 할 일
  *   지난주에 한 일 — 전 → 후 · 심심이가 할 일 — 문장을 누르면 까닭 · 심심이의 추천 — 바로 하는 버튼 하나
  * 판단·할 일·추천은 전부 서버(services/weekly_agent) 코드 규칙이다. 지난 주·다음 주 넘기기는 그대로.
  * 11/30 A안의 칸 5개(대화·일기·가족 소식·사진첩·내 마음)와 '심심이가 한 일'·'이렇게 여쭤보세요'는 시안대로 뺐다
  * — 여쭤볼 질문은 추천 카드로 옮겼다.
  */
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../../api/client'
-import type { WeeklyOut, WeeklyRec, WeeklyResult, WeeklyRow, WeeklyState } from '../../api/types'
+import type { WeeklyChatOut, WeeklyOut, WeeklyRec, WeeklyResult, WeeklyRow, WeeklyState } from '../../api/types'
 import FamIcon from '../../components/FamIcon'
 import Sim from '../../components/Sim'
+import { useFamily } from '../../hooks/useFamily'
 import { useFetch } from '../../hooks/useFetch'
 import { markWeeklySeen } from '../../lib/weeklySeen'
 import './WEEKLY_001.css'
 
-const LEVEL = { calm: '평소와 같아요', watch: '지켜봐요', care: '살펴봐요' } as const
-const STATE: Record<WeeklyState | WeeklyResult['state'], string> = {
-  same: '평소', good: '좋아짐', watch: '지켜봄', care: '살펴봄',
-  done: '답 받음', weak: '효과 적음', again: '다시 여쭘', closed: '마침', wait: '아직',
+const STATE: Record<WeeklyResult['state'], string> = {
+  good: '좋아짐', done: '답 받음', weak: '효과 적음', again: '다시 여쭘', closed: '마침', wait: '아직',
 }
 const GROUPS = ['안전', '마음·기분', '잠·기운', '말·대화', '가족 연결']
 const REC_ICON = { CALL: 'phone', PLAN: 'calendar', PHOTO: 'imagePlus', NEWS: 'pencil', ASK: 'chat' } as const
+const WEEKLY_CHAT_HISTORY = 6 // 서버 config WEEKLY_CHAT_HISTORY 와 같게 — 앞선 말 몇 줄을 같이 보낸다
 
 export default function WEEKLY_001() {
   const { roomId } = useParams()
@@ -92,6 +92,10 @@ function goTo(id: string) {
 
 function Week({ data, roomId, onWeek, reload }: { data: WeeklyOut; roomId: number; onWeek: (week: string) => void; reload: () => void }) {
   const r = data.report
+  const { room } = useFamily()
+  const hon = room?.elder_honorific ?? '어르신'
+  const [chat, setChat] = useState(false)
+  const [lines, setLines] = useState<Line[]>([]) // 묻기 창을 닫았다 열어도 이 주를 보는 동안은 남는다
   const start = new Date(data.week_start + 'T00:00:00')
   const end = new Date(start)
   end.setDate(start.getDate() + 6)
@@ -114,24 +118,28 @@ function Week({ data, roomId, onWeek, reload }: { data: WeeklyOut; roomId: numbe
           onClick={() => data.next_week_start && onWeek(data.next_week_start)}><FamIcon name="chevRight" /></button>
       </nav>
 
-      <section className="fam-card wk-hero">
+      <section className={`fam-card wk-hero ${r.level}`}>
         <div className="wk-ah">
           <Sim face="thumbs" size={44} />
           <small>대화 {r.talk.sessions}번 · 일기 {r.diary.count}편</small>
         </div>
-        <Sig tone={r.level} text={LEVEL[r.level]} />
-        <h2 className="wk-head">{r.headline}{r.say && ` ${r.say}`}</h2>
+        {/* 12/2 사용자: '지켜봐요' 꼬리표·심심이 말('~여쭤볼게요')은 AI 티 → 카드 왼쪽 띠 색(wk-hero.calm·watch·care)만 */}
+        <h2 className="wk-head">{r.headline}</h2>
         {r.story && <p className="wk-sum">{r.story}</p>}
-        {data.notes?.lines.map((line) => <p key={line} className="wk-sum">{line}</p>)}
       </section>
 
       <h2 className="wk-h">{latest ? '이번 주' : '그 주'} 변화</h2>
       <Changes rows={r.rows} items={items} />
 
-      {r.results.length > 0 && (
+      {r.results.length > 0 ? (
         <>
           <h2 className="wk-h">지난주에 한 일</h2>
           <Results results={r.results} />
+        </>
+      ) : data.prev_week_start === null && (
+        <>
+          <h2 className="wk-h">지난주에 한 일</h2>
+          <p className="fam-card wk-empty">다음 주부터 보여 드려요.</p>
         </>
       )}
 
@@ -139,15 +147,125 @@ function Week({ data, roomId, onWeek, reload }: { data: WeeklyOut; roomId: numbe
       <section className="fam-card wk-plan">
         {r.plan.map((p) => <PlanRow key={p.id} id={p.id} text={p.text} when={p.when} why={p.why} />)}
       </section>
+      <p className="wk-tnote">바꾸고 싶으면 심심이에게 말해 주세요.</p>
 
       {r.recs.length > 0 && <Recs recs={r.recs} roomId={roomId} weekStart={data.week_start} reload={reload} />}
       <p className="wk-foot">의료적 평가가 아니에요.</p>
+
+      <div className="wk-askbar">
+        <button type="button" onClick={() => setChat(true)}>
+          <Sim face="thumbs" size={34} /><span>심심이에게 물어보세요</span><i aria-hidden="true"><FamIcon name="chevRight" /></i>
+        </button>
+      </div>
+      {chat && <Chat roomId={roomId} weekStart={data.week_start} hon={hon} lines={lines} setLines={setLines}
+        reload={reload} onClose={() => setChat(false)} />}
     </main>
   )
 }
 
-function Sig({ tone, text }: { tone: 'calm' | 'watch' | 'care'; text: string }) {
-  return <span className={`wk-sig ${tone}`}><i aria-hidden="true" />{text}</span>
+type Line = { who: '가족' | '심심이'; text: string; out?: WeeklyChatOut; done?: string }
+
+/** 심심이에게 묻기 (D134) — 대화는 저장하지 않는다(이 화면에 있는 동안만). 버튼은 서버가 붙인 것만 */
+function Chat({ roomId, weekStart, hon, lines, setLines, reload, onClose }: {
+  roomId: number; weekStart: string; hon: string; lines: Line[]; setLines: (f: (l: Line[]) => Line[]) => void
+  reload: () => void; onClose: () => void
+}) {
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [left, setLeft] = useState<number | null>(null)
+  const box = useRef<HTMLDivElement>(null)
+  const input = useRef<HTMLTextAreaElement>(null)
+  const chips = [`${hon} 요즘 어떠셔?`, '지난주에 해 본 건 어땠어?', '내가 뭘 하면 좋을까?', '심심이는 다음 주에 뭘 해?']
+
+  useEffect(() => input.current?.focus(), [])
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [onClose])
+  useEffect(() => {
+    box.current?.scrollTo({ top: box.current.scrollHeight })
+  }, [lines, busy])
+
+  async function send(message: string) {
+    message = message.trim()
+    if (!message || busy) return
+    const history = lines.slice(-WEEKLY_CHAT_HISTORY).map(({ who, text }) => ({ who, text }))
+    setLines((l) => [...l, { who: '가족', text: message }])
+    setText('')
+    setBusy(true)
+    try {
+      const out = await api<WeeklyChatOut>('/api/rooms/' + roomId + '/weekly/chat', { body: { week_start: weekStart, message, history } })
+      setLeft(out.left)
+      setLines((l) => [...l, { who: '심심이', text: out.text, out }])
+    } catch (e) {
+      setLines((l) => [...l, { who: '심심이', text: e instanceof ApiError ? e.message : '지금은 답하기 어려워요. 잠시 뒤에 다시 물어 주세요.' }])
+    }
+    setBusy(false)
+  }
+
+  // 답 아래 버튼 — 누르면 그 줄에 결과를 남긴다(같은 버튼 두 번 누르기 막기)
+  async function act(i: number, out: WeeklyChatOut) {
+    const a = out.action!
+    const mark = (done: string) => setLines((l) => l.map((x, k) => (k === i ? { ...x, done } : x)))
+    try {
+      if (a.kind === 'ASK') await api('/api/rooms/' + roomId + '/weekly/asks', { body: { week_start: weekStart, question: a.question } })
+      else await api('/api/rooms/' + roomId + '/weekly/requests', { body: { topic: a.topic } })
+      mark(a.kind === 'ASK' ? '맡겼어요' : '계획에 넣었어요')
+      reload()
+    } catch (e) {
+      mark(e instanceof ApiError ? e.message : '하지 못했어요. 다시 해 주세요')
+    }
+  }
+
+  return (
+    <>
+      <button type="button" className="fam-scrim" aria-label="닫기" onClick={onClose} />
+      <section className="fam-sheet wk-chat" role="dialog" aria-modal="true" aria-label="심심이에게 묻기">
+        <div className="wk-chat-head">
+          <Sim face="thumbs" size={36} /><b>심심이에게 묻기</b>
+          <button type="button" className="fam-icon-btn" aria-label="닫기" onClick={onClose}><FamIcon name="close" /></button>
+        </div>
+        <div ref={box} className="wk-msgs" aria-live="polite">
+          <p className="wk-bub s">궁금한 걸 물어보세요.</p>
+          {lines.map((x, i) => x.who === '가족' ? <p key={i} className="wk-bub u">{x.text}</p> : (
+            <div key={i} className="wk-bub s">
+              <p>{x.text}</p>
+              {x.out && x.out.sources.length > 0 && <div className="wk-src">{x.out.sources.map((s) => <span key={s}>{s}</span>)}</div>}
+              {x.out?.action && (
+                <div className="wk-act">
+                  {x.out.action.kind === 'ASK' && <q>{x.out.action.question}</q>}
+                  <small>{x.out.action.note}</small>
+                  {x.done ? <p className="wk-done" role="status">{x.done}</p>
+                    : x.out.action.kind === 'UPLOAD' ? <Link className="fam-btn fam-btn--primary" to="/upload">사진 올리기</Link>
+                      : <button type="button" className="fam-btn fam-btn--primary" onClick={() => act(i, x.out!)}>
+                        {x.out.action.kind === 'ASK' ? '여쭤보기 맡기기' : '계획에 넣기'}
+                      </button>}
+                </div>
+              )}
+            </div>
+          ))}
+          {busy && <p className="wk-bub s typing">찾는 중…</p>}
+        </div>
+        <form className="wk-chat-form" onSubmit={(e) => { e.preventDefault(); send(text) }}>
+          <div className="wk-chips">{chips.map((c) => <button key={c} type="button" disabled={busy} onClick={() => send(c)}>{c}</button>)}</div>
+          <div className="wk-inp">
+            <textarea ref={input} rows={1} maxLength={100} value={text} placeholder={`${hon}에 대해 궁금한 걸 적어 주세요`}
+              aria-label="심심이에게 물을 말" onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text) } }} />
+            <button type="submit" aria-label="보내기" disabled={busy || !text.trim()}><FamIcon name="chevRight" /></button>
+          </div>
+          <p className="wk-left">{left !== null && `오늘 ${left}번 남았어요 · `}의료 진단이 아니에요</p>
+        </form>
+      </section>
+    </>
+  )
+}
+
+/** 표 상태 칸 (12/2) — '평소·지켜봄·살펴봄' 대신 숫자가 어떻게 바뀌었는지만. 색(state)은 그대로 */
+function moved(x: WeeklyRow): string {
+  if (typeof x.base !== 'number' || typeof x.now !== 'number') return x.base === null ? '' : x.base === x.now ? '같아요' : '달라졌어요'
+  return x.now > x.base ? '늘었어요' : x.now < x.base ? '줄었어요' : '같아요'
 }
 
 /** 숫자 + 단위 — 0 은 '없음', 소수는 '6단어쯤' (시안) */
@@ -186,7 +304,7 @@ function Changes({ rows, items }: { rows: WeeklyRow[]; items: Record<string, { w
                       <td><button type="button" aria-expanded={on}>{x.name}</button></td>
                       <td>{show(x.base, x.unit)}</td>
                       <td className="now">{show(x.now, x.unit)}</td>
-                      <td><span className={`wk-vd ${x.state}`}>{STATE[x.state]}</span></td>
+                      <td>{moved(x) && <span className={`wk-vd ${x.state}`}>{moved(x)}</span>}</td>
                     </tr>
                   )
                   if (!on) return [row]
@@ -221,7 +339,7 @@ function Changes({ rows, items }: { rows: WeeklyRow[]; items: Record<string, { w
           </button>
         )}
       </section>
-      <p className="wk-tnote">평소 = 지난 2주 평균</p>
+      <p className="wk-tnote">{rows.every((x) => x.base === null) ? '평소 값은 2주 뒤부터 보여 드려요' : '평소 = 지난 2주 평균'}</p>
     </>
   )
 }
