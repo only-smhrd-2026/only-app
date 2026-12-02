@@ -1,7 +1,10 @@
 /**
- * ELDER_HOME_001 — 어르신 홈 (11/27 팀 회의 시안). 위: 작은 로고·날짜·⚙ 설정 → 말풍선(할 일 말 + 그 일 버튼) + 꼬마심심이
- * → 네모 4칸(오늘 사진·일기 쓰기·가족 소식·사진첩) → 아래 넓은 '내 마음' 띠.
- * 말풍선은 하루 상태 순서로 '지금 할 일'을 말하고, 가리키는 칸은 노란 테두리로 한 번 더 짚는다(글을 못 읽으셔도 어디를 누를지 보이게):
+ * ELDER_HOME_001 — 어르신 홈 (12/2 다시: `설계자료/목업_1202_홈`). 위: 앱 아이콘·하루한장·날짜·⚙ 설정 → 꼬마심심이(왼쪽) + 말풍선(오른쪽)
+ * → 같은 크기 6칸(오늘 사진·일기 쓰기·가족 소식·사진첩·내 마음·수다 떨기, 2×3).
+ * 할 일 버튼은 없다 — 말풍선이 '[칸 이름]을 눌러 보세요'처럼 칸 이름으로 말하고, 그 칸이 노랗게 칠해지고 그림이 통통 튄다
+ * (12/2 팀원 첫인상 '위 문구·심심이가 아쉽다' + 사용자: 할 일 버튼·심심이 대화 버튼이 둘 다 '이야기'라 헷갈림, 수다가 맨 위면 중심 기능 같음).
+ * 말풍선 문장은 글자 가장 큼(28px)에서도 4줄 안 — 줄마다 384px 폰 폭으로 재서 줄바꿈(\n)을 넣어 두었다. 바꾸면 다시 잴 것.
+ * 말풍선이 가리키는 칸 순서:
  *   하던 이야기(30분 안, D52 ⑥) → 오늘의 한 장 → 일기(17시부터) → 가족 소식 → 마음 체크(PHQ-9 2주마다) → 사진 없는 날이면 사진첩.
  *   할 일이 없으면 시간대 인사 + 추천 하나(잡담·사진첩·지난 소식·외로움·걱정·기억력 체크·기억력 놀이 중 무작위, 11/27).
  *   오늘 할 일을 다 하셨으면 늘 잡담 권하기(11/30 사용자).
@@ -15,13 +18,12 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { api, ApiError } from '../../api/client'
 import type { ElderHomeOut, ElderWeatherOut, SessionOut } from '../../api/types'
 import todayPreview from '../../assets/today-preview.svg?inline' // 미리보기 전용 — 배포 빌드에 파일이 따로 남지 않게
-import { Bub } from '../../components/ElderUi'
+import { IC } from '../../components/ElderUi'
 import Sim from '../../components/Sim'
 import { useLive } from '../../hooks/useElderSession'
 import { useFetch } from '../../hooks/useFetch'
 import { setVoice, speak, stopSpeaking } from '../../lib/audio'
 import { setElderFont } from '../../lib/elderFont'
-import type { CheckKind } from '../../lib/moodCheck'
 import { readPaused, resumePath } from '../../lib/pausedSession'
 import { ELDER_PUSH, syncPush } from '../../lib/push'
 import './ELDER_HOME_001.css'
@@ -32,42 +34,42 @@ const NOTICE_MS = 4_000
 const DIARY_FROM = 17 // 홈 말풍선이 일기를 권하는 시각(한국 시간) — 11/25 사용자
 let lastGreet = '' // 앱을 켠 동안 마지막으로 읽어 드린 인사 — 같은 말을 홈에 올 때마다 되풀이하지 않게
 
-type Tile = 'talk' | 'diary' | 'news' | 'album' | 'mind'
+type Tile = 'talk' | 'diary' | 'news' | 'album' | 'mind' | 'chat'
 type Msg = 'paused' | 'photo' | 'diary' | 'news' | 'mind' | 'nophoto' | 'later' | 'done'
-// 할 일 말풍선 — 상태마다 여러 문장 중 하나 (11/27 팀 회의: 문구가 한정적이다). [칸, 말풍선 안 버튼 글]
-const HMSG: Record<Exclude<Msg, 'later' | 'done'>, [string[], Tile, string]> = {
-  paused: [['하던 이야기가 있어요.\n이어서 해 볼까요?', '아까 하던 이야기,\n마저 들려주세요.'], 'talk', '이어서 하기'],
-  photo: [
-    ['오늘의 한 장이 왔어요.\n사진 보며 이야기해요.', '가족이 보낸 사진이 있어요.\n같이 볼까요?', '새 사진이 도착했어요.\n어떤 이야기가 있을까요?'],
-    'talk',
-    '이야기 시작하기',
-  ],
-  diary: [['오늘 있었던 일을\n일기로 남겨 볼까요?', '오늘 하루 어떠셨어요?\n일기로 들려주세요.', '저녁이에요.\n오늘 일기 같이 써요.'], 'diary', '일기 쓰기'],
-  news: [['가족 소식이 왔어요.\n같이 들어 볼까요?', '가족이 마음을 보냈어요.\n어서 열어 보세요.'], 'news', '소식 보기'],
-  mind: [['기분 여쭤볼 차례예요.\n잠깐 이야기해 주세요.', '요즘 마음은 어떠세요?\n몇 가지 여쭤볼게요.'], 'mind', '마음 체크 하기'],
-  nophoto: [['오늘은 새 사진이 없어요.\n사진첩에서 골라 볼까요?', '새 사진은 아직이에요.\n옛날 사진 같이 볼까요?'], 'album', '사진첩 보기'],
+// 할 일 말풍선 — 상태마다 여러 문장 중 하나 (11/27 팀 회의: 문구가 한정적이다). [문장들, 가리키는 칸]. [ ] = 칸 이름(굵게, 읽을 때는 괄호 빼고)
+const HMSG: Record<Exclude<Msg, 'later'>, [string[], Tile]> = {
+  paused: [['하던 이야기가\n있어요.\n[오늘 사진]을\n눌러 보세요.'], 'talk'],
+  photo: [['가족이 보낸\n사진이 왔어요.\n[오늘 사진]을\n눌러 보세요.', '새 사진이\n도착했어요.\n[오늘 사진]을\n눌러 보세요.'], 'talk'],
+  diary: [['오늘 하루\n어떠셨어요?\n[일기 쓰기]를\n눌러 보세요.'], 'diary'],
+  news: [['가족 소식이\n왔어요.\n[가족 소식]을\n눌러 보세요.'], 'news'],
+  mind: [['요즘 마음을\n여쭤볼게요.\n[내 마음]을\n눌러 보세요.'], 'mind'],
+  nophoto: [['오늘은 새\n사진이 없어요.\n[사진첩]을\n눌러 보세요.'], 'album'],
+  // 오늘 할 일을 다 하셨으면 늘 수다 — 방금 하신 마음 체크·놀이를 또 권하지 않게 (11/30 사용자)
+  done: [['오늘 할 일을\n다 하셨어요!\n[수다 떨기]를\n눌러 보세요.'], 'chat'],
 }
-// 할 일이 없을 때: 시간대 인사 한 줄 + 추천 한 줄. 마음 체크 중 기분(PHQ-9)은 2주마다 '할 차례'로만,
-// 나머지 체크(외로움·걱정·기억력·기억력 놀이)는 여기서 무작위로 권한다 (11/27 사용자)
-type Rec = { line: string; label: string; tile: Tile | ''; go: string; kind?: CheckKind }
-const RECS: Rec[] = [
-  { line: '심심하시면 저랑 이야기해요!', label: '심심이랑 이야기하기', tile: '', go: '/elder/chat' },
-  { line: '옛날 사진 같이 볼까요?', label: '사진첩 보기', tile: 'album', go: '/elder/album' },
-  { line: '지난 가족 소식 다시 들어 볼까요?', label: '가족 소식 보기', tile: 'news', go: '/elder/family-news' },
-  { line: '오늘은 외로움 체크 어떠세요?', label: '외로움 체크 하기', tile: 'mind', go: '/elder/mood-check', kind: 'UCLA3' },
-  { line: '요즘 걱정은 없으세요?\n걱정 체크 해 볼까요?', label: '걱정 체크 하기', tile: 'mind', go: '/elder/mood-check', kind: 'GAD7' },
-  { line: '기억력 체크 한번 해 볼까요?', label: '기억력 체크 하기', tile: 'mind', go: '/elder/mood-check', kind: 'SMCQ' },
-  { line: '기억력 놀이 한 판 할까요?', label: '기억력 놀이 하기', tile: 'mind', go: '/elder/mind/memory-game' },
+const PAUSED_DIARY = '쓰던 일기가\n있어요.\n[일기 쓰기]로\n이어 써요.'
+// 할 일이 없을 때: 시간대 인사 한 줄 + 추천 세 줄. 마음 체크 중 기분(PHQ-9)은 2주마다 '할 차례'로만,
+// 나머지 체크(외로움·걱정·기억력·기억력 놀이)는 여기서 무작위로 권한다 (11/27 사용자). [내 마음]을 누르면 늘 마음 목록(12/2 사용자)
+const RECS: { line: string; tile: Tile }[] = [
+  { line: '심심하시면\n[수다 떨기]를\n눌러 보세요.', tile: 'chat' },
+  { line: '옛날 사진,\n[사진첩]에서\n볼까요?', tile: 'album' },
+  { line: '지난 소식,\n[가족 소식]에서\n다시 들어요.', tile: 'news' },
+  { line: '외로움 체크,\n[내 마음]에서\n해 볼까요?', tile: 'mind' },
+  { line: '걱정 체크,\n[내 마음]에서\n해 볼까요?', tile: 'mind' },
+  { line: '기억력 체크,\n[내 마음]에서\n해 볼까요?', tile: 'mind' },
+  { line: '기억력 놀이,\n[내 마음]에서\n해 볼까요?', tile: 'mind' },
 ]
-// 한국 시각 → 시간대 인사 (오전에 '일기는 저녁 5시부터'만 되풀이하지 않게, 11/27)
+// 한국 시각 → 시간대 인사 한 줄 (오전에 '일기는 저녁 5시부터'만 되풀이하지 않게, 11/27). 28px 에서도 한 줄에 들게 짧게
 const TIME_LINES: [number, string[]][] = [
-  [5, ['오늘도 좋은 하루 보내세요.', '하루 잘 마무리하세요.', '편안한 밤 보내세요.']], // 0~4시
-  [11, ['좋은 아침이에요!', '아침은 든든히 드셨어요?', '오늘도 힘차게 시작해요.']],
-  [14, ['점심은 맛있게 드셨어요?', '오늘 날씨는 어떤가요?', '잠깐 쉬어 가요.']],
-  [17, ['오후도 편안하게 보내세요.', '물 한 잔 드셨어요?', '오늘은 무얼 하셨어요?']],
-  [21, ['저녁은 드셨어요?', '오늘 하루도 고생 많으셨어요.', '저녁 시간이 참 좋아요.']],
-  [24, ['오늘 하루도 고생 많으셨어요.', '푹 주무세요.', '편안한 밤 보내세요.']],
+  [5, ['늦은 밤이에요.', '푹 주무세요.']], // 0~4시
+  [11, ['아침 드셨어요?', '안녕하세요!']],
+  [14, ['점심 드셨어요?', '잠깐 쉬어 가요.']],
+  [17, ['물 한 잔 드세요.', '잠깐 쉬어 가요.']],
+  [21, ['저녁 드셨어요?', '안녕하세요!']],
+  [24, ['늦은 밤이에요.', '푹 주무세요.']],
 ]
+/** 말풍선 글 → 읽어 드릴 말 (줄바꿈·칸 괄호 빼기) */
+const spoken = (t: string) => t.replace(/[[\]]/g, '').replace(/\n/g, ' ')
 /** 같은 날·같은 상태·같은 시간대면 같은 문장 — 홈에 올 때마다 말이 바뀌지 않게, 날·상태가 바뀌면 다른 문장 */
 function pickOf<T>(list: T[], seed: string): T {
   let h = 0
@@ -125,7 +127,7 @@ export const ART = {
   album: (
     <svg viewBox="0 0 120 110" aria-hidden="true">
       <defs><linearGradient id="gA1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#A9D4F2" /><stop offset="1" stopColor="#FFE9C2" /></linearGradient></defs>
-      <g transform="rotate(-11 56 56)"><rect x="18" y="14" width="66" height="74" rx="7" fill="#fff" /><rect x="25" y="21" width="52" height="46" rx="3" fill="#C9DDEA" /></g>
+      <g transform="rotate(-11 56 56)"><rect x="18" y="14" width="66" height="74" rx="7" fill="#DCEAF4" /><rect x="25" y="21" width="52" height="46" rx="3" fill="#B5CFE2" /></g>
       <g transform="rotate(7 66 56)">
         <rect x="34" y="18" width="68" height="76" rx="7" fill="#fff" />
         <rect x="41" y="25" width="54" height="48" rx="3" fill="url(#gA1)" />
@@ -135,18 +137,6 @@ export const ART = {
     </svg>
   ),
 }
-/* 상표 — 꼬마심심이 머리의 꽃 한 송이 */
-const MARK = (
-  <svg viewBox="0 0 48 48" aria-hidden="true">
-    <rect width="48" height="48" rx="14" fill="var(--elder-primary)" />
-    <g transform="translate(24 24)" fill="#fff">
-      <circle cx="0" cy="-9.4" r="7.4" /><circle cx="8.9" cy="-2.9" r="7.4" /><circle cx="5.5" cy="7.6" r="7.4" />
-      <circle cx="-5.5" cy="7.6" r="7.4" /><circle cx="-8.9" cy="-2.9" r="7.4" />
-    </g>
-    <circle cx="24" cy="24" r="5.2" fill="var(--elder-lip)" />
-  </svg>
-)
-
 /** 오늘 날짜(한국 시간) 글자. 날이 바뀌었는지 볼 때만 쓴다 */
 const kstDate = () => new Date().toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' })
 /** '11월 23일 일요일' (한국 시간) */
@@ -260,16 +250,15 @@ export default function ELDER_HOME_001() {
                 : home && !home.diary_today ? 'later' : 'done'
   const timeIdx = TIME_LINES.findIndex(([until]) => hour < until)
   const seed = `${kstDate()}|${msg}|${timeIdx}`
-  // 할 일이 없으면 추천 하나(마음 체크·사진첩·잡담 …), 있으면 그 일.
-  // 오늘 할 일을 다 하셨으면(done) 늘 잡담 — 방금 하신 마음 체크·놀이를 또 권하지 않게 (11/30 사용자)
-  const rec = msg === 'done' ? RECS[0] : msg === 'later' ? pickOf(RECS, `${seed}|rec`) : null
-  const todo = rec ? null : HMSG[msg as keyof typeof HMSG]
-  const [msgText, msgTileRaw, actLabel] = todo
-    ? [pickOf(todo[0], seed), todo[1], todo[2]]
-    : [`${msg === 'done' && pickOf([0, 1], seed) ? '오늘 할 일을 다 하셨어요.' : pickOf(TIME_LINES[timeIdx][1], seed)}\n${rec!.line}`, rec!.tile, rec!.label]
-  const msgTile: Tile | '' = msg === 'paused' && paused?.kind === 'DIARY' ? 'diary' : msgTileRaw
+  // 할 일이 없으면(later) 시간대 인사 + 추천 하나(마음 체크·사진첩·수다 …), 있으면 그 일
+  const rec = msg === 'later' ? pickOf(RECS, `${seed}|rec`) : null
+  const [msgText, msgTile]: [string, Tile] = rec
+    ? [`${pickOf(TIME_LINES[timeIdx][1], seed)}\n${rec.line}`, rec.tile]
+    : msg === 'paused' && paused?.kind === 'DIARY'
+      ? [PAUSED_DIARY, 'diary']
+      : [pickOf(HMSG[msg as keyof typeof HMSG][0], seed), HMSG[msg as keyof typeof HMSG][1]]
   const who = home ? `${home.elder_name} ${home.elder_honorific}` : ''
-  const greeting = `${who}, ${msgText.replace('\n', ' ')}`
+  const greeting = `${who}, ${spoken(msgText)}`
 
   // 들어오면 인사를 읽어 준다(같은 인사는 앱을 켠 동안 한 번). 자동 재생이 막혔으면 첫 터치(손을 뗄 때)에 다시
   useEffect(() => {
@@ -361,24 +350,18 @@ export default function ELDER_HOME_001() {
       {extra}
     </button>
   )
-  // 말풍선 안 버튼 = 말풍선이 권하는 일을 바로
-  function onAct() {
-    if (rec) return nav(rec.go, { state: { home, kind: rec.kind } })
-    if (msg === 'paused' || msg === 'photo') return paused?.kind === 'DIARY' ? onDiary() : onTalk()
-    if (msg === 'diary') return onDiary()
-    if (msg === 'news') return nav('/elder/family-news', { state: { home } })
-    if (msg === 'mind') return nav('/elder/mood-check', { state: { home, kind: 'PHQ9' } })
-    nav('/elder/album', { state: { home } })
-  }
   const date = todayLabel()
   const bubble = notice || msgText
+  // 말풍선 글: [칸 이름]은 굵은 갈색, 끝 낱말과 소리 점은 같은 줄에 (Bub 과 같은 모양)
+  const cut = bubble.search(/\S+$/)
+  const marked = (t: string) => t.split(/\[(.+?)\]/).map((part, i) => (i % 2 ? <b key={i}>[{part}]</b> : part))
 
   return (
     <main className="elder elder--fit elder-home">
       <div className="ehome-body">
         <h1 className="elder-sr">홈</h1>
         <div className="ehome-top">
-          <span className="ehome-logo">{MARK}하루한장</span>
+          <span className="ehome-logo"><img src="/icons/icon-192.png?v=01" alt="" />하루한장</span>
           <span className="ehome-topr">
             <button type="button" className="ehome-date" onClick={() => void speak(`오늘은 ${date}이에요.`, speed)} aria-label={`오늘은 ${date}. 누르면 읽어 드려요`}>
               {date}
@@ -390,25 +373,18 @@ export default function ELDER_HOME_001() {
           </span>
         </div>
         <div className="ehome-say" role={notice ? 'status' : undefined}>
-          {/* 말풍선 = 할 일 말 + 그 일을 바로 하는 버튼 (11/27 팀 회의 시안). 말을 누르면 다시 읽는다 */}
-          <div className="ehome-card elder-bub--down">
-            <Bub key={bubble} text={bubble} speed={speed} />
-            {!notice && (
-              <button type="button" className="elder-btn ehome-go" onClick={onAct} disabled={busy}>
-                {busy ? '잠시만요…' : actLabel}
-                <span aria-hidden="true">›</span>
-              </button>
-            )}
-          </div>
-          {/* 심심이를 누르면 잡담 (D106, 11/25 멘토 아이디어) — 그림만 누를 수 있게 */}
-          <button type="button" className="ehome-simbtn" onClick={() => nav('/elder/chat', { state: { home } })} aria-label="꼬마심심이랑 이야기하기">
+          {/* 심심이를 누르면 수다 (D106) — 아래 [수다 떨기] 칸과 같은 곳 */}
+          <button type="button" className="ehome-simbtn" onClick={() => nav('/elder/chat', { state: { home } })} aria-label="꼬마심심이랑 수다 떨기">
             <Sim face={weather.data?.look ?? 'hello'} size={230} className="elder-sim" />
-            <span className="ehome-simtag" aria-hidden="true">
-              저를 누르면
-              <br />
-              이야기해요
-            </span>
           </button>
+          {/* 말풍선 = 지금 할 일을 칸 이름으로 (할 일 버튼 없음, 12/2). 누르면 다시 읽는다 */}
+          <SayBubble key={bubble} text={spoken(bubble)} speed={speed}>
+            {marked(bubble.slice(0, cut))}
+            <span className="elder-nb">
+              {marked(bubble.slice(cut))}
+              <span className="elder-spk-dot" aria-hidden="true">{IC.spk}</span>
+            </span>
+          </SayBubble>
         </div>
         <div className="ehome-grid">
           {tile('talk', onTalk, pick ? <img src={pick.photo_url} alt="" /> : ART.album, '오늘 사진')}
@@ -416,15 +392,27 @@ export default function ELDER_HOME_001() {
           {tile('news', () => nav('/elder/family-news', { state: { home } }), ART.news, '가족 소식',
             unread > 0 && <b className="elder-badge" aria-label={`새 소식 ${unread}개`}>{unread}</b>)}
           {tile('album', () => nav('/elder/album', { state: { home } }), ART.album, '사진첩')}
+          {tile('mind', () => nav('/elder/mind', { state: { home } }), ART.mind, '내 마음')}
+          {tile('chat', () => nav('/elder/chat', { state: { home } }), <Sim face="hello" size={86} className="ehome-chatsim" />, '수다 떨기')}
         </div>
-        {/* 내 마음 = 아래 넓은 띠 (시안) */}
-        <button type="button" className={`ehome-mind${msgTile === 'mind' ? ' now' : ''}`} onClick={() => nav('/elder/mind', { state: { home } })}>
-          <span className="ehome-mind-art" aria-hidden="true">{ART.mind}</span>
-          <b>내 마음</b>
-          <span className="ehome-mind-say">{home.mood_due ? '여쭤볼 차례' : '요즘 마음 보기'}</span>
-          <span aria-hidden="true">›</span>
-        </button>
       </div>
     </main>
+  )
+}
+
+/** 홈 말풍선 — 누르면 다시 읽고 읽는 동안 소리 점이 뛴다 (ElderUi Bub 과 같은 동작, [칸 이름]을 굵게 쓰려고 따로) */
+function SayBubble({ text, speed, children }: { text: string; speed: number; children: ReactNode }) {
+  const [on, setOn] = useState(false)
+  return (
+    <button
+      type="button"
+      className={`elder-bub ehome-bub${on ? ' elder-speaking' : ''}`}
+      onClick={() => {
+        setOn(true)
+        void speak(text, speed).finally(() => setOn(false))
+      }}
+    >
+      {children}
+    </button>
   )
 }

@@ -1,9 +1,9 @@
-/* 어르신 홈 (11/27 팀 회의 시안): 위 로고·날짜·⚙ · 말풍선(할 일 + 버튼) + 심심이(남는 자리) · 네모 4칸 · 내 마음 띠. 스크롤 없이 한 화면 */
+/* 어르신 홈 (12/2 목업 `설계자료/목업_1202_홈`): 위 앱 아이콘·날짜·⚙ · 심심이 + 말풍선(가로) · 같은 크기 6칸(2×3). 스크롤 없이 한 화면 */
 .elder-home { width: 100%; }
 .ehome-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
 .ehome-top { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
 .ehome-logo { display: flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 800; letter-spacing: -.04em; white-space: nowrap; }
-.ehome-logo svg { width: 30px; height: 30px; }
+.ehome-logo img { width: 34px; height: 34px; border-radius: 9px; }
 .ehome-date {
   min-height: 44px;
   padding: 0 14px;
@@ -17,32 +17,25 @@
   box-shadow: var(--elder-sh1);
   cursor: pointer;
 }
-/* 남는 높이는 네 칸이 먼저 가져가고(최대 360), 그래도 남으면 말풍선 위가 빈다 (11/27 다듬기) */
-.ehome-say { flex: 0 1 auto; margin-top: auto; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 12px; }
 .ehome-topr { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .ehome-gear { flex: none; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: var(--elder-card); box-shadow: var(--elder-sh1); cursor: pointer; }
 .ehome-gear svg { width: 30px; height: 30px; }
 .ehome-gear:active { background: var(--elder-bg2); }
-.ehome-gear:focus-visible, .ehome-mind:focus-visible { outline: 3px solid var(--elder-fg); outline-offset: 3px; }
-/* 말풍선 카드 — 말(누르면 다시 읽음) + 할 일 버튼. 꼬리는 아래 심심이 쪽 */
-.ehome-card { position: relative; flex: none; width: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 16px; border-radius: var(--elder-radius); background: var(--elder-ai); box-shadow: var(--elder-sh1); }
-.ehome-card .elder-bub { padding: 0; box-shadow: none; background: none; text-align: center; white-space: pre-line; font-weight: 600; line-height: 1.32; text-wrap: balance; }
-.ehome-go { min-height: 60px; gap: 6px; }
-/* 심심이는 140px 까지, 화면이 낮으면 남는 높이만큼 줄어든다 */
-.ehome-say .elder-sim { flex: 0 1 auto; min-height: 0; width: auto; height: 100%; max-width: 140px; object-fit: contain; }
-/* 심심이 = 잡담 버튼 (D106). 그림 자리·크기는 위와 같게 — 홈 모양은 바뀌지 않는다 */
-.ehome-simbtn { flex: 0 1 auto; min-height: 0; height: 140px; display: flex; justify-content: center; padding: 0; border: 0; border-radius: 28px; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.ehome-simbtn .elder-sim { height: 100%; transition: transform .12s ease; }
+.ehome-gear:focus-visible { outline: 3px solid var(--elder-fg); outline-offset: 3px; }
+/* 심심이(왼쪽, 누르면 수다) + 말풍선(오른쪽, 꼬리는 심심이 쪽). 남는 높이는 6칸이 가져가고 이 줄은 아래로 붙는다 */
+.ehome-say { flex: none; margin-top: auto; display: flex; align-items: center; gap: 10px; }
+.ehome-simbtn { flex: none; width: 116px; padding: 0; border: 0; border-radius: 28px; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ehome-simbtn .elder-sim { display: block; width: 100%; height: auto; transition: transform .12s ease; animation: ehome-hop .9s ease-out .4s 1; }
 .ehome-simbtn:active .elder-sim { transform: scale(.96); }
-/* 12/2 팀원 실사용 '심심이를 누르면 대화하는 줄 모름' — 심심이 오른쪽 빈자리에 꼬리표(높이를 쓰지 않아 심심이 크기 그대로) +
-   홈에 올 때마다 한 번 통통 */
-.ehome-simbtn { position: relative; }
-.ehome-simtag { position: absolute; left: calc(100% - 6px); top: 14px; padding: 6px 10px; border: var(--elder-edge-w) solid var(--elder-line); border-radius: 14px; background: var(--elder-card); color: var(--elder-fg); font-size: 18px; font-weight: 800; line-height: 1.25; white-space: nowrap; box-shadow: var(--elder-sh1); }
-.ehome-simtag::before { content: ""; position: absolute; left: -7px; top: 14px; width: 10px; height: 10px; border-left: var(--elder-edge-w) solid var(--elder-line); border-bottom: var(--elder-edge-w) solid var(--elder-line); background: var(--elder-card); transform: rotate(45deg); }
-.ehome-simbtn .elder-sim { animation: ehome-hop .9s ease-out .4s 1; }
-@keyframes ehome-hop { 0%, 100% { translate: 0 0; } 25% { translate: 0 -16px; } 50% { translate: 0 0; } 70% { translate: 0 -8px; } }
-@media (prefers-reduced-motion: reduce) { .ehome-simbtn .elder-sim { transition: none; animation: none; } }
-.ehome-grid { flex: 1 0 auto; max-height: 360px; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 10px; }
+@keyframes ehome-hop { 0%, 100% { translate: 0 0; } 25% { translate: 0 -14px; } 50% { translate: 0 0; } 70% { translate: 0 -7px; } }
+/* 말풍선 글은 기본 23px(가족 설정 22·24·28 에서 1px 작게), 4줄까지 — 문장은 28px 에서도 4줄 안에 들게 줄바꿈해 두었다(tsx) */
+.ehome-say .ehome-bub { position: relative; flex: 1; min-width: 0; padding: 14px; border-radius: var(--elder-radius); background: var(--elder-ai); box-shadow: var(--elder-sh1); text-align: left; font-size: calc(var(--elder-font-size) - 1px); font-weight: 600; line-height: 1.35; white-space: pre-line; word-break: keep-all; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
+.ehome-say .ehome-bub b { color: var(--elder-acc); font-weight: 800; }
+.ehome-say .ehome-bub .elder-spk-dot { margin-left: 4px; }
+/* 꼬리 — overflow: hidden 에 잘리지 않게 말풍선 밖 형제 대신 바깥 그림자 없는 작은 마름모를 왼쪽 가장자리 안쪽에 */
+.ehome-say { position: relative; }
+.ehome-say::after { content: ""; position: absolute; left: 120px; top: 50%; width: 14px; height: 14px; margin-top: -7px; background: var(--elder-ai); transform: rotate(45deg); pointer-events: none; }
+.ehome-grid { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .ehome-tile {
   position: relative;
   box-sizing: border-box;
@@ -50,9 +43,10 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 4px;
   min-width: 0;
-  padding: 12px 10px;
+  min-height: 0;
+  padding: 8px;
   border: 0;
   border-radius: var(--elder-radius);
   background: var(--elder-card);
@@ -65,20 +59,21 @@
 }
 .ehome-tile:active { transform: scale(.96); box-shadow: none; }
 .ehome-tile:disabled { cursor: default; }
-/* 말풍선이 가리키는 칸(.now)도 따로 테두리 없음 — 네 칸 같은 무게, 할 일은 말풍선 버튼이 알려 준다 (11/27 다듬기) */
+/* 말풍선이 가리키는 칸 = 칸 전체 노란색 + 그림 통통 (12/2 사용자: 두꺼운 띠보다 칸 색, '여기예요' 꼬리표 없이) */
+.ehome-tile.now { background: linear-gradient(var(--elder-brand-hi), var(--elder-primary)); box-shadow: 0 4px 12px rgba(184, 124, 0, .35); }
+.ehome-tile.now .ehome-art > * { animation: ehome-tileloop 2.6s ease-in-out .8s infinite; }
+@keyframes ehome-tileloop { 0%, 70%, 100% { translate: 0 0; } 78% { translate: 0 -12px; } 86% { translate: 0 0; } 92% { translate: 0 -4px; } }
 .ehome-tile:focus-visible { outline: 3px solid var(--elder-fg); outline-offset: 3px; }
-.ehome-art { flex: none; display: flex; align-items: center; justify-content: center; height: 56px; }
-.ehome-art svg { display: block; width: auto; height: 54px; }
-.ehome-art img { display: block; width: 68px; height: 50px; object-fit: cover; border: 3px solid #fff; border-radius: 8px; transform: rotate(-5deg); box-shadow: 0 4px 10px rgba(74, 45, 10, .22); }
-/* 칸 이름은 화면 높이 640 이하면 기본 글자, 높을수록 조금씩 커져 844 근처에서 한 단계 큰 글자(-lg)에 닿는다 — 낮은 폰에서 말풍선이 위로 밀리지 않게 */
-.ehome-tile b { max-width: 100%; font-size: clamp(var(--elder-font-size), calc(var(--elder-font-size) + (100dvh - 640px) * .03), var(--elder-font-size-lg)); font-weight: 700; letter-spacing: -.035em; line-height: 1.2; text-wrap: balance; } /* 글씨 크게(XXL)면 두 줄로 — 넘치지 않게 */
-/* 내 마음 띠 — 그림 · 이름 · 오른쪽 상태 말 › */
-.ehome-mind { position: relative; flex: none; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 64px; padding: 8px 16px; border: 0; border-radius: var(--elder-radius); background: var(--elder-card); color: var(--elder-fg); box-shadow: var(--elder-sh1); text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.ehome-mind:active { background: var(--elder-bg2); }
-.ehome-mind-art svg { display: block; width: 40px; height: 36px; }
-.ehome-mind > b { font-size: var(--elder-font-size); font-weight: 700; white-space: nowrap; }
-.ehome-mind-say { flex: 1; min-width: 0; text-align: right; font-size: var(--elder-font-size-s); font-weight: 500; color: var(--elder-ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@media (prefers-reduced-motion: reduce) { .ehome-tile { transition: none; } }
+/* 그림 72px — 화면이 낮은 폰에선 칸이 낮아지는 만큼 줄어든다. 흰 그림(사진·봉투)이 흰 칸에서 떠 보이게 모든 그림에 같은 그림자 (12/2) */
+.ehome-art { flex: none; display: flex; align-items: center; justify-content: center; height: clamp(44px, 10dvh, 78px); }
+.ehome-art svg { display: block; width: auto; height: min(72px, 100%); filter: drop-shadow(0 3px 5px rgba(74, 45, 10, .22)); }
+.ehome-art img { display: block; width: auto; height: min(68px, 100%); aspect-ratio: 92 / 68; object-fit: cover; border: 3px solid #fff; border-radius: 8px; transform: rotate(-5deg); box-shadow: 0 4px 10px rgba(74, 45, 10, .22); }
+/* 칸 이름은 한 단계 큰 글자(-lg: 28·30·34) — 화면 높이 640 이하면 기본 글자로 줄어든다 */
+.ehome-tile b { max-width: 100%; font-size: clamp(var(--elder-font-size), calc(var(--elder-font-size) + (100dvh - 640px) * .1), var(--elder-font-size-lg)); font-weight: 700; letter-spacing: -.035em; line-height: 1.2; text-wrap: balance; } /* 글씨 크게(XXL)면 두 줄로 — 넘치지 않게 */
+/* 수다 떨기 칸의 작은 심심이. 노란 칸이 되면 노란 몸이 묻히지 않게 흰 테두리(그림 모양 따라, 12/2) */
+.ehome-art img.ehome-chatsim { aspect-ratio: auto; height: 100%; max-height: 78px; border: 0; border-radius: 0; box-shadow: none; transform: none; object-fit: contain; }
+.ehome-tile.now .ehome-chatsim { filter: drop-shadow(3px 0 0 #fff) drop-shadow(-3px 0 0 #fff) drop-shadow(0 3px 0 #fff) drop-shadow(0 -3px 0 #fff) drop-shadow(0 4px 6px rgba(74, 45, 10, .25)); }
+@media (prefers-reduced-motion: reduce) { .ehome-tile { transition: none; } .ehome-tile.now .ehome-art > *, .ehome-simbtn .elder-sim { animation: none; transition: none; } }
 /* 좁은 폰(360px)에서 로고·날짜·⚙ 한 줄이 넘치지 않게 */
 @media (max-width: 375px) {
   .ehome-logo { font-size: 17px; }
