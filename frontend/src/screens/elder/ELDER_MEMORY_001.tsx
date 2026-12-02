@@ -39,7 +39,9 @@ function Talk({ sessionId }: { sessionId: string }) {
 
   async function finish() {
     await listened()
-    nav(back ?? '/elder', { replace: true }) // 오늘 나눈 이야기·지난 회상에서 다시 연 대화면 그 화면으로 (12/2)
+    // 오늘 나눈 이야기·지난 회상에서 다시 연 대화면 그 화면으로 (12/2). 그 화면에서 왔으면 기록을 되돌려 겹치지 않게
+    if (back && (window.history.state?.idx ?? 0) > 0) return nav(-1)
+    nav(back ?? '/elder', { replace: true })
   }
 
   if (!session || !home) return <main className="elder"><p className="elder-text">잠시만요…</p></main>

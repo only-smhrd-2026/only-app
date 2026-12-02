@@ -84,12 +84,17 @@ function Talkable({ item, title, back }: { item: RecallOut; title: string; back:
     setBusy(true)
     setNote(undefined)
     try {
+      const to = `/elder/memory/${item.session_id}`
+      const open = await api<SessionGetOut>(`/api/elder/sessions/${item.session_id}`)
+      if (!live.current) return
+      // 다시 연 대화에서 [뒤로]로 나왔다 오면 아직 하는 중 — 새로 열지 않고 하던 데서 이어서 (대화 화면이 지난 말을 다시 읽는다)
+      if (open.state === 'CONTINUE') return nav(to, { state: { photoUrl: item.photo_url, home, back } })
       const s = await api<SessionOut>(`/api/elder/sessions/${item.session_id}/more`, { body: { fix } })
       // 앞 대화를 말풍선으로 보여 드리게 지난 말도 읽어 넘긴다 (대화 화면의 [더 이야기할래요]와 같다)
       const got = await api<SessionGetOut>(`/api/elder/sessions/${item.session_id}`).catch(() => undefined)
       if (!live.current) return
       const state: ElderNavState = { session: s, photoUrl: item.photo_url, home, turns: got?.turns, back }
-      nav(`/elder/memory/${item.session_id}`, { state, replace: true }) // 끝나면 이 화면으로 다시 온다 — 뒤로 기록이 겹치지 않게
+      nav(to, { state }) // 대화 중 [뒤로]를 누르면 이 화면으로 (12/2 사용자 — replace 로 열면 홈으로 갔다)
     } catch (e) {
       if (!live.current) return
       setBusy(false)
