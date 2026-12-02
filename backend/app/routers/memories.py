@@ -51,6 +51,7 @@ def _cards(db, room_id: int, *cond) -> list[MemoryCardOut]:
             photo_url=f"/api/media/{key}",
             summary=s.family_summary,
             ended_at=s.ended_at or s.started_at,
+            fixed=any(t.get("fix") for t in s.turns),
             # 좋아요 칸 먼저, 댓글은 남긴 순서 — 일기(diaries._rows)와 같은 차례
             reactions=[
                 dict(r, name=names.get(r.get("user_id")), profile_url=photos.get(r.get("user_id")))

@@ -22,7 +22,7 @@ export default function ELDER_MEMORY_001() {
 
 function Talk({ sessionId }: { sessionId: string }) {
   const nav = useNavigate()
-  const { session, home, photoUrl, history } = useElderSession(sessionId)
+  const { session, home, photoUrl, history, back } = useElderSession(sessionId)
   const [ended, setEnded] = useState<SessionOut>()
   const [noMore, setNoMore] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -39,7 +39,7 @@ function Talk({ sessionId }: { sessionId: string }) {
 
   async function finish() {
     await listened()
-    nav('/elder', { replace: true })
+    nav(back ?? '/elder', { replace: true }) // 오늘 나눈 이야기·지난 회상에서 다시 연 대화면 그 화면으로 (12/2)
   }
 
   if (!session || !home) return <main className="elder"><p className="elder-text">잠시만요…</p></main>

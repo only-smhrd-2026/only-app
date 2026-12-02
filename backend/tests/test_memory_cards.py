@@ -30,7 +30,7 @@ def _talk(room_id, photo_id, *, private=False, flag="NONE", ended=True, started_
             photo_id=photo_id,
             input_mode="VOICE",
             started_at=now - started_ago,
-            ended_at=now if ended else None,
+            ended_at=now - started_ago + timedelta(minutes=5) if ended else None,  # 시작 5분 뒤 끝남
             private_flag=private,
             emotion_flag=flag,
             turns=turns,

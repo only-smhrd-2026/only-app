@@ -423,6 +423,25 @@ button.fcal-day.sim .fcal-num { color: var(--elder-fg); text-shadow: none; }
 .fcal-cnt { position: absolute; right: 2px; bottom: 2px; min-width: 24px; height: 24px; padding: 0 5px; border-radius: 12px; display: grid; place-items: center; background: var(--elder-fg); color: var(--elder-card); font-size: 16px; }
 .fcal-count { text-align: center; }
 button.fcal-day:focus-visible { outline: 3px solid var(--elder-fg); outline-offset: 2px; }
+/* 한 주 달력 (12/2 — 지난 가족 소식·지난 회상, components/ElderWeek). 2칸×4줄 월→일, 일요일은 맨 아래 가운데. 남는 높이를 다 쓴다 */
+.fwk-nav { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 6px; }
+.fwk-nav b { display: flex; flex-direction: column; align-items: center; line-height: 1.15; font-size: 21px; white-space: nowrap; }
+.fwk-nav .elder-btn { white-space: nowrap; padding-inline: 10px; }
+.fwk-nav small { font-size: 15px; font-weight: 600; color: var(--elder-ink3); }
+.fwk-grid { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.fwk-day { position: relative; min-height: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 18px; background: var(--elder-card); font-size: var(--elder-font-size-lg); font-weight: 800; color: var(--elder-ink3); }
+.fwk-day small { font-size: var(--elder-font-size-s); font-weight: 700; color: var(--elder-ink2); }
+.fwk-day.sun { grid-column: 1 / -1; justify-self: center; width: calc(50% - 4px); }
+.fwk-day.sun small { color: var(--elder-t2e); }
+.fwk-day.fut { opacity: .4; }
+button.fwk-day { padding: 0; border: 3px solid var(--elder-lip); background: var(--elder-soft); color: var(--elder-fg); cursor: pointer; }
+button.fwk-day img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+button.fwk-day.sim img { object-fit: contain; padding: 6px 6px 34px; }
+.fwk-num { position: absolute; left: 0; right: 0; bottom: 0; padding: 6px 0; background: linear-gradient(transparent, rgba(0, 0, 0, .65)); color: var(--elder-card); font-size: var(--elder-font-size-s); text-align: center; line-height: 1; }
+button.fwk-day.sim .fwk-num { background: none; color: var(--elder-fg); }
+.fwk-today { position: absolute; left: 5px; top: 5px; padding: 2px 10px; border-radius: 999px; background: var(--elder-primary); color: var(--elder-primary-fg); font-size: 18px; }
+.fwk-cnt { right: 5px; top: 5px; bottom: auto; min-width: 30px; height: 30px; font-size: 19px; }
+button.fwk-day:focus-visible { outline: 3px solid var(--elder-fg); outline-offset: 2px; }
 
 /* 크게 보기 판(.elder-cover) 왼쪽 위 [‹ 뒤로] — 아래 [닫기] 대신 (11/27 팀 회의). 버튼은 하위 화면 [← 뒤로](.elder-back)와 같은 모양 */
 .elder-cover--backed { padding-top: 68px; }

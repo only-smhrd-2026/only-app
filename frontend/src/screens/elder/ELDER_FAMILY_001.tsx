@@ -7,14 +7,16 @@
  * 가족 이름은 '딸 (김승희)'처럼 보이고(11/25 사용자 — 딸이 여럿이면 헷갈림), 읽을 때는 괄호를 떼고 '딸이'.
  * ③ 새 소식을 다 보면 '새 소식은 여기까지예요' → [지난 소식 보기]. 새 소식이 없으면 바로 '지난 가족 소식' 달력
  *    (11/25 사용자 — 인스타 스토리 보관함처럼, D104): 들은 가족 일기가 온 날에 그날 사진(없으면 심심이)·2개 이상이면 수,
- *    [◀ 10월] [12월 ▶]는 소식이 있는 달로. 날을 누르면 화면 가득 크게 읽어 드리고 [‹ 뒤로](왼쪽 위) [◀ 전 소식] [다음 소식 ▶]
- *    (달이 바뀌어도 이어서), 하트·말로 답하기도 된다. 읽음 표시는 바꾸지 않는다. 옛 '지난 소식 다시 듣기'(최근 5개)를 바꿈.
+ *    12/2 사용자: 한 달 → 한 주(월~일, 2칸×4줄 — components/ElderWeek). [◀ 지난주] [다음 주 ▶]는 소식이 있는 주로.
+ *    날을 누르면 화면 가득 크게 읽어 드리고 [‹ 뒤로](왼쪽 위) [◀ 전 소식] [다음 소식 ▶]
+ *    (주가 바뀌어도 이어서), 하트·말로 답하기도 된다. 읽음 표시는 바꾸지 않는다. 옛 '지난 소식 다시 듣기'(최근 5개)를 바꿈.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { api, ApiError } from '../../api/client'
 import type { DiaryOut, ElderReplyDraftOut, FamilyNewsOut, Heart, PastNewsOut, SttOut } from '../../api/types'
-import ElderCalendar, { kstDay } from '../../components/ElderCalendar'
+import { kstDay } from '../../components/ElderCalendar'
+import ElderWeek, { weekName, type WeekDay } from '../../components/ElderWeek'
 import ElderPhoto from '../../components/ElderPhoto'
 import { Bars, Bub, Dots, ElderCoverBack, ElderStop, IC, openCover } from '../../components/ElderUi'
 import Sim from '../../components/Sim'
@@ -37,6 +39,16 @@ const BARS = [30, 55, 80, 45, 95, 60, 35, 75, 50, 85, 40, 65, 30, 55] // 목소�
 function josa(word: string, withFinal: string, without: string) {
   const code = word.charCodeAt(word.length - 1)
   return code >= 0xac00 && code <= 0xd7a3 && (code - 0xac00) % 28 !== 0 ? withFinal : without
+}
+/** 한 주 달력 칸 — 소식이 있는 날마다 수·첫 사진 */
+const weekDays = (diaries: DiaryOut[]): WeekDay[] => {
+  const by = new Map<string, WeekDay>()
+  for (const d of diaries) {
+    const date = kstDay(d.posted_at)
+    const x = by.get(date) ?? { date, pic: null, count: 0 }
+    by.set(date, { date, pic: x.pic ?? d.illustration_url ?? null, count: x.count + 1 })
+  }
+  return [...by.values()]
 }
 const day = (iso: string) => new Date(iso).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' })
 /** '오늘'·'어제'·'3일 전' */
@@ -275,14 +287,14 @@ export default function ELDER_FAMILY_001() {
   const [view, setView] = useState<'news' | 'end' | 'cal'>('news')
   const empty = !!data && !data.diaries.length && !data.hearts.length
   const showCal = view === 'cal' || empty
-  const [month, setMonth] = useState<string>() // 없으면 서버가 들은 소식이 있는 가장 최근 달
-  const cal = useFetch<PastNewsOut>(showCal ? `/api/elder/family-news/past${month ? `?month=${month}` : ''}` : null)
-  // 달을 바꾸는 사이에는 옛 달 목록이 남아 있다 — 고른 달의 것일 때만 쓴다
-  const past = cal.data && (!month || cal.data.month === month) ? cal.data : undefined
-  // 달력에서 연 소식 — 번호, 또는 달을 넘어갔을 때 그 달의 첫·마지막 소식
+  const [week, setWeek] = useState<string>() // 그 주 월요일. 없으면 서버가 들은 소식이 있는 가장 최근 주 (12/2 달 → 주)
+  const cal = useFetch<PastNewsOut>(showCal ? `/api/elder/family-news/past${week ? `?week=${week}` : ''}` : null)
+  // 주를 바꾸는 사이에는 옛 주 목록이 남아 있다 — 고른 주의 것일 때만 쓴다
+  const past = cal.data && (!week || cal.data.week === week) ? cal.data : undefined
+  // 달력에서 연 소식 — 번호, 또는 주를 넘어갔을 때 그 주의 첫·마지막 소식
   const [pick, setPick] = useState<number | 'first' | 'last'>()
   const dayView = useRef<HTMLDialogElement>(null)
-  const guided = useRef(new Set<string>()) // 달력 안내는 달마다 한 번만 읽는다 (크게 보기를 닫을 때마다 다시 읽지 않게)
+  const guided = useRef(new Set<string>()) // 달력 안내는 주마다 한 번만 읽는다 (크게 보기를 닫을 때마다 다시 읽지 않게)
   const live = useLive()
   const liking = useRef(false) // 하트 보내는 중
   const [index, setIndex] = useState(0)
@@ -315,7 +327,7 @@ export default function ELDER_FAMILY_001() {
   const sender = [diary?.author_nickname, diary?.author_name].filter(Boolean).join(' ') || '가족'
   const isLiked = diary ? (liked[diary.diary_id] ?? diary.reactions.some((r) => r.by === 'ELDER' && r.kind === 'LIKE')) : false
   const reply = diary ? (replied[diary.diary_id] ?? diary.reactions.find((r) => r.by === 'ELDER' && r.kind === 'REPLY')?.text) : undefined
-  const calGuide = past?.diaries.length ? `${Number(past.month.slice(5))}월 가족 소식이에요. 사진이 있는 날을 누르면 읽어 드려요.` : NO_PAST
+  const calGuide = past?.diaries.length ? `${weekName(past.week)} 가족 소식이에요. 사진이 있는 날을 누르면 읽어 드려요.` : NO_PAST
   // 사진이 없는 가족 일기는 '사진 일기'라고 읽지 않는다 (D64)
   const message = waiting ? undefined : error
     ? error.code === 'DEVICE_REQUIRED' ? '가족이 보낸 연결 링크를 먼저 열어 주세요.' : error.message
@@ -435,15 +447,15 @@ export default function ELDER_FAMILY_001() {
     openCover(dayView.current)
   }
 
-  /** 크게 보기의 [◀ 전 소식]·[다음 소식 ▶] — 그 달 끝이면 소식이 있는 앞·뒤 달로 넘어가 이어서 */
+  /** 크게 보기의 [◀ 전 소식]·[다음 소식 ▶] — 그 주 끝이면 소식이 있는 앞·뒤 주로 넘어가 이어서 */
   function stepPast(dir: 1 | -1) {
     if (at === undefined) return
     setReadError(undefined)
     if (pastList[at + dir]) return setPick(at + dir)
-    const to = dir > 0 ? past?.next_month : past?.prev_month
+    const to = dir > 0 ? past?.next_week : past?.prev_week
     if (!to) return
     setPick(dir > 0 ? 'first' : 'last')
-    setMonth(to)
+    setWeek(to)
   }
 
   /** 하트 — 다시 눌러도 지워지지 않는다 (D64). 먼저 보낸 것으로 보이고, 실패하면 되돌린다 */
@@ -606,7 +618,13 @@ export default function ELDER_FAMILY_001() {
       </>
     )
   else if (showCal)
-    body = past ? <ElderCalendar title="지난 가족 소식" noun="가족 소식" empty={NO_PAST} out={past} onOpen={openPast} onMonth={setMonth} /> : cal.error && <ElderStop text={cal.error.message} onRetry={cal.reload} />
+    body = past ? (
+      <>
+        <ElderWeek title="지난 가족 소식" noun="가족 소식" week={past.week} days={weekDays(past.diaries)} prev={past.prev_week} next={past.next_week} onWeek={setWeek}
+          onOpen={(date) => openPast(past.diaries.findIndex((d) => kstDay(d.posted_at) === date))} />
+        {!past.diaries.length && <p className="elder-sub fcal-count">{NO_PAST}</p>}
+      </>
+    ) : cal.error && <ElderStop text={cal.error.message} onRetry={cal.reload} />
 
   return (
     <main className="elder elder--fit elder-family">
@@ -632,8 +650,8 @@ export default function ELDER_FAMILY_001() {
               {card}
               {reacts}
               <div className="elder-pager">
-                <button type="button" className="elder-btn elder-btn--secondary elder-btn--sm" disabled={at === 0 && !past?.prev_month} onClick={() => stepPast(-1)}>◀ 전 소식</button>
-                <button type="button" className="elder-btn elder-btn--secondary elder-btn--sm" disabled={at === pastList.length - 1 && !past?.next_month} onClick={() => stepPast(1)}>다음 소식 ▶</button>
+                <button type="button" className="elder-btn elder-btn--secondary elder-btn--sm" disabled={at === 0 && !past?.prev_week} onClick={() => stepPast(-1)}>◀ 전 소식</button>
+                <button type="button" className="elder-btn elder-btn--secondary elder-btn--sm" disabled={at === pastList.length - 1 && !past?.next_week} onClick={() => stepPast(1)}>다음 소식 ▶</button>
               </div>
               {replySheet}
             </>

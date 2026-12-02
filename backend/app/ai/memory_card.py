@@ -1,7 +1,7 @@
 """회상 카드 (D115, 11/27 팀 회의) — 회상 대화가 끝나면 가족용 한두 줄 요약을 만들어 sessions.family_summary 에 적는다.
 
 - 대상: 사진으로 나눈 대화(MEMORY 오늘의 한 장·ALBUM 사진첩)에서
-  어르신이 한 번이라도 말씀하신 것, 최근 하루 안에 시작한 것.
+  어르신이 한 번이라도 말씀하신 것, 최근 하루 안에 시작한 것(다시 연 대화는 다시 끝난 때부터, 12/2).
   끝난 표시가 있거나, 없으면(앱을 닫음) 시작하고 MEMORY_CARD_IDLE_MIN 분 지난 것.
 - 만들지 않음(''): '가족에게 말하지 마'(private_flag)·위급(RISK) 대화 — 가족 홈에 카드가 없다.
 - AI 1번(memory_card 프롬프트). 질문·답 쌍은 주간 이야기와 같은 걸름
@@ -16,7 +16,7 @@ from __future__ import annotations
 import logging
 from datetime import timedelta
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.ai import llm
@@ -73,7 +73,9 @@ def run_pending(db: Session) -> tuple[int, int]:
         .where(
             TalkSession.kind.in_(["MEMORY", "ALBUM"]),
             TalkSession.family_summary.is_(None),
-            TalkSession.started_at >= now - timedelta(hours=MEMORY_CARD_LOOKBACK_HOURS),
+            # 다시 연 지난 날 대화(12/2 더 이야기·수정하기)는 다시 끝난 때로 — 시작은 며칠 전일 수 있다
+            func.coalesce(TalkSession.ended_at, TalkSession.started_at)
+            >= now - timedelta(hours=MEMORY_CARD_LOOKBACK_HOURS),
             or_(
                 TalkSession.ended_at.is_not(None),
                 TalkSession.started_at < now - timedelta(minutes=MEMORY_CARD_IDLE_MIN),

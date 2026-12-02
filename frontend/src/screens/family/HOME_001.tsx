@@ -507,7 +507,7 @@ function MemoryPost({ m, room, me, onChange }: { m: MemoryCardOut; room: RoomOut
           <Avatar name={room.elder_name} src={room.elder_photo_url} />
           <div className="home-post-who">
             <b>{who}</b>
-            <span className="fam-mini">{clock(m.ended_at)} · 회상</span>
+            <span className="fam-mini">{clock(m.ended_at)} · 회상{m.fixed && ' · 고친 이야기'}</span>
           </div>
         </header>
         {m.photo_url && (

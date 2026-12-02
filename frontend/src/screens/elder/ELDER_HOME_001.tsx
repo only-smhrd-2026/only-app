@@ -324,7 +324,9 @@ export default function ELDER_HOME_001() {
       return setAskAlbum(true)
     }
     if (pick.status === 'PENDING') return void startMemory()
-    flash(pick.status === 'COMPLETED' ? '오늘 이야기는 다 나눴어요.' : pick.status === 'SKIPPED' ? '오늘 사진은 건너뛰었어요.' : '오늘 사진은 지났어요.')
+    // 다 나눈 날도 다시 들어가 고치거나 더 이야기한다 (12/2 사용자 — ELDER_RECALL_001 오늘 나눈 이야기)
+    if (pick.status === 'COMPLETED') return nav('/elder/recall', { state: { home } })
+    flash(pick.status === 'SKIPPED' ? '오늘 사진은 건너뛰었어요.' : '오늘 사진은 지났어요.')
   }
   function onDiary() {
     const p = preview ? null : readPaused()
