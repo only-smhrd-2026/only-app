@@ -328,7 +328,11 @@ def build(db, row: WeeklySummary, latest: bool) -> dict[str, Any]:
     if games:
         mind.append({"face": "🧩", "name": "기억력 놀이", "text": f"{games}번 하셨어요", "date": None})
 
+    # 12/2 판단과 다음 할 일 (D133) — 표 12줄·심심이가 할 일·추천·지난주 결과. 서로 불러 순환이라 여기서 부른다
+    from app.services import weekly_agent
+
     return {
+        **weekly_agent.build(db, room_id, week, sig, saved, latest, names),
         "level": sig["level"],
         "headline": headline,
         "story": saved.get("story") or None,
