@@ -1,12 +1,12 @@
 /* 어르신 사진첩 (11/27 시안 목업_1127_사진첩/elder.html — FamilyAlbum 배치). 이 화면만 스크롤한다 (D51) */
 .alb { min-height: 100dvh; padding-bottom: 112px; } /* 아래 떠 있는 [+ 사진 올리기]에 가리지 않게 */
-.alb > h1 { flex: none; }
+.alb-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .alb-center { text-align: center; }
 
 /* 위: 연도 한 줄 + 달 탭 + 칩 — 내려도 위에 붙어 있다 */
 .alb-top { position: sticky; top: 0; z-index: 3; flex: none; margin: 0 calc(-1 * var(--elder-pad)); padding: 0 var(--elder-pad) 10px; background: var(--elder-bg); box-shadow: 0 1px 0 var(--elder-line); }
 /* 연도 = 누르는 버튼(테두리) — 누르면 큰 연도 목록 판 (12/2 '연도를 눌러도 안 바뀜') */
-.alb-year { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 56px; margin: 4px auto 2px; padding: 0 18px 0 22px; border: var(--elder-edge-w) solid var(--elder-line); border-radius: 28px; background: var(--elder-card); color: var(--elder-fg); font-size: var(--elder-font-size); font-weight: 800; cursor: pointer; }
+.alb-year { flex: none; display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 56px; padding: 0 14px 0 18px; border: var(--elder-edge-w) solid var(--elder-line); border-radius: 28px; background: var(--elder-card); color: var(--elder-fg); font-size: var(--elder-font-size); font-weight: 800; cursor: pointer; }
 .alb-year-ic .elder-ic { width: 24px; height: 24px; transform: rotate(90deg); }
 /* 연도 고르기 판 — 해마다 큰 버튼, 사진 수는 아래 작은 줄 */
 .alb-years { overflow-y: auto; }
@@ -25,7 +25,7 @@
 .alb-page { flex: none; display: flex; flex-direction: column; margin: 0 calc(-1 * var(--elder-pad)); animation: alb-in .26s cubic-bezier(.2, .8, .2, 1); }
 @keyframes alb-in { from { opacity: .3; } }
 .alb-herowrap { position: relative; }
-.alb-hero { position: relative; display: block; width: 100%; aspect-ratio: 1; padding: 0; border: 0; overflow: hidden; background: var(--elder-bg2); cursor: pointer; }
+.alb-hero { position: relative; display: block; width: 100%; aspect-ratio: 4 / 3; padding: 0; border: 0; overflow: hidden; background: var(--elder-bg2); cursor: pointer; }
 .alb-hero img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .alb-hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(20, 12, 4, .42), rgba(20, 12, 4, 0) 58%), linear-gradient(0deg, rgba(20, 12, 4, .5), rgba(20, 12, 4, 0) 32%); }
 .alb-hero-ttl { position: absolute; left: 20px; top: 38%; z-index: 1; color: #fff; text-align: left; text-shadow: 0 1px 8px rgba(0, 0, 0, .35); }

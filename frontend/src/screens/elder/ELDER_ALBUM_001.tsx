@@ -249,7 +249,15 @@ export default function ELDER_ALBUM_001() {
 
   return (
     <main className="elder alb" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd(stepMonth)}>
-      <h1>사진첩</h1>
+      {/* 제목 오른쪽에 연도 — 위쪽 줄을 하나 줄여 사진이 더 보이게 (12/2 갤럭시 확인) */}
+      <div className="alb-head">
+        <h1>사진첩</h1>
+        {curYear && photos.length > 0 && (
+          <button type="button" className="alb-year" onClick={openYears} aria-label={`${curYear}년 — 누르면 다른 해 고르기`}>
+            {curYear}년{years.length > 1 && <span className="alb-year-ic">{IC.next}</span>}
+          </button>
+        )}
+      </div>
       {loading ? (
         <p className="elder-text" role="status">잠시만요…</p>
       ) : error ? (
@@ -258,11 +266,6 @@ export default function ELDER_ALBUM_001() {
         <>
           {photos.length > 0 && (
             <div className="alb-top">
-              {curYear && (
-                <button type="button" className="alb-year" onClick={openYears} aria-label={`${curYear}년 — 누르면 다른 해 고르기`}>
-                  {curYear}년{years.length > 1 && <span className="alb-year-ic">{IC.next}</span>}
-                </button>
-              )}
               {groups.length > 0 && (
                 <nav className="alb-tabs" ref={tabs} aria-label="달">
                   {groups.filter(([k]) => yearOf(k) === curYear).map(([k]) => (
