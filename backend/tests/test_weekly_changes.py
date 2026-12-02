@@ -80,7 +80,7 @@ def test_no_line_until_two_earlier_weeks(client):
     _week(room_id, 2, days=6, avg=9.0)
     assert _changes(client, room_id) == [
         ("TALK_DAYS", "watch", "이야기한 날이 평소(6일쯤)보다 줄어 1일이었어요."),
-        ("TALK_LENGTH", "watch", "한 번에 하시는 말이 평소보다 짧아졌어요."),
+        ("TALK_LENGTH", "watch", "대답이 평소보다 짧아졌어요."),
     ]
 
 
@@ -107,10 +107,10 @@ def test_talk_days_against_the_last_four_weeks(client, earlier, days, tone, text
 @pytest.mark.parametrize(
     "avg,line",
     [
-        (6.9, [("TALK_LENGTH", "watch", "한 번에 하시는 말이 평소보다 짧아졌어요.")]),
+        (6.9, [("TALK_LENGTH", "watch", "대답이 평소보다 짧아졌어요.")]),
         (7.0, []),  # 평소(10어절)의 0.7 배 '미만'만
         (13.0, []),  # 1.3 배 '초과'만
-        (13.1, [("TALK_LENGTH", "calm", "한 번에 하시는 말이 평소보다 길어졌어요.")]),
+        (13.1, [("TALK_LENGTH", "calm", "대답이 평소보다 길어졌어요.")]),
         (0.0, []),  # 그 주에 말이 없었으면 견주지 않는다 (이야기한 날 줄이 알린다)
     ],
 )
@@ -359,7 +359,7 @@ def test_weeks_built_from_real_talks(client):
             weekly.build(db, room_id, NOW - timedelta(weeks=weeks_ago))
     assert _changes(client, room_id) == [
         ("TALK_DAYS", "watch", "이야기한 날이 평소(5일쯤)보다 줄어 2일이었어요."),
-        ("TALK_LENGTH", "watch", "한 번에 하시는 말이 평소보다 짧아졌어요."),
+        ("TALK_LENGTH", "watch", "대답이 평소보다 짧아졌어요."),
     ]
 
 
@@ -384,7 +384,7 @@ def test_all_lines_in_order_without_banned_words(client):
     lines = _changes(client, room_id)
     assert lines == [
         ("TALK_DAYS", "calm", "이야기한 날이 평소(5일쯤)보다 늘어 7일이었어요."),
-        ("TALK_LENGTH", "calm", "한 번에 하시는 말이 평소보다 길어졌어요."),
+        ("TALK_LENGTH", "calm", "대답이 평소보다 길어졌어요."),
         ("MOOD", "calm", "지난주보다 기분이 편안해 보이세요."),
         ("CHECK", "watch", "11월 12일 마음 체크에서는 많이 힘드신 것 같아요 · 전문 상담을 권해 드려요."),
         (

@@ -163,9 +163,9 @@ def changes(db: Session, row: WeeklySummary) -> list[dict[str, str]]:
     if row.talk_volume["turns"] and len(lengths) >= WEEKLY_BASE_MIN_WEEKS:
         length, usual = row.talk_volume["avg_words"], mean(lengths)
         if length < usual * WEEKLY_TALK_SHORT:
-            out.append(_line("TALK_LENGTH", "한 번에 하시는 말이 평소보다 짧아졌어요.", True))
+            out.append(_line("TALK_LENGTH", "대답이 평소보다 짧아졌어요.", True))
         elif length > usual * WEEKLY_TALK_LONG:
-            out.append(_line("TALK_LENGTH", "한 번에 하시는 말이 평소보다 길어졌어요."))
+            out.append(_line("TALK_LENGTH", "대답이 평소보다 길어졌어요."))
 
     # ③ 기분 — 바로 앞 주(줄이 있을 때만)와
     low = _low_days(row)

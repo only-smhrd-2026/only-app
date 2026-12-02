@@ -6,6 +6,7 @@
 칸: 심심이와 대화(오늘 사진 MEMORY + 잡담 CHAT) · 일기 · 가족 소식 · 사진첩(ALBUM) · 내 마음.
 한 대화를 두 칸에서 세지 않는다.
 비교 기준은 바로 앞 WEEKLY_BASE_WEEKS(2)주 — 그 주들이 가족방이 생긴 뒤일 때만.
+비교 막대(cmp)는 앞 주가 1주만 있어도 그 주와 견줘 보여 준다(2주째부터). 칸 표시·신호는 2주가 다 차야 한다.
 어르신이 하신 말 원문은 넣지 않는다(여쭤보기 답은 가족이 부탁한 것이라 예외, D123). 점수도 넣지 않는다 (NFR-DE-003).
 """
 
@@ -59,7 +60,7 @@ LINES = {
     "RISK": "힘든 말씀을 하신 날이 있었어요.",
     "CHECK_HARD": "마음 체크에서 많이 힘드신 것 같았어요.",
     "MOOD_LOW": "속상하거나 쓸쓸한 날이 많았어요.",
-    "TALK_SHORT": "말씀이 평소보다 짧아지셨어요.",
+    "TALK_SHORT": "대답이 평소보다 짧아지셨어요.",
     "TALK_FEWER": "이야기 나눈 날이 줄었어요.",
 }
 CALM_LINE = "평소처럼 잘 지내셨어요."
@@ -145,10 +146,10 @@ def _tag(tone: str, text: str) -> dict[str, str]:
 
 
 def signal(db, room_id: int, week: date) -> dict[str, Any]:
-    """맨 위 신호 (코드가 정함) — {level, line(규칙 문장), tags(칸 표시), talks, diaries, has_base}.
+    """맨 위 신호 (코드가 정함) — {level, line(규칙 문장), tags(칸 표시), weeks, talks, diaries}.
 
     살펴봐요(care): 급한 알림 · 마음 체크 '많이 힘드신' · 속상·쓸쓸 3일 이상
-    지켜봐요(watch): 같은 걱정 2번 이상 · 말 길이가 지난 2주의 70% 미만 · 이야기 한 날 2일 이상 줄어듦 · 속상·쓸쓸 2일
+    지켜봐요(watch): 같은 걱정 2번 이상 · 대답 길이가 지난 2주의 70% 미만 · 대화한 날 2일 이상 줄어듦 · 속상·쓸쓸 2일
     """
     room = db.get(FamilyRoom, room_id)
     start, end = bounds(week)
@@ -208,7 +209,7 @@ def signal(db, room_id: int, week: date) -> dict[str, Any]:
         was_len = _avg(lens) if len(lens) == len(base) else None
         if was_len and talk["avg_words"] and talk["avg_words"] < was_len * WEEKLY_TALK_SHORT:
             reasons.append(("watch", "TALK_SHORT"))
-            tags["talk"] = _tag("watch", "말이 짧아졌어요")
+            tags["talk"] = _tag("watch", "대답이 짧아졌어요")
         if was_days - talk["days"] >= WEEKLY_DAYS_GAP:
             reasons.append(("watch", "TALK_FEWER"))
             tags.setdefault("talk", _tag("watch", f"이야기 {round(was_days - talk['days'])}일 줄었어요"))
@@ -224,7 +225,6 @@ def signal(db, room_id: int, week: date) -> dict[str, Any]:
         "weeks": weeks,
         "talks": talks,
         "diaries": diaries,
-        "base": base if has_base else None,
     }
 
 
@@ -235,7 +235,10 @@ def build(db, row: WeeklySummary, latest: bool) -> dict[str, Any]:
     """
     room_id, week = row.room_id, row.week_start
     sig = signal(db, room_id, week)
-    talks, diaries, base, weeks, tags = sig["talks"], sig["diaries"], sig["base"], sig["weeks"], sig["tags"]
+    talks, diaries, weeks, tags = sig["talks"], sig["diaries"], sig["weeks"], sig["tags"]
+    # 비교 막대는 있는 앞 주(최대 WEEKLY_BASE_WEEKS)로 2주째부터 보인다 — 숫자일 뿐이라.
+    # '줄었어요'·'짧아졌어요' 같은 판단(signal)은 앞 주가 다 찰 때(3주째)부터다.
+    base = [w for w in weeks if w < week][-WEEKLY_BASE_WEEKS:]
     talk, mine = talks[week], diaries[week]
     moods = _moods(mine, week)
     saved = row.report or {}
