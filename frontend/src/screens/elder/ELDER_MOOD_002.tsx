@@ -15,7 +15,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../../api/client'
 import type { MoodCheckIn, MoodCheckSavedOut, MoodKind } from '../../api/types'
 import { Bub, IC } from '../../components/ElderUi'
-import Sim from '../../components/Sim'
+import Sim, { type SimFace } from '../../components/Sim'
 import { useLive, type ElderNavState } from '../../hooks/useElderSession'
 import { say, stopSpeaking } from '../../lib/audio'
 import { CHECKS, checkKind, ordinal } from '../../lib/moodCheck'
@@ -24,6 +24,11 @@ import './ELDER_MOOD_002.css'
 const READY_MS = 800 // 문항이 뜬 뒤 이만큼은 답이 안 눌린다
 const PICKED_MS = 700 // 고른 답을 보여 주는 시간
 const THANKS = '말씀해 주셔서 고마워요.'
+// 결과 얼굴 — 서버가 준 이모지를 심심이 그림으로 (12/2 팀원 실사용: 110px 이모지가 갤럭시에서 흐림). 평소 웃음·조금 편안·힘듦 걱정
+const SIM_OF: Record<string, SimFace> = { '😊': 'joy', '😐': 'smile' }
+const simOf = (face: string): SimFace => SIM_OF[face] ?? 'ask'
+// 기억력(SMCQ)은 [네]가 위 (12/2 팀원 실사용). 보내는 값(아니요 0·네 1)은 그대로, 보이는 순서만
+const SHOW_ORDER: Partial<Record<string, number[]>> = { SMCQ: [1, 0] }
 
 type MoodNavState = ElderNavState & { kind?: MoodKind; q?: number }
 
@@ -125,7 +130,7 @@ export default function ELDER_MOOD_002() {
     return (
       <main className="elder elder--fit">
         <div className="elder-grow elder-center">
-          <span className="elder-face mood-face" aria-hidden="true">{result.face}</span>
+          <Sim face={simOf(result.face)} size={150} className="elder-sim mood-face" />
           <h1>{result.title}</h1>
           {result.sub && <p className="elder-sub">{result.sub}</p>}
           <p className="elder-sub">
@@ -169,7 +174,7 @@ export default function ELDER_MOOD_002() {
       <Sim face="hello" size={150} className="elder-simflex" />
       <Bub text={item} speed={speed} className="elder-bub--long elder-bub--up" />
       <div className="elder-answers">
-        {check.answers.map((label, v) => (
+        {(SHOW_ORDER[kind] ?? check.answers.map((_, v) => v)).map((v) => [check.answers[v], v] as const).map(([label, v]) => (
           <button
             key={label}
             type="button"

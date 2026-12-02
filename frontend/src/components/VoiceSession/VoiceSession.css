@@ -44,8 +44,6 @@
 /* 첫 질문: 사진이 남는 자리를 다 쓰고, 카드·받침이 커지면 줄어든다 */
 .vs-band { flex: 1 1 0; min-height: 80px; display: flex; flex-direction: column; }
 .elder .vs-photo { flex: 1 1 0; min-height: 80px; }
-/* 세로 사진은 가로 사진 높이의 80% (11/25 실사용) — data-shape 는 ElderPhoto 가 사진을 읽고 붙인다 */
-.vs-photo[data-shape='port'] .elder-photo-paper > img { max-height: calc(80cqh - 16px); }
 /* 두 번째 질문부터: 위에 작게 붙는 띠. 바탕을 깔아 말풍선이 그 밑으로 지나간다. 누르면 크게(그대로) */
 .vs-band--small {
   flex: none;
@@ -60,7 +58,6 @@
   box-shadow: 0 10px 10px -10px rgba(74, 45, 10, 0.18);
 }
 .elder .vs-band--small .vs-photo { min-height: 0; }
-.vs-band--small .vs-photo[data-shape='port'] .elder-photo-paper > img { max-height: calc(100cqh - 16px); }
 .vs-band--small .elder-zoomtag { display: none; }
 /* 지난 대화 말풍선 — 심심이 왼쪽 흰색 · 어르신 오른쪽 노랑 */
 .vs-bub {

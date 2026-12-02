@@ -4,5 +4,5 @@
 .mood-top .elder-steps { flex: 1; min-width: 0; flex-wrap: wrap; justify-content: flex-start; gap: 6px; padding-top: 0; }
 .mood-top .elder-steps i { width: 12px; height: 12px; }
 .mood-top .elder-btn--sm { flex: none; width: auto; }
-.mood-face { font-size: 110px; }
+.mood-face { flex: none; height: 150px; width: auto; }
 .mood-call { text-decoration: none; } /* 109 전화 버튼은 링크(tel:) — 밑줄 없이 버튼처럼 (11/25) */

@@ -2,10 +2,11 @@
  * ELDER_ALBUM_001 — 사진첩 (11/23 시안 e-album, FR-ME-008). 이 화면만 스크롤한다(D51).
  * 11/25 사용자 — 가족 사진첩처럼 단순하게(D105): 칩 [전체] [내 사진] [가족 사진] + 달 제목 + 사진 2열.
  * 11/27 팀 회의 — 시안 `설계자료/목업_1127_사진첩/elder.html`(FamilyAlbum 배치)대로:
- *   위 [← 뒤로](ElderBackFrame) + 제목 → 연도 한 줄 + 달 탭(한 번에 한 달, 사진을 옆으로 밀어도 달이 넘어감) + 칩 →
+ *   위 [← 뒤로](ElderBackFrame) + 제목 → 연도 + 달 탭(한 번에 한 달, 사진을 옆으로 밀어도 달이 넘어감) + 칩 →
  *   달마다 큰 표지 사진(달 글자·사진 수, 첫 달에는 'N년 전 사진' 동그라미) → 3열 모자이크(12장마다 큰 칸) →
  *   [다음 달 사진 보기]. [+ 사진 올리기]는 오른쪽 아래에 떠 있다.
- *   묶음은 그대로 올해는 달('2026-11' 꼴), 지난 해는 연도('2023' 꼴) (11/23 사용자).
+ *   12/2 팀원 실사용(연도를 눌러도 안 바뀜) — 가족 사진첩처럼 연도 → 달, 대신 크게: [2026년 ▾]를 누르면 큰 연도 목록 판,
+ *   달 탭은 고른 해의 달만. 지난 해도 달로 나눈다(11/23 '지난 해는 연도 한 묶음'을 바꿈).
  * 가족 사진 + 어르신 일기 사진·갤러리 사진(ELDER_CAMERA, D60 바꿈). 사진마다 왼쪽 아래 이름표 — 가족은 보낸 사람 별명('큰딸'),
  * 어르신 사진은 '내 사진'·'내 일기'. 이 사진으로 회상을 나누셨으면 오른쪽 위 작은 말풍선.
  * [+ 사진 올리기] = 폰 갤러리에서 한 장 골라 POST /api/elder/album (capture 없음 — 카메라는 일기 쓰기에만).
@@ -18,7 +19,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { api, ApiError } from '../../api/client'
 import type { AlbumOut, AlbumPhoto, SessionOut } from '../../api/types'
 import ElderPhoto from '../../components/ElderPhoto'
-import { ElderStop, IC, openCover } from '../../components/ElderUi'
+import { ElderCoverBack, ElderStop, IC, openCover } from '../../components/ElderUi'
 import { useLive, type ElderNavState } from '../../hooks/useElderSession'
 import { useFetch } from '../../hooks/useFetch'
 import { speak, stopSpeaking } from '../../lib/audio'
@@ -46,16 +47,14 @@ const dayName = (iso: string) => {
   const d = new Date(iso)
   return `${d.getMonth() + 1}월 ${d.getDate()}일`
 }
-/** 사진이 들어갈 묶음: 올해는 달('2026-11' 꼴), 지난 해는 연도('2023' 꼴) (11/23 사용자) */
+/** 사진이 들어갈 달 묶음 '2026-11' 꼴 (12/2 — 지난 해도 달로) */
 function monthOf(taken: string | null, now: Date): string {
   const d = taken ? new Date(taken) : now
-  return d.getFullYear() === now.getFullYear() ? `${d.getFullYear()}-${d.getMonth() + 1}` : `${d.getFullYear()}`
+  return `${d.getFullYear()}-${d.getMonth() + 1}`
 }
-const isYear = (key: string) => !key.includes('-')
-function monthName(key: string): string {
-  const [y, m] = key.split('-')
-  return m ? `${m}월` : `${y}년`
-}
+const yearOf = (key: string) => key.split('-')[0]
+const monthName = (key: string) => `${key.split('-')[1]}월`
+const fullName = (key: string) => `${yearOf(key)}년 ${monthName(key)}`
 
 export default function ELDER_ALBUM_001() {
   const nav = useNavigate()
@@ -72,6 +71,7 @@ export default function ELDER_ALBUM_001() {
   const [limited, setLimited] = useState(false) // 오늘 사진첩 이야기를 다 했으면 [이야기하기]를 잠근다
   const view = useRef<HTMLDialogElement>(null)
   const pick = useRef<HTMLInputElement>(null)
+  const yearView = useRef<HTMLDialogElement>(null) // 연도 고르기 판
   const tabs = useRef<HTMLElement>(null)
   const swipeAt = useRef<{ x: number; y: number } | null>(null)
   const sessionIds = useRef(new Map<number, string>()) // 응답을 못 받아 다시 눌러도 같은 대화 번호 → 서버가 하나만 만든다
@@ -82,7 +82,7 @@ export default function ELDER_ALBUM_001() {
   // ponytail: 올린 날을 몰라 앞 사진 달로 어림. AlbumPhoto 에 uploaded_at 이 오면 그것으로
   const keyed: [AlbumPhoto, string][] = []
   for (const p of photos) keyed.push([p, p.taken_at ? monthOf(p.taken_at, now) : (keyed.at(-1)?.[1] ?? monthOf(null, now))])
-  // 칩으로 거른 뒤 달(지난 해는 연도)마다 묶는다 — 새 묶음 먼저(서버 순서)
+  // 칩으로 거른 뒤 달마다 묶는다 — 새 묶음 먼저(서버 순서)
   const groups: [string, AlbumPhoto[]][] = []
   for (const [p, k] of keyed) {
     if (who !== 'ALL' && (who === 'MINE') !== isMine(p)) continue
@@ -95,7 +95,11 @@ export default function ELDER_ALBUM_001() {
   const nextGroup = groups[at + 1]
   // 첫 달 표지의 'N년 전 사진' 동그라미 — 가장 옛 묶음이 지난 해면 그 첫 사진으로 바로 가기 (시안 memo)
   const oldest = groups.at(-1)
-  const memo = at === 0 && cur && !isYear(cur[0]) && oldest && isYear(oldest[0]) ? oldest : undefined
+  const memoAgo = oldest ? now.getFullYear() - Number(yearOf(oldest[0])) : 0
+  const memo = at === 0 && memoAgo > 0 ? oldest : undefined
+  // 연도 → 그 해 달만 탭에 (12/2, 가족 사진첩 PHOTO_001 과 같은 방식)
+  const curYear = cur ? yearOf(cur[0]) : undefined
+  const years = [...new Set(groups.map(([k]) => yearOf(k)))]
 
   const message = loading ? undefined : error
     ? error.code === 'DEVICE_REQUIRED' ? '가족이 보낸 연결 링크를 먼저 열어 주세요.' : error.message
@@ -126,7 +130,18 @@ export default function ELDER_ALBUM_001() {
   function goMonth(key: string) {
     setMk(key)
     window.scrollTo({ top: 0 })
-    void speak(`${monthName(key)} 사진이에요.`, speed)
+    void speak(`${yearOf(key) === curYear ? monthName(key) : fullName(key)} 사진이에요.`, speed)
+  }
+
+  function openYears() {
+    openCover(yearView.current)
+    void speak('보고 싶은 해를 눌러 주세요.', speed)
+  }
+
+  function goYear(y: string) {
+    yearView.current?.close()
+    const first = groups.find(([k]) => yearOf(k) === y)
+    if (first) goMonth(first[0])
   }
 
   function stepMonth(d: number) {
@@ -234,7 +249,15 @@ export default function ELDER_ALBUM_001() {
 
   return (
     <main className="elder alb" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd(stepMonth)}>
-      <h1>사진첩</h1>
+      {/* 제목 오른쪽에 연도 — 위쪽 줄을 하나 줄여 사진이 더 보이게 (12/2 갤럭시 확인) */}
+      <div className="alb-head">
+        <h1>사진첩</h1>
+        {curYear && photos.length > 0 && (
+          <button type="button" className="alb-year" onClick={openYears} aria-label={`${curYear}년 — 누르면 다른 해 고르기`}>
+            {curYear}년{years.length > 1 && <span className="alb-year-ic">{IC.next}</span>}
+          </button>
+        )}
+      </div>
       {loading ? (
         <p className="elder-text" role="status">잠시만요…</p>
       ) : error ? (
@@ -243,10 +266,9 @@ export default function ELDER_ALBUM_001() {
         <>
           {photos.length > 0 && (
             <div className="alb-top">
-              {cur && <p className="alb-year">{isYear(cur[0]) ? '지난 해 사진' : `${cur[0].split('-')[0]}년`}</p>}
               {groups.length > 0 && (
                 <nav className="alb-tabs" ref={tabs} aria-label="달">
-                  {groups.map(([k]) => (
+                  {groups.filter(([k]) => yearOf(k) === curYear).map(([k]) => (
                     <button key={k} type="button" className="alb-tab" aria-current={k === curKey} onClick={() => goMonth(k)}>{monthName(k)}</button>
                   ))}
                 </nav>
@@ -268,21 +290,21 @@ export default function ELDER_ALBUM_001() {
                   <img src={cur[1][0].url} alt="" decoding="async" />
                   <span className="alb-hero-ttl" aria-hidden="true">
                     <b>{monthName(cur[0])}</b>
-                    <small>{isYear(cur[0]) ? '지난 해' : `${cur[0].split('-')[0]}년`}</small>
+                    <small>{yearOf(cur[0])}년</small>
                   </span>
                   <span className="alb-hero-foot" aria-hidden="true">사진 {cur[1].length}장</span>
                 </button>
                 {memo && (
                   <button type="button" className="alb-memo" onClick={() => show(memo[1][0])}>
                     <img src={memo[1][0].url} alt="" />
-                    {now.getFullYear() - Number(memo[0])}년 전 사진
+                    {memoAgo}년 전 사진
                   </button>
                 )}
               </div>
               {cur[1].length > 1 && <div className="alb-mosaic">{cur[1].slice(1).map(cell)}</div>}
               {nextGroup ? (
                 <button type="button" className="elder-btn elder-btn--secondary alb-next" onClick={() => stepMonth(1)}>
-                  {monthName(nextGroup[0])} 사진 보기{IC.next}
+                  {yearOf(nextGroup[0]) === curYear ? monthName(nextGroup[0]) : fullName(nextGroup[0])} 사진 보기{IC.next}
                 </button>
               ) : (
                 <p className="elder-sub alb-center alb-end">맨 처음 사진까지 다 봤어요</p>
@@ -298,6 +320,23 @@ export default function ELDER_ALBUM_001() {
           <input type="file" accept="image/*" hidden ref={pick} onChange={(e) => void upload(e)} />
         </>
       )}
+      {/* 연도 고르기 — 큰 버튼 목록 (12/2 '가족 사진첩처럼, 대신 크게'). 폰 뒤로 키로도 닫힌다 */}
+      <dialog ref={yearView} tabIndex={-1} className="elder-cover elder-cover--backed alb-years" aria-label="연도 고르기">
+        <ElderCoverBack onClick={() => yearView.current?.close()} />
+        <h1>어느 해 사진을 볼까요?</h1>
+        {years.map((y) => (
+          <button
+            key={y}
+            type="button"
+            className={`elder-btn${y === curYear ? '' : ' elder-btn--secondary'}`}
+            aria-current={y === curYear}
+            onClick={() => goYear(y)}
+          >
+            {y}년
+            <small>사진 {groups.filter(([k]) => yearOf(k) === y).reduce((n, [, list]) => n + list.length, 0)}장</small>
+          </button>
+        ))}
+      </dialog>
       <dialog
         ref={view}
         tabIndex={-1}

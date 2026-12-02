@@ -359,9 +359,10 @@ html[data-font='XXL'] .elder-dot { width: 36px; height: 36px; }
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.elder-photo-paper { position: relative; display: block; padding: 8px; border-radius: 20px; background: #fff; box-shadow: var(--elder-sh1); line-height: 0; transition: transform .12s var(--elder-ease); }
+/* 12/2 팀원 실사용 '사진 주변 흰색 때문에 작아 보임' — 흰 인화지 테두리를 빼고 칸 가득(자르지는 않음, D60) */
+.elder-photo-paper { position: relative; display: block; border-radius: 16px; overflow: hidden; box-shadow: var(--elder-sh1); line-height: 0; transition: transform .12s var(--elder-ease); }
 .elder-photo-box--whole:active .elder-photo-paper { transform: scale(.985); }
-.elder-photo-paper > img { display: block; width: auto; height: auto; max-width: calc(100cqw - 16px); max-height: calc(100cqh - 16px); border-radius: 4px; }
+.elder-photo-paper > img { display: block; width: auto; height: auto; max-width: 100cqw; max-height: 100cqh; }
 .elder-zoomtag { position: absolute; right: 10px; bottom: 10px; display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 14px 0 12px; border-radius: 22px; background: rgba(255, 255, 255, .94); color: var(--elder-fg); font-size: 20px; font-weight: 700; line-height: 1; box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }
 .elder-zoomtag .elder-ic { width: 22px; height: 22px; }
 .elder-photo-box--whole:focus-visible { outline: 3px solid var(--elder-fg); outline-offset: 3px; }

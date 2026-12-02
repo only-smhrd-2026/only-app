@@ -403,6 +403,11 @@ export default function ELDER_HOME_001() {
           {/* 심심이를 누르면 잡담 (D106, 11/25 멘토 아이디어) — 그림만 누를 수 있게 */}
           <button type="button" className="ehome-simbtn" onClick={() => nav('/elder/chat', { state: { home } })} aria-label="꼬마심심이랑 이야기하기">
             <Sim face={weather.data?.look ?? 'hello'} size={230} className="elder-sim" />
+            <span className="ehome-simtag" aria-hidden="true">
+              저를 누르면
+              <br />
+              이야기해요
+            </span>
           </button>
         </div>
         <div className="ehome-grid">
