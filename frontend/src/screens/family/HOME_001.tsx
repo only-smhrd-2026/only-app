@@ -16,6 +16,8 @@ import {
   type InviteKind,
   type MemoryCardOut,
   type MemoryListOut,
+  type CareOut,
+  type MoodAlertOut,
   type MoodWeekOut,
   type Reaction,
   type RoomOut,
@@ -23,7 +25,6 @@ import {
   type WeeklyOut,
 } from '../../api/types'
 import FamIcon from '../../components/FamIcon'
-import CareCard from '../../components/CareCard'
 import { Avatar } from '../../components/FamilyFrame'
 import MoodIcon from '../../components/MoodIcon'
 import Sim from '../../components/Sim'
@@ -198,10 +199,12 @@ function InstallCard() {
 /**
  * 요약 카드 (11/23 시안 — D67②·D85 를 접어 둠, 11/27 팀 회의로 크게): 접힌 상태에서도 한눈에 —
  * 마지막 이야기 시각 · 이번 주 며칠 · 월~일 점 줄 · 마지막 마음 체크 한 줄 · 오른쪽 전화.
- * 카드 어디를 눌러도 펼치고 접는다(11/27 — 전화·링크는 제 일). 펼치면 안부 전화 권유 · 다른 체크 결과 · 요즘 안부(CareCard).
+ * 카드 어디를 눌러도 펼치고 접는다(11/27 — 전화·링크는 제 일). 펼치면 날짜별 기록(위급 알림·안부) · 다른 체크 결과.
+ * 12/2 사용자: 요일 칸은 색 하나로(노랑 이야기함·파랑 기운 없어 보임·빨강 위급 알림·회색 없음), 색 설명은 늘 보이게,
+ * 최근 7일 위급 알림은 접힌 카드에도 한 줄(알림 카드는 하루 뒤 내려가 흔적이 없었다), '전화 한 통 드려 보세요' 줄은 뺌.
  * 진단 말·점수는 쓰지 않는다(NFR-DE-003)
  */
-function SummaryCard({ room, week, notes }: { room: RoomOut; week: MoodWeekOut; notes: string[] }) {
+function SummaryCard({ room, week }: { room: RoomOut; week: MoodWeekOut }) {
   const [open, setOpen] = useState(false)
   const card = useRef<HTMLElement>(null)
   const wasOpen = useRef(false)
@@ -222,6 +225,11 @@ function SummaryCard({ room, week, notes }: { room: RoomOut; week: MoodWeekOut; 
   const who = `${room.elder_name} ${room.elder_honorific}`
   const md = (ymd: string) => `${day(ymd).getMonth() + 1}/${day(ymd).getDate()}`
   const days = thisWeek(week)
+  const alertDays = new Set(week.alerts.map((a) => ymdKst(a.created_at)))
+  const state = (d: ReturnType<typeof thisWeek>[number]): DayState =>
+    d.future ? 'later' : alertDays.has(d.date) ? 'alert' : d.low ? 'low' : d.talked ? 'on' : 'off'
+  const seen = new Set(days.map(state))
+  const lastAlert = week.alerts[0]
   const talked = days.filter((d) => d.talked).length
   const low = days.filter((d) => d.low).length
   // 버튼·링크는 제 기능을 유지하고, 요즘 안부의 글·여백을 포함한 나머지 영역은 펼치고 접는다
@@ -245,7 +253,7 @@ function SummaryCard({ room, week, notes }: { room: RoomOut; week: MoodWeekOut; 
       </div>
       <ol className="home-week" aria-label="이번 주 (월~일)">
         {days.map((d) => {
-          const s = d.future ? 'later' : d.low ? 'low' : d.talked ? 'on' : 'off'
+          const s = state(d)
           return (
             <li key={d.date} className={d.today ? 'today' : undefined}>
               <Dot s={s} />
@@ -255,6 +263,20 @@ function SummaryCard({ room, week, notes }: { room: RoomOut; week: MoodWeekOut; 
           )
         })}
       </ol>
+      <p className="home-legend">
+        {(['on', 'low', 'alert', 'off'] as const).filter((s) => seen.has(s)).map((s) => (
+          <span key={s}><i className={`home-dot ${s}`} />{WORD[s]}</span>
+        ))}
+      </p>
+      {lastAlert && (
+        <p className="home-alertline">
+          <b aria-hidden="true">!</b>
+          <span>
+            위급 알림 · {alertDay(lastAlert.created_at)} {ALERT_TEXT[lastAlert.kind]}
+            <small>{alertWho(lastAlert)}</small>
+          </span>
+        </p>
+      )}
       {check && (
         <p className="home-check">
           <FamIcon name="heart" />
@@ -269,22 +291,7 @@ function SummaryCard({ room, week, notes }: { room: RoomOut; week: MoodWeekOut; 
       </button>
       {open && (
         <>
-          {notes.map((line) => (
-            <a key={line} className="home-callnote" href="tel:">
-              <FamIcon name="phone" />
-              <span>
-                {line} <u>전화하기</u>
-              </span>
-            </a>
-          ))}
-          <p className="fam-mini home-legend">
-            {(['on', 'low', 'off'] as const).map((s) => (
-              <span key={s}>
-                <Dot s={s} />
-                {WORD[s]}
-              </span>
-            ))}
-          </p>
+          <DayLog roomId={room.room_id} week={week} days={days.map((d) => ({ date: d.date, low: state(d) === 'low' }))} />
           {week.other_checks.length > 0 && (
             <ul className="home-others">
               {week.other_checks.map((o) => (
@@ -297,12 +304,9 @@ function SummaryCard({ room, week, notes }: { room: RoomOut; week: MoodWeekOut; 
               ))}
             </ul>
           )}
-          <div className="home-sum-more">
-            <CareCard roomId={room.room_id} />
-          </div>
-          {/* 마음 알림 안내 (D55 — 처리방침 확정 11/17). 11/27 짧게 */}
+          {/* 마음 알림 안내 (D55 — 처리방침 확정 11/17). 11/27·12/2 짧게 */}
           <p className="fam-mini">
-            진단이 아니에요 · 위급한 말씀은 가족 모두에게 알려요 · <Link to="/policy#mood">자세히 ›</Link>
+            의료 진단이 아니에요 · <Link to="/policy#mood">안내 ›</Link>
           </p>
         </>
       )}
@@ -326,14 +330,62 @@ function thisWeek(week: MoodWeekOut) {
   })
 }
 
-// 기운 없어 보인 날도 이야기한 날이라 ✓ 위에 작은 표시를 더한다 (11/27 — '이야기한 날'과 겹치지 않게)
-const WORD = { on: '이야기했어요', low: '기운 없어 보였어요', off: '이야기 없음', later: '아직 안 온 날' } as const
-function Dot({ s }: { s: keyof typeof WORD }) {
+// 요일 칸 색 하나 (12/2 — 체크·작은 점·점선이 섞여 복잡하다는 피드백). 한 날에 여럿이면 위급 > 기운 없음 > 이야기
+type DayState = 'on' | 'low' | 'alert' | 'off' | 'later'
+const WORD: Record<DayState, string> = { on: '이야기함', low: '기운 없어 보임', alert: '위급 알림', off: '이야기 없음', later: '아직 안 온 날' }
+function Dot({ s }: { s: DayState }) {
+  return <span className={`home-dot ${s}`} aria-hidden="true">{s === 'alert' && '!'}</span>
+}
+
+// 위급 알림 (UrgentCard 와 같은 뜻, 어르신 말은 없음)
+const ALERT_TEXT = { BODY: '몸이 불편하다고 하셨어요', MOOD: '많이 힘들어하셨어요' } as const
+const ymdKst = (iso: string) => new Date(iso).toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' })
+const alertDay = (iso: string) => {
+  const d = day(ymdKst(iso))
+  return `${d.getMonth() + 1}/${d.getDate()}(${d.toLocaleDateString('ko-KR', { weekday: 'short' })})`
+}
+function alertWho(a: MoodAlertOut) {
+  if (a.acked_by_name) return `${a.acked_by_name}님이 연락했어요`
+  if (a.missed_by_name) return `${a.missed_by_name}님 전화를 안 받으셨어요`
+  return '연락한 가족이 아직 없어요'
+}
+
+/** 자세히 보기 — 날짜별 기록 하나(새 날부터): 위급 알림 → 들은 말씀·달라진 점 → 답. 문장은 서버(services/care.py) */
+function DayLog({ roomId, week, days }: { roomId: number; week: MoodWeekOut; days: { date: string; low: boolean }[] }) {
+  const { data } = useFetch<CareOut>(`/api/rooms/${roomId}/care`)
+  const care = data?.days ?? []
+  const dates = [...new Set([...week.alerts.map((a) => ymdKst(a.created_at)), ...care.map((c) => c.date)])].sort().reverse()
+  const low = new Set(days.filter((d) => d.low).map((d) => d.date))
+  const rows = dates
+    .map((date) => {
+      const alerts = week.alerts.filter((a) => ymdKst(a.created_at) === date)
+      const c = care.find((x) => x.date === date)
+      const lines = [c?.heard, ...(c?.notes ?? [])].filter((x): x is string => !!x)
+      return { date, alerts, lines, reaction: c?.reaction ?? null }
+    })
+    .filter((r) => r.alerts.length || r.lines.length || r.reaction)
+  if (!data) return null
+  if (!rows.length) return <p className="fam-mini home-log-none">최근 7일 동안 따로 적을 일이 없었어요.</p>
   return (
-    <span className={`home-dot ${s}`} aria-hidden="true">
-      {(s === 'on' || s === 'low') && <FamIcon name="check" />}
-      {s === 'low' && <i />}
-    </span>
+    <ul className="home-log">
+      {rows.map((r) => (
+        <li key={r.date}>
+          <span className="home-log-d"><b>{day(r.date).getMonth() + 1}/{day(r.date).getDate()}</b>{day(r.date).toLocaleDateString('ko-KR', { weekday: 'short' })}</span>
+          <div>
+            {r.alerts.map((a) => (
+              <Fragment key={a.created_at}>
+                <p><span className="home-ltag alert">위급 알림</span>{ALERT_TEXT[a.kind]}</p>
+                <p className="home-log-sub">{clock(a.created_at)} · {alertWho(a)}</p>
+              </Fragment>
+            ))}
+            {r.lines.map((line, i) => (
+              <p key={line}>{i === 0 && low.has(r.date) && <span className="home-ltag low">기운 없어 보임</span>}{line}</p>
+            ))}
+            {r.reaction && <p><span className="home-ltag ask">답</span>{r.reaction}</p>}
+          </div>
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -814,14 +866,13 @@ function RoomHome({ room, me, reloadRooms }: { room: RoomOut; me: UserOut; reloa
   }
   // 안부 한 줄(D67②) — 가장 최근 주간 이야기의 것만, 그 주를 아직 안 봤을 때
   const latestWeek = weekly.data && weekly.data.next_week_start === null ? weekly.data : null
-  const notes = latestWeek && weeklySeen(room.room_id) !== latestWeek.week_start ? (latestWeek.notes?.lines ?? []) : []
   const banner = <WeeklyBanner room={room} data={latestWeek} />
   const anything = base.diaries.length > 0 || mems.length > 0
   return (
     <main className="fam-stack" ref={setMain}>
       <UrgentCard roomId={room.room_id} who={`${room.elder_name} ${room.elder_honorific}`} />
       <SetupCard hon={room.elder_honorific} />
-      <SummaryCard room={room} week={mood.data} notes={notes} />
+      <SummaryCard room={room} week={mood.data} />
       {anything && (
         <div className="fam-seg home-filter" role="group" aria-label="누가 쓴 일기" ref={filter}>
           {(

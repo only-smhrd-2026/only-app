@@ -50,6 +50,17 @@ class MoodWeekOut(BaseModel):
     last_check: MoodCheckOut | None  # PHQ8·PHQ9 만 (11/23)
     other_checks: list[MoodOtherOut] = []  # 그 밖의 체크, 종류마다 마지막 1개 (11/23 사용자 — 결과만, 알림 없음)
     last_talk_at: datetime.datetime | None = None  # 11/23 마지막 대화 시각(어르신이 말한 대화의 시작)
+    alerts: list["MoodAlertOut"] = []  # 12/2 최근 7일 위급 알림 — 알림 카드가 내려간 뒤에도 요약 카드에 남긴다
+
+
+class MoodAlertOut(BaseModel):
+    """요약 카드의 위급 알림 한 줄 (12/2). 어르신이 하신 말은 넣지 않는다(D15)."""
+
+    kind: Literal["MOOD", "BODY"]
+    created_at: datetime.datetime
+    acked_at: datetime.datetime | None
+    acked_by_name: str | None
+    missed_by_name: str | None  # '안 받으세요'를 누른 가족
 
 
 class MoodCheckDueOut(BaseModel):
