@@ -210,7 +210,7 @@ export type WeeklyRow = {
 }
 export type WeeklyPlan = {
   id: string
-  kind: 'CARE' | 'REST' | 'LIKED' | 'ASKED' | 'USUAL'
+  kind: 'CARE' | 'REST' | 'LIKED' | 'ASKED' | 'USUAL' | 'FAMILY' // FAMILY = 가족 부탁 '계획에 넣기' (D134)
   text: string
   when: string // '다음 대화'·'매일'·'당분간'
   why: string
@@ -224,6 +224,16 @@ export type WeeklyRec = {
   why: string
   note?: string // PLAN: 'O요일에 말씀하셨어요'
   question?: string // ASK: 맡길 질문
+}
+// ---- 심심이에게 묻기 (D134, backend/app/schemas/weekly.py ChatIn·ChatOut). 대화는 서버에 저장하지 않는다
+export type WeeklyChatLine = { who: '가족' | '심심이'; text: string }
+export type WeeklyChatOut = {
+  kind: 'ANSWER' | 'UNKNOWN' | 'REQUEST' | 'REFUSE'
+  text: string
+  sources: string[] // 근거 — 표 줄 이름·화면 칸 이름
+  // 답 아래 버튼 하나 — ASK 여쭤보기 맡기기(question) · PLAN 계획에 넣기(topic) · UPLOAD 사진 올리기. note = 코드가 쓴 안내
+  action: { kind: 'ASK' | 'PLAN' | 'UPLOAD'; question: string | null; topic: string | null; note: string } | null
+  left: number // 오늘 남은 횟수
 }
 export type WeeklyResult = {
   text: string

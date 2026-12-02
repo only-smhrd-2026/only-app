@@ -141,6 +141,12 @@ WEEKLY_STOP_GAP = 2  # 대화를 중간에 멈추신 횟수가 평소보다 이�
 WEEKLY_NEWS_DROP = 0.5  # 가족 소식 수가 평소의 이 비율 아래면 지켜봄
 WEEKLY_KIN_TALKS = 3  # 사람 호칭(손주·아들…)을 이만큼 넘게 말씀하셨는데 그 사진이 없으면 지켜봄
 WEEKLY_RECS = 3  # 심심이의 추천 카드 수
+# 12/2 심심이에게 묻기 (D134) — 가족이 주간 이야기에 대해 글로 묻는 채팅. 대화는 저장하지 않는다
+WEEKLY_CHAT_PER_DAY = 10  # 한 사람이 하루에 물을 수 있는 수 (가족 몫 AI 상한 LLM_FAMILY_PER_DAY 도 같이 쓴다)
+WEEKLY_CHAT_MAX = 100  # 가족이 쓰는 말 글자 수
+WEEKLY_CHAT_HISTORY = 6  # AI 에 같이 주는 앞선 말 수 (화면이 들고 있다가 보낸다)
+WEEKLY_CHAT_ANSWER_MAX = 200  # 심심이 답 글자 수
+WEEKLY_REQ_MAX = 3  # 한 주에 받는 '계획에 넣기' 주제 수 (같은 주제는 가족 이름만 더한다)
 # 회상 카드 (D115, 11/27 팀 회의): 회상 대화가 끝나면 가족용 한두 줄 요약을 AI 1번으로 만든다
 MEMORY_CARD_EVERY_MIN = 2  # 요약 작업 간격(분) — 대화가 끝나고 이만큼 안에 가족 홈에 뜬다
 MEMORY_CARD_LOOKBACK_HOURS = 24  # 이 시간 안에 시작한 대화만 요약 — AI 가 계속 실패해도 끝없이 다시 부르지 않게

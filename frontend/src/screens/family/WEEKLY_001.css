@@ -10,14 +10,13 @@
 .weekly-empty b { color:var(--text); font-size:16px; }
 
 /* 신호 — 색만이 아니라 글자로도 (평소와 같아요·지켜봐요·살펴봐요) */
-.wk-sig { align-self:flex-start; display:inline-flex; align-items:center; gap:6px; padding:5px 10px 5px 8px; border-radius:999px; font-size:14px; font-weight:700; white-space:nowrap; }
-.wk-sig i { width:10px; height:10px; border-radius:50%; background:currentColor; }
-.wk-sig.calm { color:var(--ok); background:#E5EFDF; }
-.wk-sig.watch { color:var(--acc); background:var(--soft); }
-.wk-sig.care { color:var(--rec); background:var(--rec-soft); }
 
 /* 맨 위 */
-.wk-hero { display:flex; flex-direction:column; padding:18px 16px 16px; }
+.wk-hero { position:relative; display:flex; flex-direction:column; padding:18px 16px 16px 22px; overflow:hidden; }
+/* 12/2 꼬리표 대신 왼쪽 띠 색 — 노랑 평소 · 주황 눈여겨볼 것 · 빨강 급한 것 */
+.wk-hero::before { content:''; position:absolute; inset:0 auto 0 0; width:7px; background:var(--brand); }
+.wk-hero.watch::before { background:#F0A020; }
+.wk-hero.care::before { background:var(--rec); }
 .wk-ah { display:flex; align-items:center; gap:10px; margin-bottom:12px; }
 .wk-ah img { width:44px; height:auto; border-radius:14px; background:var(--soft); }
 .wk-ah small { color:var(--ink3); font-size:13px; }
@@ -104,3 +103,38 @@
 .wk-rrow:focus-visible, .wk-toi:focus-visible, .wk-tmore:focus-visible, .wk-prow button:focus-visible { outline:3px solid var(--lip); outline-offset:2px; border-radius:8px; }
 
 @media (prefers-reduced-motion: reduce) { .wk-prow button .fam-ic { transition:none; } }
+
+/* 심심이에게 묻기 (D134) — 아래 묻기 줄 · 아래에서 올라오는 창 (시안 합친안_3 .askbar·.sheet) */
+.wk-askbar { position:sticky; bottom:0; z-index:1; margin:4px 0 0; padding:10px var(--gut) 12px; background:linear-gradient(transparent, var(--bg) 22%); }
+.wk-askbar button { display:flex; align-items:center; gap:10px; width:100%; min-height:52px; padding:0 8px 0 10px; border:1.5px solid var(--lip); border-radius:999px; background:var(--surf); color:var(--ink3); font:inherit; font-size:15px; box-shadow:0 6px 18px -10px rgba(42,27,16,.4); cursor:pointer; }
+.wk-askbar span { flex:1; text-align:left; }
+.wk-askbar i { display:grid; place-items:center; width:36px; height:36px; border-radius:50%; background:var(--brand); color:var(--ink); }
+.wk-askbar i .fam-ic { width:18px; height:18px; transform:rotate(-90deg); }
+.wk-chat { height:84dvh; gap:0; padding-bottom:0; overflow:hidden; }
+.wk-chat-head { display:flex; align-items:center; gap:10px; padding:4px 0 10px; border-bottom:1px solid var(--line); }
+.wk-chat-head b { flex:1; font-size:16px; }
+.wk-msgs { flex:1; min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:10px; padding:14px 2px 6px; }
+.wk-bub { max-width:88%; margin:0; padding:11px 13px; border-radius:18px; font-size:15px; line-height:1.55; overflow-wrap:anywhere; }
+.wk-bub.s { align-self:flex-start; border:1px solid var(--line); border-top-left-radius:6px; background:var(--surf); }
+.wk-bub.u { align-self:flex-end; border-top-right-radius:6px; background:var(--brand); font-weight:600; white-space:pre-wrap; }
+.wk-bub.typing { color:var(--ink3); }
+.wk-bub p { margin:0; }
+.wk-src { display:flex; flex-wrap:wrap; gap:4px; margin-top:8px; }
+.wk-src span { padding:2px 7px; border-radius:6px; background:var(--bg); color:var(--ink3); font-size:12px; }
+.wk-act { display:grid; gap:6px; margin-top:10px; }
+.wk-act q { font-weight:700; quotes:'“' '”'; }
+.wk-act small { color:var(--ink3); font-size:13px; line-height:1.45; }
+.wk-act .fam-btn { min-height:44px; }
+.wk-done { color:var(--ok); font-size:14px; font-weight:700; }
+.wk-chat-form { margin:0 -16px; padding:8px 12px calc(14px + env(safe-area-inset-bottom,0px)); border-top:1px solid var(--line); background:var(--surf); }
+.wk-chips { display:flex; gap:6px; margin-bottom:8px; overflow-x:auto; scrollbar-width:none; }
+.wk-chips button { flex:none; min-height:40px; padding:0 12px; border:1px solid var(--lip); border-radius:999px; background:var(--surf); color:var(--acc); font:inherit; font-size:14px; font-weight:700; cursor:pointer; }
+.wk-inp { display:flex; align-items:flex-end; gap:8px; }
+.wk-inp textarea { flex:1; min-height:48px; max-height:110px; padding:12px 14px; border:1.5px solid var(--line); border-radius:16px; background:var(--bg); color:var(--ink); font:inherit; font-size:16px; resize:none; }
+.wk-inp textarea:focus { outline:none; border-color:var(--lip); }
+.wk-inp button { flex:none; display:grid; place-items:center; width:48px; height:48px; border:0; border-radius:50%; background:var(--brand); box-shadow:inset 0 -3px 0 var(--lip); cursor:pointer; }
+.wk-inp button:disabled { opacity:.4; cursor:default; }
+.wk-inp button .fam-ic { width:20px; height:20px; transform:rotate(-90deg); }
+.wk-left { margin:6px 2px 0; color:var(--ink3); font-size:12px; }
+.wk-askbar button:focus-visible, .wk-chips button:focus-visible, .wk-inp button:focus-visible { outline:3px solid var(--lip); outline-offset:2px; }
+.wk-empty { padding:14px 16px; color:var(--ink3); font-size:14px; }  /* 새 방 첫 주 — 지난주에 한 일 자리 (D134) */

@@ -202,3 +202,8 @@ def daily_allowed(kind: str, cap: int) -> bool:
         return False
     _daily_hits[key] += 1
     return True
+
+
+def daily_left(kind: str, cap: int) -> int:
+    """오늘 남은 횟수 — 심심이에게 묻기의 '오늘 N번 남았어요' (D134). 사람마다 kind 를 달리 준다."""
+    return max(cap - _daily_hits[(kind, today_kst())], 0)

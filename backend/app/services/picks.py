@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.ai.quiz import photo_tags
 from app.config import PICK_LEARN_DAYS, PICK_LIKE, TZ
-from app.models import ELDER_SPOKE, DailyPick, Photo, TalkSession
+from app.models import ELDER_SPOKE, DailyPick, Photo, TalkSession, WeeklySummary
 
 
 def today_pick(db: Session, room_id: int, today: date) -> DailyPick | None:
@@ -61,11 +61,28 @@ def learn(db: Session, room_id: int, today: date) -> tuple[dict[int, str | None]
     return tags, rest, liked
 
 
+def match_photos(db: Session, room_id: int, topic: str) -> set[int]:
+    """'계획에 넣기' 낱말(D134)에 맞는 사진 — 활동·주제 이름이 같거나 사진 설명(caption·people_note)에 낱말이 있으면."""
+    photos = db.scalars(select(Photo).where(Photo.room_id == room_id, Photo.status == "ACTIVE"))
+    return {p.photo_id for p in photos if topic in photo_tags(p) or topic in f"{p.caption or ''} {p.people_note or ''}"}
+
+
+def requested(db: Session, room_id: int) -> set[int]:
+    """가족이 '계획에 넣기'로 부탁한 주제의 사진 (D134) — 가장 최근 주간 이야기에 저장된 것만, 다음 주간 이야기까지."""
+    report = db.scalar(
+        select(WeeklySummary.report)
+        .where(WeeklySummary.room_id == room_id)
+        .order_by(WeeklySummary.week_start.desc())
+        .limit(1)
+    )
+    return {p for r in (report or {}).get("requests", []) for p in match_photos(db, room_id, r["topic"])}
+
+
 def _pool(db: Session, room_id: int, candidates: list[int], today: date) -> list[int]:
     """후보를 뽑힐 무게만큼 되풀이한 목록 (11/19 돌봄 루프 — 어르신 반응을 다음 사진 고르기에).
 
     - 쉬게 할 사진(learn)은 뺀다
-    - 좋아하시는 주제(learn)의 사진은 4칸, 두 번 넘게 넘기신 주제는 1칸, 나머지는 2칸
+    - 좋아하시는 주제(learn)·가족이 부탁한 주제(requested, D134) 사진은 4칸, 두 번 넘게 넘기신 주제는 1칸, 나머지 2칸
     쉬게 할 사진을 빼고 남는 것이 없으면 후보 그대로(비우지 않는다). 새 주제도 늘 2칸은 있어 계속 섞여 나온다.
     """
     since = today - timedelta(days=PICK_LEARN_DAYS)
@@ -79,9 +96,11 @@ def _pool(db: Session, room_id: int, candidates: list[int], today: date) -> list
         )
     )
 
+    asked = requested(db, room_id)
+
     def weight(photo_id: int) -> int:
         tag = tags.get(photo_id)
-        return 4 if tag in liked else 1 if tag and skips[tag] >= 2 else 2
+        return 4 if tag in liked or photo_id in asked else 1 if tag and skips[tag] >= 2 else 2
 
     return [p for p in candidates if p not in rest for _ in range(weight(p))] or list(candidates)
 

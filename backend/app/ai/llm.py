@@ -13,6 +13,7 @@ from __future__ import annotations
 import base64
 import json
 import logging
+import re
 import time
 from typing import Any, TypeVar
 
@@ -39,7 +40,11 @@ PROMPTS_DIR = ROOT / "backend" / "app" / "ai" / "prompts"
 # 가족 일기 질문(D58)·어제 이야기 첫 질문(D77)도 화면에서 바로 기다린다
 TURN_PROMPTS = {"memory_coach", "diary_buddy", "family_buddy", "story_question", "comfort", "chat_buddy"}
 ELDER_TALK = {"memory_coach", "diary_buddy", "chat_buddy", "comfort"}  # 끝에 prompts/_elder_common.md 를 붙인다 (D114)
-FAMILY_PROMPTS = {"family_buddy", "family_draft"}  # 가족이 부르는 것 — 하루 몫을 따로 센다 (LLM_FAMILY_PER_DAY)
+FAMILY_PROMPTS = {
+    "family_buddy",
+    "family_draft",
+    "weekly_chat",
+}  # 가족이 부름 — 하루 몫 따로 (LLM_FAMILY_PER_DAY)
 TURN_TIMEOUT_SEC = 6.0
 OTHER_TIMEOUT_SEC = 15.0
 
@@ -173,6 +178,26 @@ def _mock_chat(data: dict[str, Any]) -> dict[str, Any]:
     return base | {"face": "joy", "text": "우와, 그러셨군요! 조금 더 들려주세요."}
 
 
+def _mock_weekly_chat(data: dict[str, Any]) -> dict[str, Any]:
+    """묻기 mock — '더 해 줘'는 부탁(첫 낱말), '그만·빼'는 거절, '어때·어떠'는 그 주 한 줄, 그 밖엔 모름 + 여쭐 질문."""
+    message = data["message"]
+    if re.search(r"그만|빼 ?줘|쉬어", message):
+        return {"kind": "REFUSE", "text": "빼 달라는 부탁은 받지 않아요.", "sources": [], "ask": None, "topic": None}
+    if re.search(r"더 해|해 ?줘|보여 ?줘", message):
+        topic = message.split()[0][:10]
+        return {"kind": "REQUEST", "text": "부탁 알겠어요.", "sources": [], "ask": None, "topic": topic}
+    if re.search(r"어때|어떠|지내", message):
+        text = f"{data['headline']} {data.get('story') or ''}".strip()[:200]
+        return {"kind": "ANSWER", "text": text, "sources": data["sources"][:1], "ask": None, "topic": None}
+    return {
+        "kind": "UNKNOWN",
+        "text": "이번 주엔 그런 말씀이 없으셨어요.",
+        "sources": [],
+        "ask": "요즘 어떻게 지내세요?",
+        "topic": None,
+    }
+
+
 def _mock(prompt_name: str, data: dict[str, Any], schema: type[T]) -> T:
     if prompt_name == "weekly_summary":  # 어르신 답을 그대로 따온 카드 — 키 없는 PC 에서도 카드가 보이게 (D62)
         cards = [
@@ -215,6 +240,8 @@ def _mock(prompt_name: str, data: dict[str, Any], schema: type[T]) -> T:
         return schema.model_validate({"line": "가족 소식을 전했어요.", "topic": "일상·안부"})
     if prompt_name == "chat_buddy":  # 키 없는 PC 에서도 잡담 화면·화면 이동을 눌러 볼 수 있게 (D106)
         return schema.model_validate(_mock_chat(data))
+    if prompt_name == "weekly_chat":  # 심심이에게 묻기 (D134) — 키 없는 PC 에서도 버튼 셋을 눌러 볼 수 있게
+        return schema.model_validate(_mock_weekly_chat(data))
     if prompt_name != "memory_coach":  # 일기(diary_*·family_*)는 coach 의 고정 문장으로 이어 간다
         raise LlmError(f"mock 은 memory_coach·weekly_summary·story_*·memory_card·news_line 만 (요청: {prompt_name})")
     turn_no = int(data.get("turn_no", 1))
