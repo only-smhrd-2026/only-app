@@ -24,6 +24,8 @@ import { cue, micBlockedTip, playVoice, speak, startRecording, stopSpeaking, typ
 import './ELDER_FAMILY_001.css'
 
 const KIND_WORD = { HEART: '하트', SMILE: '웃음', CLAP: '박수' } as const
+// 화면에는 그림만 — '하트를 보냈어요' 같은 글은 소리로만 (12/2 사용자 '텍스트가 너무 많다'). 가족 홈·지난 일기와 같은 그림
+const WORD_EMOJI: Record<string, string> = { 하트: '❤️', 웃음: '😊', 박수: '👏' }
 const END = '새 소식은 여기까지예요.'
 const END_ASK = '지난 가족 소식도 볼까요?'
 const NO_PAST = '아직 지난 가족 소식이 없어요.'
@@ -562,7 +564,7 @@ export default function ELDER_FAMILY_001() {
                 // 한 사람이 같은 한마디를 두 번 남길 수 있다(11/25 여러 개) — 순서로 구분
                 <span key={i} className="family-rwho">
                   <span className="elder-av" aria-hidden="true">{w.who[0]}</span>
-                  <span><b>{w.who}</b> {w.reply ? <q>{w.reply}</q> : <>{heartFill}{wordsText(w.words)} 보냈어요</>}</span>
+                  <span><b>{w.who}</b> {w.reply ? <q>{w.reply}</q> : <span className="family-remoji" aria-label={`${wordsText(w.words)} 보냈어요`}>{w.words.map((x) => WORD_EMOJI[x]).join('')}</span>}</span>
                 </span>
               ))}
               <span className="family-rgo">눌러서 일기 보기{IC.next}</span>

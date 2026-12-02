@@ -59,6 +59,7 @@
 .family-rwho .family-hf { margin-right: 4px; vertical-align: -3px; }
 .family-rwho .family-hf .elder-ic { width: 28px; height: 28px; }
 .family-rwho q { font-weight: 800; }
+.family-remoji { display: inline-block; margin-left: 4px; font-size: 1.3em; line-height: 1; vertical-align: -2px; letter-spacing: 4px; } /* 하트·웃음·박수 그림만 (12/2) */
 
 /* 가족 목소리 답장 한 장 (D99, 11/24 사용자 그림) — 재생 줄(누르면 다시 듣기·멈춤) · 받아 적은 자막 */
 .family-voice-wrap { display: flex; flex-direction: column; justify-content: center; gap: 14px; }
