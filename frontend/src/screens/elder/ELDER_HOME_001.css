@@ -29,7 +29,8 @@
 .ehome-simbtn:active .elder-sim { transform: scale(.96); }
 @keyframes ehome-hop { 0%, 100% { translate: 0 0; } 25% { translate: 0 -14px; } 50% { translate: 0 0; } 70% { translate: 0 -7px; } }
 /* 말풍선 글은 기본 23px(가족 설정 22·24·28 에서 1px 작게), 4줄까지 — 문장은 28px 에서도 4줄 안에 들게 줄바꿈해 두었다(tsx) */
-.ehome-say .ehome-bub { position: relative; flex: 1; min-width: 0; padding: 14px; border-radius: var(--elder-radius); background: var(--elder-ai); box-shadow: var(--elder-sh1); text-align: left; font-size: calc(var(--elder-font-size) - 1px); font-weight: 600; line-height: 1.35; white-space: pre-line; word-break: keep-all; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
+.ehome-say .ehome-bub { position: relative; flex: 1; min-width: 0; padding: 14px; border-radius: var(--elder-radius); background: var(--elder-ai); box-shadow: var(--elder-sh1); text-align: left; font-size: calc(var(--elder-font-size) - 1px); font-weight: 600; line-height: 1.35; white-space: pre-line; word-break: keep-all; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; height: calc(5.6em + 28px); -webkit-box-pack: center; } /* 4줄(1.35em×4) + 끝 줄 소리 점이 내려앉는 .2em + 위아래 여백 */
+/* ↑ 말풍선 높이는 늘 4줄 — 2줄 문장이어도 아래 6칸 그림이 커졌다 작아졌다 하지 않게, 글은 가운데 (12/2 사용자) */
 .ehome-say .ehome-bub b { color: var(--elder-acc); font-weight: 800; }
 .ehome-say .ehome-bub .elder-spk-dot { margin-left: 4px; }
 /* 꼬리 — overflow: hidden 에 잘리지 않게 말풍선 밖 형제 대신 바깥 그림자 없는 작은 마름모를 왼쪽 가장자리 안쪽에 */
