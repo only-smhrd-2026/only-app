@@ -33,9 +33,10 @@ VOICES = {"FEMALE": "ko-KR-Chirp3-HD-Kore", "MALE": "ko-KR-Chirp3-HD-Charon"}
 TTS_BASE_SEC = 3.0
 TTS_PER_CHAR_SEC = 0.03
 # 띄어 읽기 (11/25 실사용 '심심이가 띄어쓰기를 못 한다' → 샘플 B 고름): 문장 끝·쉼표·따온 말 뒤에 쉼.
+# 12/2 팀원 실사용 '기계적' → 문장 끝도 짧은 쉼(샘플 B 고름 — 긴 쉼은 뚝뚝 끊겼다, 속도는 그대로)
 # Chirp 3 HD 는 쉼 표시를 'markup' 칸에서만 읽는다(text 칸이면 소리 내어 읽지도, 쉬지도 않음)
 _PAUSES = (
-    (re.compile(r"([.!?])\s+"), r"\1 [pause] "),
+    (re.compile(r"([.!?])\s+"), r"\1 [pause short] "),
     (re.compile(r",\s+"), ", [pause short] "),
     (re.compile(r"(['\"’”])\s*(라고|하고)"), r"\1 [pause short] \2"),
 )
