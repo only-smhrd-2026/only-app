@@ -250,6 +250,8 @@ class Diary(Base):
     family_read_by: Mapped[list[int]] = mapped_column(JSONB, server_default=text("'[]'"))  # '다 봤어요' 가족 id
     # 리액션 (D54). 키는 schema.sql diaries 아래 주석. 고칠 때는 새 리스트를 넣어야 저장된다
     reactions: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default=text("'[]'"))
+    news_line: Mapped[str | None] = mapped_column(String(40))  # 가족 일기 AI 한 줄 — 주간 이야기 가족 소식 (D129)
+    news_topic: Mapped[str | None] = mapped_column(String(10))  # 소식 주제 (ai/schemas NEWS_TOPICS)
 
 
 class WeeklySummary(Base):

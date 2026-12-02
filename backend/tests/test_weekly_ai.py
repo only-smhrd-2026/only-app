@@ -187,6 +187,7 @@ def test_model_gets_only_question_and_answer_pairs(client, monkeypatch):
         "elder_honorific": "할머니",
         "state": {"level": "calm", "line": "평소처럼 잘 지내셨어요."},  # 맨 위 신호는 코드가 정해 준다 (D123)
         "pairs": [{"ref": "a1", "question": "누구랑 가셨어요?", "said": "큰오빠랑 둘이 갔지"}],
+        "album_refs": [],  # 사진첩 대화 답 — 주제 묶기 (D129)
     }
     assert "말하지 마" not in json.dumps(data, ensure_ascii=False)
     assert [card["answer"] for card in row.qa_list] == ["큰오빠와 둘이 가셨대요."]

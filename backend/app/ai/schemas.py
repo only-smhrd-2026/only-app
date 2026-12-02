@@ -297,6 +297,13 @@ class WeeklyCard(BaseModel):
     quote: str  # 그 답 원문에서 글자 그대로 옮긴 구절
 
 
+class WeeklyTheme(BaseModel):
+    title: str  # 주제 이름 ('가족과 함께한 시간')
+    refs: list[str]  # 이 주제의 사진첩 답 ref (album_refs 중에서)
+    text: str  # 주제 한 문장
+    quote: str  # refs 중 한 답에서 글자 그대로 옮긴 구절
+
+
 class WeeklyCards(BaseModel):
     cards: list[WeeklyCard]
     # 주간 이야기 A안 (D123) — 맨 위 보고. 모양만 보고 규칙 검사는 ai/weekly.report_of 가 한다(걸린 칸만 비운다)
@@ -304,6 +311,30 @@ class WeeklyCards(BaseModel):
     story: str = ""  # 이번 주 하신 이야기 1~2문장
     keywords: list[str] = []  # 자주 나온 이야기 낱말 (said 에 글자 그대로 있어야 함)
     asks: list[str] = []  # 가족이 여쭤볼 질문
+    # 12/2 사진첩 칸 (D129) — 사진첩에서 나눈 이야기 주제 묶음. 검사는 ai/weekly.album_of
+    album_line: str = ""  # 사진첩 이야기 한 문장
+    themes: list[WeeklyTheme] = []
+
+
+# 가족 소식 주제 (D129) — 고른 목록 밖이면 코드가 버린다(칩에 이상한 말이 안 보이게)
+NEWS_TOPICS = (
+    "일상·안부",
+    "먹거리·카페",
+    "나들이·여행",
+    "아이·손주",
+    "일·공부",
+    "건강·운동",
+    "축하·기념일",
+    "반려동물",
+    "취미",
+)
+
+
+class NewsLine(BaseModel):
+    """가족 소식 한 줄 — news_line 의 모델 출력 (D129). 검사는 ai/news.check."""
+
+    line: str  # '친구와 다녀온 카페 이야기를 전했어요.'
+    topic: str  # NEWS_TOPICS 중 하나
 
 
 class StoryFactItem(BaseModel):

@@ -139,3 +139,32 @@
 .wk-foot { margin:0 calc(var(--gut) + 4px) 8px; color:var(--ink3); font-size:13px; }
 
 @media (prefers-reduced-motion: reduce) { .wk-chev { transition:none; } }
+
+/* 12/2 세 칸 — 가족 소식·사진첩·내 마음 (D129, 팀원 시안) */
+.wk-heard { display:grid; gap:2px; padding:10px 12px; border-radius:12px; background:var(--soft); color:var(--acc); font-size:13px; }
+.wk-heard.ok { background:#E2F1D4; color:var(--ok); }
+.wk-heard small { font-size:12px; }
+.wk-line-big { color:var(--ink); font-size:17px; font-weight:800; line-height:1.55; letter-spacing:-.02em; }
+.wk-news { display:grid; margin:0; padding:0; list-style:none; }
+.wk-news li { padding:10px 0; border-bottom:1px solid var(--line); color:var(--ink); }
+.wk-news li:last-child { border-bottom:0; }
+.wk-more .wk-news-meta { display:flex; flex-wrap:wrap; align-items:center; gap:7px; margin-bottom:3px; color:var(--ink3); font-size:12px; }
+.wk-news-meta b { color:var(--ink2); font-size:13px; font-weight:600; }
+.wk-unheard { padding:2px 6px; border-radius:6px; background:var(--soft); color:var(--acc); font-size:11px; font-style:normal; }
+.wk-extra summary { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:46px; margin-top:8px; padding:8px; border:1px solid var(--line); border-radius:12px; background:var(--bg); color:var(--ink2); font-size:13px; font-weight:600; cursor:pointer; list-style:none; }
+.wk-extra summary::-webkit-details-marker { display:none; }
+.wk-extra summary small { color:var(--ink3); font-size:11px; font-weight:400; }
+.wk-extra[open] summary { margin-bottom:6px; }
+.wk-theme { padding-top:12px; border-top:1px solid var(--line); color:var(--ink); }
+.wk-theme p + p { margin-top:6px; }
+.wk-theme-head { display:flex; gap:10px; align-items:flex-start; }
+.wk-theme-head > div { min-width:0; }
+.wk-theme blockquote { margin:10px 0 0; padding:8px 12px; border-left:3px solid var(--brand); border-radius:0 10px 10px 0; background:#FBF7F0; font-weight:600; }
+.wk-theme blockquote small { display:block; color:var(--ink3); font-size:11px; font-weight:400; }
+.wk-records { display:grid; gap:10px; color:var(--ink); }
+.wk-records ul { margin:4px 0 0; padding:0 0 0 2px; list-style:none; color:var(--ink2); font-size:13px; }
+.wk-flow { display:grid; gap:6px; margin:0; padding:0 0 0 10px; border-left:2px solid var(--line); list-style:none; }
+.wk-flow li { display:grid; grid-template-columns:44px 1fr; gap:8px; }
+.wk-flow small { color:var(--ink3); font-size:12px; }
+.wk-game { display:flex; justify-content:space-between; padding:12px; border-radius:12px; background:var(--bg); color:var(--ink); }
+.wk-note { color:var(--ink3); font-size:12px; }

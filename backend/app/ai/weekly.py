@@ -79,6 +79,7 @@ def pairs_of(sessions: list[TalkSession]) -> list[dict[str, Any]]:
                     "said": said,
                     "session_id": str(session.session_id),
                     "turn_no": turn.get("turn_no"),
+                    "kind": session.kind,
                 }
             )
     # ponytail: 쌍이 상한을 넘으면 긴 답부터 남긴다(구체적인 이야기일수록 길다). 날짜별로 고르게 뽑아야 하면 여기서
@@ -111,6 +112,9 @@ def check(cards: list[WeeklyCard], pairs: list[dict[str, Any]]) -> list[tuple[di
     return list(passed.values())[:WEEKLY_CARDS_MAX]
 
 
+THEMES_MAX = 3  # 사진첩 주제 수 — 사진 한 장에 하나 (D129)
+THEME_TITLE_MAX = 14
+THEME_TEXT_MAX = 50
 HEADLINE_MAX = 30  # 결론 한 줄 (D123)
 STORY_MAX = 80  # 이번 주 이야기 요약
 KEYWORD_MAX = 10  # 자주 나온 이야기 낱말 하나
@@ -138,6 +142,52 @@ def report_of(out: WeeklyCards, pairs: list[dict[str, Any]], level: str) -> dict
         "story": clean(out.story, STORY_MAX, "요"),
         "keywords": [k for k in keywords if _squeeze(k) in said and not any(w in k for w in BANNED_WORDS)][:3],
         "asks": list(dict.fromkeys(asks))[:2],
+    }
+
+
+def _for_model(pair: dict[str, Any], photo_tags: dict[int, str]) -> dict[str, Any]:
+    """모델에 줄 쌍 — ref·question·said, 사진첩 답이면 사진 이름표(photo)도."""
+    out = {key: pair[key] for key in ("ref", "question", "said")}
+    if pair["kind"] == "ALBUM" and pair["photo_id"] in photo_tags:
+        out["photo"] = photo_tags[pair["photo_id"]]
+    return out
+
+
+def album_of(out: WeeklyCards, pairs: list[dict[str, Any]], photo_urls: dict[int, str]) -> dict[str, Any]:
+    """사진첩 칸 (12/2 D129) — 사진 한 장마다 이야기 주제의 규칙 검사. 걸린 주제·칸만 버린다.
+
+    주제 하나 = 사진 한 장: 여러 사진에 걸친 주제는 버린다 — 실제 AI 가 다른 사진 이야기를 한 사건처럼 섞어서(12/2 확인,
+    사용자 결정). 사진은 모델이 고른 ref 로 코드가 붙인다. 구절은 그 주제 답 원문에 글자 그대로 있어야 하고, 아니면
+    구절만 비운다. 주제 이름·문장은 길이·어미·금지어만 본다 — 한 사진 안에서 뜻이 바뀐 것은 못 잡는다.
+    """
+    by_ref = {pair["ref"]: pair for pair in pairs if pair.get("kind") == "ALBUM"}
+    used: set[str] = set()
+    themes: list[dict[str, Any]] = []
+    for theme in out.themes:
+        refs = [ref for ref in dict.fromkeys(theme.refs) if ref in by_ref and ref not in used]
+        title, text = " ".join(theme.title.split()), " ".join(theme.text.split())
+        photo_ids = {by_ref[ref]["photo_id"] for ref in refs}
+        if (
+            not refs
+            or len(photo_ids) != 1
+            or not 0 < len(title) <= THEME_TITLE_MAX
+            or not 0 < len(text) <= THEME_TEXT_MAX
+            or not text.rstrip(" .!~").endswith("요")
+            or any(word in title + text for word in BANNED_WORDS)
+        ):
+            continue
+        used.update(refs)
+        quote = " ".join(theme.quote.split())
+        said = [_squeeze(by_ref[ref]["said"]) for ref in refs]
+        if len(_squeeze(quote)) < QUOTE_MIN or not any(_squeeze(quote) in s for s in said):
+            quote = ""
+        (photo_id,) = photo_ids
+        themes.append({"title": title, "text": text, "quote": quote, "photo": photo_urls.get(photo_id)})
+    line = " ".join(out.album_line.split())
+    ok = 0 < len(line) <= HEADLINE_MAX + 10 and line.rstrip(" .!~").endswith("요")
+    return {
+        "line": line if ok and not any(word in line for word in BANNED_WORDS) else "",
+        "themes": themes[:THEMES_MAX],
     }
 
 
@@ -254,10 +304,15 @@ def summarize(db: Session, room_id: int, week_start: date) -> None:
     cards: list[dict[str, Any]] = []
     made = 0
     if pairs:  # 전할 답이 없는 주는 AI 를 부르지 않는다
+        # 사진첩 답마다 사진 이름표(P1 …) — 다른 사진의 이야기를 한 사건으로 섞지 않게 (12/2 실제 AI 확인)
+        album_photos = dict.fromkeys(p["photo_id"] for p in pairs if p["kind"] == "ALBUM" and p["photo_id"])
+        photo_tags = {pid: f"P{n}" for n, pid in enumerate(album_photos, 1)}
         data = {
             "elder_honorific": honorific,
             "state": {"level": state["level"], "line": state["line"]},
-            "pairs": [{key: pair[key] for key in ("ref", "question", "said")} for pair in pairs],
+            "pairs": [_for_model(pair, photo_tags) for pair in pairs],
+            # 사진첩(ALBUM)에서 나눈 답 — 이것만 주제로 묶는다 (D129)
+            "album_refs": [pair["ref"] for pair in pairs if pair["kind"] == "ALBUM"],
         }
         out = _call_once_more(data)
         if out is None:
@@ -278,7 +333,7 @@ def summarize(db: Session, room_id: int, week_start: date) -> None:
                 for pair, answer in check(out.cards, pairs)
             ]
             row.qa_list = cards
-            report = report_of(out, pairs, state["level"])
+            report = report_of(out, pairs, state["level"]) | {"album": album_of(out, pairs, photo_urls)}
             row.rule_check_passed = True  # 저장한 카드는 모두 규칙 검사를 통과한 것
             row.model_version = (settings.LLM_MODEL if settings.LLM_PROVIDER == "anthropic" else "mock")[:30]
     if fixes:  # 정정 카드는 전할 답이 없던 주·AI 가 실패한 주에도 보인다 — 새벽 작업이 이미 규칙 검사를 한 문장

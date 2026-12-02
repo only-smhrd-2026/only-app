@@ -170,9 +170,23 @@ export type WeeklyReport = {
     trend: WeeklyTrend // 좋았던 날
     tag: WeeklyTag
   }
-  news: { items: { who: string; text: string; heard: boolean }[]; heard: number; tag: WeeklyTag }
-  album: { items: { title: string; minutes: number | null }[] }
-  mind: { items: { face: string; name: string; text: string; date: string | null }[]; tag: WeeklyTag }
+  // 12/2 세 칸 (D129): 소식 한 줄 = 올릴 때 AI 가 다듬은 것(없으면 첫 문장), 새것 먼저 · topics = 많은 주제 3개
+  news: {
+    items: { who: string; text: string; date: string; heard: boolean; topic: string | null }[]
+    heard: number
+    topics: string[]
+    tag: WeeklyTag
+  }
+  // 사진첩 주제·한 문장은 일요일 주간 AI 뒤에만(그 전·실패면 빈 칸). 다른 사진 이야기를 섞지 않게 사진마다 (12/2)
+  album: {
+    items: { title: string; minutes: number | null; date: string; photo_id: number | null }[]
+    line: string
+    themes: { title: string; text: string; quote: string; photo: string | null }[] // 주제 하나 = 사진 한 장
+  }
+  mind: {
+    items: { face: string; name: string; text: string; date: string | null; level?: 'USUAL' | 'DOWN' | 'HARD' }[]
+    tag: WeeklyTag
+  }
 }
 
 export type AiOut = {

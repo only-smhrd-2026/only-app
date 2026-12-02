@@ -16,6 +16,7 @@ from typing import Any
 
 from sqlalchemy import select
 
+from app.ai import news as news_ai
 from app.config import (
     TZ,
     WEEKLY_BASE_WEEKS,
@@ -246,10 +247,18 @@ def build(db, row: WeeklySummary, latest: bool) -> dict[str, Any]:
     headline = saved.get("headline") if saved.get("level") == sig["level"] and saved.get("headline") else sig["line"]
     names = _member_names(db, room_id)
 
+    # 가족 소식 (12/2 D129) — 새것 먼저. 한 줄은 올릴 때 AI 가 다듬은 것(ai/news), 없으면 쓴 글 첫 문장
     news = [
-        {"who": names.get(d.author_user_id, "가족"), "text": d.body[:18], "heard": d.elder_read_at is not None}
-        for d in _diaries(db, room_id, week, "FAMILY")
+        {
+            "who": names.get(d.author_user_id, "가족"),
+            "text": d.news_line or news_ai.first_sentence(d.body),
+            "date": d.posted_at.astimezone(TZ).date().isoformat(),
+            "heard": d.elder_read_at is not None,
+            "topic": d.news_topic,
+        }
+        for d in reversed(_diaries(db, room_id, week, "FAMILY"))
     ]
+    topics = [t for t, _ in Counter(n["topic"] for n in news if n["topic"]).most_common(3)]
     heard = sum(n["heard"] for n in news)
     if news and heard * 2 < len(news):
         tags["news"] = _tag("watch", "덜 들으셨어요")
@@ -280,6 +289,8 @@ def build(db, row: WeeklySummary, latest: bool) -> dict[str, Any]:
         {
             "title": photo_name(a.photo_id),
             "minutes": max(1, round((a.ended_at - a.started_at).total_seconds() / 60)) if a.ended_at else None,
+            "date": a.started_at.astimezone(TZ).date().isoformat(),
+            "photo_id": a.photo_id,
         }
         for a in albums
     ]
@@ -299,7 +310,15 @@ def build(db, row: WeeklySummary, latest: bool) -> dict[str, Any]:
         if c.kind == "MEMGAME":
             continue
         face, title, _ = RESULTS["PHQ" if c.kind.startswith("PHQ") else c.kind][LEVELS.index(c.level)]
-        mind.append({"face": face, "name": CHECK_NAME[c.kind], "text": title, "date": c.check_date.isoformat()})
+        mind.append(
+            {
+                "face": face,
+                "name": CHECK_NAME[c.kind],
+                "text": title,
+                "date": c.check_date.isoformat(),
+                "level": c.level,
+            }
+        )
     games = sum(c.kind == "MEMGAME" for c in checks)
     if games:
         mind.append({"face": "🧩", "name": "기억력 놀이", "text": f"{games}번 하셨어요", "date": None})
@@ -338,8 +357,13 @@ def build(db, row: WeeklySummary, latest: bool) -> dict[str, Any]:
             "trend": [{"week_start": w.isoformat(), "value": _moods(diaries[w], w).count("GOOD")} for w in weeks],
             "tag": tags.get("diary"),
         },
-        "news": {"items": news, "heard": heard, "tag": tags.get("news")},
-        "album": {"items": album},
+        "news": {"items": news, "heard": heard, "topics": topics, "tag": tags.get("news")},
+        # 사진첩 주제·한 문장은 일요일 주간 AI 가 만든 것(ai/weekly.album_of) — 그 전·실패면 빈 칸, 화면은 사진 목록만
+        "album": {
+            "items": album,
+            "line": (saved.get("album") or {}).get("line") or "",
+            "themes": (saved.get("album") or {}).get("themes") or [],
+        },
         "mind": {"items": mind, "tag": tags.get("mind")},
     }
 
