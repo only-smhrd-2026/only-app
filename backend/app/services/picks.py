@@ -26,12 +26,12 @@ def today_pick(db: Session, room_id: int, today: date) -> DailyPick | None:
     return db.scalar(select(DailyPick).where(DailyPick.room_id == room_id, DailyPick.pick_date == today))
 
 
-def _pool(db: Session, room_id: int, candidates: list[int], today: date) -> list[int]:
-    """후보를 뽑힐 무게만큼 되풀이한 목록 (11/19 돌봄 루프 — 어르신 반응을 다음 사진 고르기에).
+def learn(db: Session, room_id: int, today: date) -> tuple[dict[int, str | None], set[int], set[str]]:
+    """어르신 반응 (11/19 돌봄 루프) — (사진별 이름표, 쉬게 할 사진, 좋아하시는 주제). 오늘까지 PICK_LEARN_DAYS 일.
 
-    - 그 사진으로 이야기하다 많이 슬퍼하시거나 위급 신호가 났으면(최근 PICK_LEARN_DAYS 일) 뺀다 — 쉬게 한다
-    - 평소보다 길게 이야기하신 주제(활동·주제 이름표)의 사진은 4칸, 두 번 넘게 넘기신 주제는 1칸, 나머지는 2칸
-    쉬게 할 사진을 빼고 남는 것이 없으면 후보 그대로(비우지 않는다). 새 주제도 늘 2칸은 있어 계속 섞여 나온다.
+    _pool 과 주간 이야기 '심심이가 할 일'(D133)이 같은 규칙을 쓴다.
+    - 그 사진으로 이야기하다 많이 슬퍼하시거나 위급 신호가 났으면 쉬게 할 사진
+    - 주제 하나의 대화가 두 번은 쌓였고 평균보다 PICK_LIKE 배 길면 좋아하시는 주제 (한 번의 긴 대화로 쏠리지 않게)
     """
     since = today - timedelta(days=PICK_LEARN_DAYS)
     photos = db.scalars(select(Photo).where(Photo.room_id == room_id, Photo.status == "ACTIVE"))
@@ -42,6 +42,7 @@ def _pool(db: Session, room_id: int, candidates: list[int], today: date) -> list
             TalkSession.kind == "MEMORY",
             TalkSession.photo_id.is_not(None),
             TalkSession.started_at >= datetime.combine(since, time.min, tzinfo=TZ),
+            TalkSession.started_at < datetime.combine(today + timedelta(days=1), time.min, tzinfo=TZ),
             ELDER_SPOKE,
         )
     ).all()
@@ -56,8 +57,19 @@ def _pool(db: Session, room_id: int, candidates: list[int], today: date) -> list
             said = [str(turn.get("text", "")) for turn in turns if turn.get("speaker") == "ELDER"]
             words[tags[photo_id]].append(sum(len(text.split()) for text in said))
     every = [n for counts in words.values() for n in counts]
-    # 주제 하나의 대화가 두 번은 쌓여야 '좋아하신다'고 본다 (한 번의 긴 대화로 쏠리지 않게)
     liked = {tag for tag, counts in words.items() if len(counts) >= 2 and mean(counts) > mean(every) * PICK_LIKE}
+    return tags, rest, liked
+
+
+def _pool(db: Session, room_id: int, candidates: list[int], today: date) -> list[int]:
+    """후보를 뽑힐 무게만큼 되풀이한 목록 (11/19 돌봄 루프 — 어르신 반응을 다음 사진 고르기에).
+
+    - 쉬게 할 사진(learn)은 뺀다
+    - 좋아하시는 주제(learn)의 사진은 4칸, 두 번 넘게 넘기신 주제는 1칸, 나머지는 2칸
+    쉬게 할 사진을 빼고 남는 것이 없으면 후보 그대로(비우지 않는다). 새 주제도 늘 2칸은 있어 계속 섞여 나온다.
+    """
+    since = today - timedelta(days=PICK_LEARN_DAYS)
+    tags, rest, liked = learn(db, room_id, today)
     skips = Counter(
         tags.get(photo_id)
         for photo_id in db.scalars(

@@ -187,6 +187,50 @@ export type WeeklyReport = {
     items: { face: string; name: string; text: string; date: string | null; level?: 'USUAL' | 'DOWN' | 'HARD' }[]
     tag: WeeklyTag
   }
+  // 12/2 판단과 다음 할 일 (D133, 서버 services/weekly_agent) — 모두 코드 규칙. id 'p0'·'r0' 로 표 줄과 잇는다
+  rows: WeeklyRow[] // '이번 주 변화' 12줄 (화면 순서 그대로)
+  plan: WeeklyPlan[] // 심심이가 할 일 (늘 1개 이상)
+  recs: WeeklyRec[] // 심심이의 추천 (최대 3개, 없으면 [])
+  results: WeeklyResult[] // 지난주에 한 일 (지난주가 없거나 확인된 것이 없으면 [])
+  say: string | null // 맨 위 한 줄 뒤에 붙는 심심이 말
+}
+export type WeeklyState = 'same' | 'good' | 'watch' | 'care' // 평소 · 좋아짐 · 지켜봄 · 살펴봄
+export type WeeklyRow = {
+  key: string
+  name: string
+  group: string // 안전 · 마음·기분 · 잠·기운 · 말·대화 · 가족 연결
+  unit: string // 번·일·단어·%·개 (마음 체크는 '' — base·now 가 '평소'·'가라앉음'·'힘듦' 글)
+  base: number | string | null // 평소 = 지난 2주 평균 (앞 2주가 다 없으면 null)
+  now: number | string | null
+  state: WeeklyState
+  trend: WeeklyTrend | null // 6주 흐름 (마음 체크는 null)
+  say: string | null // 펼치면 보이는 쉬운 문장 (평소면 null)
+  rule: string // 판단 기준
+  links: string[] // 이어진 할 일 id
+}
+export type WeeklyPlan = {
+  id: string
+  kind: 'CARE' | 'REST' | 'LIKED' | 'ASKED' | 'USUAL'
+  text: string
+  when: string // '다음 대화'·'매일'·'당분간'
+  why: string
+  say: string | null
+  topic?: string
+}
+export type WeeklyRec = {
+  id: string
+  kind: 'CALL' | 'PLAN' | 'PHOTO' | 'NEWS' | 'ASK'
+  title: string
+  why: string
+  note?: string // PLAN: 'O요일에 말씀하셨어요'
+  question?: string // ASK: 맡길 질문
+}
+export type WeeklyResult = {
+  text: string
+  who: string // 심심이 · 추천 · 'OO님 부탁'
+  before: string
+  after: string
+  state: 'done' | 'good' | 'weak' | 'again' | 'closed' | 'wait'
 }
 
 export type AiOut = {
