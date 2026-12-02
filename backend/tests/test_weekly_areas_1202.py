@@ -79,7 +79,6 @@ def test_album_of_one_photo_per_theme_and_real_quotes():
     ]
     out = WeeklyCards(
         cards=[],
-        album_line="산과 바닷가 사진 이야기를 나누셨어요.",
         themes=[
             # 다른 사진(a1 은 7, a3 은 8)을 섞은 주제 → 버림 (12/2 실제 AI 가 한 사건처럼 섞음)
             WeeklyTheme(title="가족 바다 여행", refs=["a1", "a3"], text="아버지와 바다에 가셨어요.", quote="바람이"),
@@ -94,7 +93,6 @@ def test_album_of_one_photo_per_theme_and_real_quotes():
         ],
     )
     got = weekly_ai.album_of(out, pairs, {7: "/api/media/7.jpg", 8: "/api/media/8.jpg"})
-    assert got["line"] == "산과 바닷가 사진 이야기를 나누셨어요."
     assert got["themes"] == [
         {
             "title": "아버지와 갔던 곳",
@@ -105,3 +103,49 @@ def test_album_of_one_photo_per_theme_and_real_quotes():
         # 회상(a4)은 사진첩 칸이 아니라 빠지고, 원문에 없는 구절은 비운다
         {"title": "바닷가", "text": "바람 이야기를 하셨어요.", "quote": "", "photo": "/api/media/8.jpg"},
     ]
+
+
+def test_fill_album_only_adds_album_to_old_week(client, monkeypatch):
+    """D129 전에 만든 주 — 사진첩 칸만 더하고 결론 한 줄 등은 그대로, 두 번째는 부르지 않는다."""
+    import uuid
+
+    from app.models import TalkSession, WeeklySummary
+
+    room_id = _room(client)
+    with SessionLocal() as db:
+        db.add(
+            TalkSession(
+                session_id=uuid.uuid4(),
+                room_id=room_id,
+                kind="ALBUM",
+                input_mode="VOICE",
+                started_at=_at(11),
+                turns=[
+                    {"turn_no": 1, "speaker": "AI", "text": "어디서 찍으셨어요?"},
+                    {"turn_no": 2, "speaker": "ELDER", "text": "바닷가에서 조개 캤지", "reply_to_turn_no": 1},
+                ],
+            )
+        )
+        db.commit()
+        weekly.build(db, room_id, NOW)
+        row = db.scalar(select(WeeklySummary).where(WeeklySummary.room_id == room_id))
+        row.model_version, row.report = "claude-haiku-4.5", {"level": "calm", "headline": "그대로"}
+        db.commit()
+        week = row.week_start
+    calls = []
+
+    def fake(prompt, data, schema):
+        calls.append(data["album_refs"])
+        return WeeklyCards(
+            cards=[],
+            themes=[WeeklyTheme(title="바닷가", refs=["a1"], text="조개 캔 이야기를 하셨어요.", quote="조개 캤지")],
+        )
+
+    monkeypatch.setattr(llm, "call_json", fake)
+    with SessionLocal() as db:
+        assert weekly_ai.fill_album(db, room_id, week) is True
+        assert weekly_ai.fill_album(db, room_id, week) is False  # 이미 채움
+        report = db.scalar(select(WeeklySummary.report).where(WeeklySummary.room_id == room_id))
+    assert calls == [["a1"]]
+    assert report["headline"] == "그대로"
+    assert [t["title"] for t in report["album"]["themes"]] == ["바닷가"]

@@ -179,8 +179,8 @@ export type WeeklyReport = {
   }
   // 사진첩 주제·한 문장은 일요일 주간 AI 뒤에만(그 전·실패면 빈 칸). 다른 사진 이야기를 섞지 않게 사진마다 (12/2)
   album: {
-    items: { title: string; minutes: number | null; date: string; photo_id: number | null }[]
-    line: string
+    // photo_url = 작은 사진(지운 사진은 null), summary = 그 대화의 회상 카드 요약(11/27 부터, 없으면 null)
+    items: { title: string; minutes: number | null; date: string; photo_id: number | null; photo_url: string | null; summary: string | null }[]
     themes: { title: string; text: string; quote: string; photo: string | null }[] // 주제 하나 = 사진 한 장
   }
   mind: {

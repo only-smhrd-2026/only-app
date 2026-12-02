@@ -162,9 +162,19 @@
 .wk-theme blockquote { margin:10px 0 0; padding:8px 12px; border-left:3px solid var(--brand); border-radius:0 10px 10px 0; background:#FBF7F0; font-weight:600; }
 .wk-theme blockquote small { display:block; color:var(--ink3); font-size:11px; font-weight:400; }
 .wk-records { display:grid; gap:10px; color:var(--ink); }
-.wk-records ul { margin:4px 0 0; padding:0 0 0 2px; list-style:none; color:var(--ink2); font-size:13px; }
+.wk-records ul { display:grid; gap:6px; margin:6px 0 0; padding:0; list-style:none; }
+.wk-records li { display:grid; gap:2px; padding:6px 0; border-bottom:1px solid var(--line); }
+.wk-records li small { color:var(--ink3); font-size:12px; }
+.wk-records li span { color:var(--ink); font-size:14px; line-height:1.6; }
+.wk-records article + article { padding-top:6px; }
+.wk-theme-head .wk-sub small { color:var(--ink3); font-size:12px; font-weight:400; white-space:nowrap; }
+.wk-photo-name { display:block; margin:-4px 0 4px; color:var(--ink3); font-size:12px; }
+span.wk-thumb { display:block; }
 .wk-flow { display:grid; gap:6px; margin:0; padding:0 0 0 10px; border-left:2px solid var(--line); list-style:none; }
 .wk-flow li { display:grid; grid-template-columns:44px 1fr; gap:8px; }
 .wk-flow small { color:var(--ink3); font-size:12px; }
 .wk-game { display:flex; justify-content:space-between; padding:12px; border-radius:12px; background:var(--bg); color:var(--ink); }
 .wk-note { color:var(--ink3); font-size:12px; }
+.wk-extra summary > span { display:flex; flex-direction:column; align-items:center; }
+.wk-extra .wk-opened, .wk-extra[open] .wk-closed { display:none; }
+.wk-extra[open] .wk-opened { display:flex; }

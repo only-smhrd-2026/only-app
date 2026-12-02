@@ -470,7 +470,8 @@ function News({ news }: { news: WeeklyReport['news'] }) {
         {rest.length > 0 && (
           <details className="wk-extra">
             <summary>
-              다른 소식 {rest.length}개 펼치기{restUnheard > 0 && <small>안 들은 소식 {restUnheard}개 포함</small>}
+              <span className="wk-closed">다른 소식 {rest.length}개 펼치기{restUnheard > 0 && <small>안 들은 소식 {restUnheard}개 포함</small>}</span>
+              <span className="wk-opened">다른 소식 접기</span>
             </summary>
             <ul className="wk-news">{rest.map((x, i) => row(x, i + NEWS_SHOWN))}</ul>
           </details>
@@ -482,39 +483,64 @@ function News({ news }: { news: WeeklyReport['news'] }) {
 
 const photoCount = (r: WeeklyReport) => new Set(r.album.items.map((a) => a.photo_id ?? a.title)).size
 
-/** 사진첩 — 일요일 AI 가 사진마다 쓴 이야기 주제(사진·한마디) + 사진별 기록 (12/2 D129, 팀원 시안 — 묶음은 사진 한 장씩) */
+const ALBUM_CARDS = 3 // 시안(12/2): 사진 카드 3장, 나머지 사진은 [사진별 이야기 기록] 안에
+
+/** 사진첩 — 시안 모양 (12/2 D129). 맨 위 한 문장 · 사진마다 카드(작은 사진·주제·이야기·한마디) · 사진별 기록 펼치기.
+ *  글은 일요일 주간 AI 의 사진 주제가 먼저, 없으면(그 주 AI 전·실패) 그 대화의 회상 카드 요약(ai/memory_card). 둘 다 없으면 사진·횟수만 */
 function Album({ album, hon }: { album: WeeklyReport['album']; hon: string }) {
   if (!album.items.length) return <p>사진첩에서 이야기한 사진이 없어요. 옛날 사진을 올려 드리면 심심이가 먼저 여쭤봐요.</p>
-  // 사진마다 묶은 기록 — 같은 사진으로 여러 번 이야기하면 한 묶음
+  // 같은 사진으로 여러 번 이야기하면 한 묶음
   const byPhoto = new Map<string, WeeklyReport['album']['items']>()
   for (const a of album.items) {
     const key = String(a.photo_id ?? a.title)
     byPhoto.set(key, [...(byPhoto.get(key) ?? []), a])
   }
-  const records = (
-    <div className="wk-records">
-      {[...byPhoto.values()].map((list) => (
-        <div key={String(list[0].photo_id ?? list[0].title)}>
-          <b>{list[0].title}</b>
-          <ul>{list.map((a, i) => <li key={i}>{md(a.date)}{a.minutes ? ` · ${a.minutes}분 이야기하셨어요` : ''}</li>)}</ul>
-        </div>
-      ))}
-    </div>
-  )
-  if (!album.themes.length) return <Sub title="이야기 나눈 사진">{records}</Sub>
+  const groups = [...byPhoto.values()].map((list) => {
+    const theme = album.themes.find((t) => t.photo && t.photo === list[0].photo_url)
+    const said = [...list].reverse().find((a) => a.summary)?.summary ?? null
+    return { list, theme, text: theme?.text ?? said }
+  })
+  // 주제가 있는 사진 → 요약이 있는 사진 → 나머지 순으로 카드
+  const cards = [...groups].sort((a, b) => Number(!!b.theme) - Number(!!a.theme) || Number(!!b.text) - Number(!!a.text)).slice(0, ALBUM_CARDS)
+  // 맨 위 문장은 코드로 — AI 한 문장은 여러 사진 이야기를 섞어서 뺌 (12/2 갤럭시 확인)
+  const head = `사진 ${groups.length}장을 보며 이야기를 ${album.items.length}번 나누셨어요.`
   return (
     <>
-      {album.line && <p className="wk-line-big">{album.line}</p>}
-      {album.themes.map((t) => (
-        <article key={t.title} className="wk-theme">
+      <p className="wk-line-big">{head}</p>
+      <p className="wk-note">사진마다 나눈 이야기를 모았어요.</p>
+      {cards.map(({ list, theme, text }) => (
+        <article key={String(list[0].photo_id ?? list[0].title)} className="wk-theme">
           <div className="wk-theme-head">
-            {t.photo && <img className="wk-thumb" src={t.photo} alt="이야기한 사진" loading="lazy" />}
-            <div><p className="wk-sub"><span>{t.title}</span></p><p>{t.text}</p></div>
+            {list[0].photo_url
+              ? <img className="wk-thumb" src={list[0].photo_url} alt="이야기한 사진" loading="lazy" />
+              : <span className="wk-thumb" aria-hidden="true" />}
+            <div>
+              <p className="wk-sub"><span>{theme?.title ?? list[0].title}</span><small>이야기 {list.length}번</small></p>
+              {theme && <small className="wk-photo-name">{list[0].title}</small>}
+              {text && <p>{text}</p>}
+            </div>
           </div>
-          {t.quote && <blockquote><small>{hon}의 한마디</small>“{t.quote}”</blockquote>}
+          {theme?.quote && <blockquote><small>{hon}의 한마디</small>“{theme.quote}”</blockquote>}
         </article>
       ))}
-      <details className="wk-extra"><summary>사진별 이야기 기록 펼치기</summary>{records}</details>
+      <details className="wk-extra">
+        <summary><span className="wk-closed">사진별 이야기 기록 펼치기</span><span className="wk-opened">사진별 기록 접기</span></summary>
+        <div className="wk-records">
+          {groups.map(({ list }) => (
+            <article key={String(list[0].photo_id ?? list[0].title)}>
+              <b>{list[0].title}</b>
+              <ul>
+                {list.map((a, i) => (
+                  <li key={i}>
+                    <small>{md(a.date)}{a.minutes ? ` · ${a.minutes}분 이야기하셨어요` : ''}</small>
+                    {a.summary && <span>{a.summary}</span>}
+                  </li>
+                ))}
+              </ul>
+            </article>
+          ))}
+        </div>
+      </details>
     </>
   )
 }

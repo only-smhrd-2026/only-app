@@ -190,7 +190,6 @@ def _mock(prompt_name: str, data: dict[str, Any], schema: type[T]) -> T:
         # 사진첩 칸 (D129) — 첫 사진첩 답 하나로 주제 하나, 그 답을 그대로 따온다
         album = [p for p in data["pairs"] if p["ref"] in data.get("album_refs", [])]
         if album:
-            report["album_line"] = "사진을 보며 이야기를 나누셨어요."
             report["themes"] = [
                 {
                     "title": "사진 이야기",

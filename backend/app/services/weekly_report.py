@@ -291,6 +291,11 @@ def build(db, row: WeeklySummary, latest: bool) -> dict[str, Any]:
             "minutes": max(1, round((a.ended_at - a.started_at).total_seconds() / 60)) if a.ended_at else None,
             "date": a.started_at.astimezone(TZ).date().isoformat(),
             "photo_id": a.photo_id,
+            # 12/2 시안 — 사진 카드의 작은 사진(지운 사진은 없음)과 그 대화의 회상 카드 요약(ai/memory_card, 11/27 부터)
+            "photo_url": f"/api/media/{photos[a.photo_id].object_key}"
+            if a.photo_id in photos and photos[a.photo_id].status == "ACTIVE"
+            else None,
+            "summary": (a.family_summary or None) if not a.private_flag else None,
         }
         for a in albums
     ]
@@ -361,7 +366,6 @@ def build(db, row: WeeklySummary, latest: bool) -> dict[str, Any]:
         # 사진첩 주제·한 문장은 일요일 주간 AI 가 만든 것(ai/weekly.album_of) — 그 전·실패면 빈 칸, 화면은 사진 목록만
         "album": {
             "items": album,
-            "line": (saved.get("album") or {}).get("line") or "",
             "themes": (saved.get("album") or {}).get("themes") or [],
         },
         "mind": {"items": mind, "tag": tags.get("mind")},
