@@ -187,6 +187,18 @@ def _mock(prompt_name: str, data: dict[str, Any], schema: type[T]) -> T:
             "keywords": words,
             "asks": ["요즘 어떻게 지내세요?", "요즘 제일 즐거운 일은 뭐예요?"],
         }
+        # 사진첩 칸 (D129) — 첫 사진첩 답 하나로 주제 하나, 그 답을 그대로 따온다
+        album = [p for p in data["pairs"] if p["ref"] in data.get("album_refs", [])]
+        if album:
+            report["album_line"] = "사진을 보며 이야기를 나누셨어요."
+            report["themes"] = [
+                {
+                    "title": "사진 이야기",
+                    "refs": [album[0]["ref"]],  # 주제 하나 = 사진 한 장
+                    "text": "사진 속 이야기를 들려주셨어요.",
+                    "quote": album[0]["said"][:30],
+                }
+            ]
         return schema.model_validate({"cards": cards} | report)
     if prompt_name == "story_facts":  # 첫 답을 그대로 따온 기억 하나 — 키 없는 PC 에서도 이어 묻기가 돌게 (D77)
         facts = [
@@ -200,10 +212,12 @@ def _mock(prompt_name: str, data: dict[str, Any], schema: type[T]) -> T:
     if prompt_name == "story_question":
         text = f"{data.get('elder_honorific', '어르신')}, {data['when']} 들려주신 이야기 생각나요. 그 뒤로 어떠셨어요?"
         return schema.model_validate({"text": text, "suggestions": ["좋았어요", "그저 그래요"], "signal": "NONE"})
+    if prompt_name == "news_line":  # 가족 소식 한 줄 (D129) — 키 없는 PC 에서도 칸이 보이게 고정 문장
+        return schema.model_validate({"line": "가족 소식을 전했어요.", "topic": "일상·안부"})
     if prompt_name == "chat_buddy":  # 키 없는 PC 에서도 잡담 화면·화면 이동을 눌러 볼 수 있게 (D106)
         return schema.model_validate(_mock_chat(data))
     if prompt_name != "memory_coach":  # 일기(diary_*·family_*)는 coach 의 고정 문장으로 이어 간다
-        raise LlmError(f"mock 은 memory_coach·weekly_summary·story_*·memory_card 만 지원합니다 (요청: {prompt_name})")
+        raise LlmError(f"mock 은 memory_coach·weekly_summary·story_*·memory_card·news_line 만 (요청: {prompt_name})")
     turn_no = int(data.get("turn_no", 1))
     if data.get("closing"):
         text = "오늘 이야기 들려주셔서 고마워요. 모아서 가족들한테 전해 드릴게요."

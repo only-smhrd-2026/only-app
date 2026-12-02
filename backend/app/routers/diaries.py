@@ -37,12 +37,12 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from fastapi import APIRouter, File, Form, Request, UploadFile
+from fastapi import APIRouter, BackgroundTasks, File, Form, Request, UploadFile
 from pydantic import ValidationError
 from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
-from app.ai import coach, image, stt, tts
+from app.ai import coach, image, news, stt, tts
 from app.ai.schemas import has_body_words, has_risk_words
 from app.config import (
     DIARY_DRAFT_MIN,
@@ -353,7 +353,7 @@ def post_elder_diary(body: ElderDiaryIn, device: CurrentDevice, db: DB):
 
 
 @router.post("/rooms/{room_id}/diaries", response_model=DiaryOut, status_code=201)
-def post_family_diary(room_id: int, body: DiaryCreateIn, user: CurrentUser, db: DB):
+def post_family_diary(room_id: int, body: DiaryCreateIn, user: CurrentUser, db: DB, background: BackgroundTasks):
     """가족 일기 올리기 (FR-DI-008). 여러 가족방은 화면이 방마다 같은 request_id 로 한 번씩 부른다.
 
     같은 가족방 + 같은 request_id 는 일기 1개(uq_diaries_room_id_request_id). 두 번 와도 같은 일기를 돌려준다.
@@ -413,6 +413,8 @@ def post_family_diary(room_id: int, body: DiaryCreateIn, user: CurrentUser, db: 
     rows = _rows(db, db.get(FamilyRoom, room_id), Diary.diary_id == diary_id, me=user.user_id)
     if not rows:  # 지워진 일기의 request_id 로 다시 온 경우
         raise ApiError(404, "DIARY_NOT_FOUND", "일기를 찾을 수 없어요")
+    if again is None:  # 새 일기만 — 주간 이야기 가족 소식 한 줄을 응답 뒤에 만든다 (D129)
+        background.add_task(news.make_line, diary_id)
     log.info("family diary room=%s diary=%s", room_id, diary_id)
     return rows[0]
 

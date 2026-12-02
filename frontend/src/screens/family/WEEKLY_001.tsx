@@ -139,7 +139,7 @@ function Week({ data, roomId, onWeek, reload }: { data: WeeklyOut; roomId: numbe
                 {tag ? <Sig tone={tag.tone} text={tag.text} small /> : <span />}
                 <FamIcon name="chevDown" className="wk-chev" />
               </button>
-              {on && <div className="wk-more">{detailOf(k, data)}</div>}
+              {on && <div className="wk-more">{detailOf(k, data, hon)}</div>}
             </div>
           )
         })}
@@ -254,11 +254,14 @@ function summaryOf(k: Area, r: WeeklyReport): string {
     if (!n) return '가족 소식이 없었어요'
     return r.news.heard === n ? `${n}개 다 들으셨어요` : `${n}개 중 ${r.news.heard}개 들으셨어요`
   }
-  if (k === 'album') return r.album.items.length ? `사진 ${r.album.items.length}번 이야기` : '이번 주는 안 보셨어요'
+  if (k === 'album') {
+    const n = r.album.items.length
+    return n ? `사진 ${photoCount(r)}장으로 이야기 ${n}번` : '이번 주는 안 보셨어요'
+  }
   const checks = r.mind.items.filter((m) => m.name !== GAME).length
   const game = r.mind.items.find((m) => m.name === GAME)
   if (!checks && !game) return '이번 주는 하지 않으셨어요'
-  return [checks ? `체크 ${checks}번` : '', game ? `놀이 ${game.text.replace('하셨어요', '').trim()}` : ''].filter(Boolean).join(' · ')
+  return [checks ? `체크 ${checks}번` : '', game ? `기억력 놀이 ${gameTimes(game.text)}` : ''].filter(Boolean).join(' · ')
 }
 
 function Sub({ title, extra, children }: { title: string; extra?: ReactNode; children: ReactNode }) {
@@ -368,7 +371,7 @@ function Line({ trend, label }: { trend: WeeklyTrend; label: string }) {
   )
 }
 
-function detailOf(k: Area, data: WeeklyOut): ReactNode {
+function detailOf(k: Area, data: WeeklyOut, hon: string): ReactNode {
   const r = data.report
   if (k === 'talk') {
     return (
@@ -432,31 +435,118 @@ function detailOf(k: Area, data: WeeklyOut): ReactNode {
         <Link className="wk-go" to="/"><span>가족 홈에서 일기 보기</span><FamIcon name="chevRight" /></Link>
       </>
     )
-  if (k === 'news')
-    return r.news.items.length ? (
-      <Sub title="가족이 올린 소식">
-        <ul className="wk-list">
-          {r.news.items.map((n, i) => (
-            <li key={i}><span>{n.who} · {n.text}</span><small className={n.heard ? 'ok' : undefined}>{n.heard ? '들으셨어요' : '아직'}</small></li>
-          ))}
-        </ul>
+  if (k === 'news') return <News news={r.news} />
+  if (k === 'album') return <Album album={r.album} hon={hon} />
+  return <Mind items={r.mind.items} />
+}
+
+const NEWS_SHOWN = 3 // 시안(12/2): 소식 3개만 보이고 나머지는 펼치기
+
+/** 가족 소식 — 들으신 수 · 주제 · 소식마다 AI 한 줄 (12/2 D129, 팀원 시안) */
+function News({ news }: { news: WeeklyReport['news'] }) {
+  const n = news.items.length
+  if (!n) return <p>이 주에는 가족 소식이 없었어요. 내 일기를 보내면 심심이가 읽어 드려요.</p>
+  const rest = news.items.slice(NEWS_SHOWN)
+  const restUnheard = rest.filter((x) => !x.heard).length
+  const row = (x: WeeklyReport['news']['items'][number], i: number) => (
+    <li key={i}>
+      <p className="wk-news-meta">
+        <b>{x.who}</b><span>{md(x.date)}</span>{!x.heard && <em className="wk-unheard">아직 안 들음</em>}
+      </p>
+      <p>{x.text}</p>
+    </li>
+  )
+  return (
+    <>
+      <p className={news.heard === n ? 'wk-heard ok' : 'wk-heard'}>
+        <b>{news.heard === n ? `소식 ${n}개를 모두 들으셨어요.` : `소식 ${n}개 중 ${news.heard}개를 들으셨어요.`}</b>
+        {news.heard < n && <small>아직 안 들은 소식 {n - news.heard}개</small>}
+      </p>
+      {news.topics.length > 0 && (
+        <Sub title="이번 주 소식 주제"><div className="wk-chips">{news.topics.map((t) => <span key={t}>{t}</span>)}</div></Sub>
+      )}
+      <Sub title="가족이 보낸 소식">
+        <ul className="wk-news">{news.items.slice(0, NEWS_SHOWN).map(row)}</ul>
+        {rest.length > 0 && (
+          <details className="wk-extra">
+            <summary>
+              다른 소식 {rest.length}개 펼치기{restUnheard > 0 && <small>안 들은 소식 {restUnheard}개 포함</small>}
+            </summary>
+            <ul className="wk-news">{rest.map((x, i) => row(x, i + NEWS_SHOWN))}</ul>
+          </details>
+        )}
       </Sub>
-    ) : <p>이 주에는 가족 소식이 없었어요. 내 일기를 보내면 심심이가 읽어 드려요.</p>
-  if (k === 'album')
-    return r.album.items.length ? (
-      <Sub title="이야기 나눈 사진">
-        <ul className="wk-list">
-          {r.album.items.map((a, i) => (
-            <li key={i}><span>{a.title}</span><small>{a.minutes ? `${a.minutes}분` : ''}</small></li>
-          ))}
-        </ul>
-      </Sub>
-    ) : <p>사진첩에서 이야기한 사진이 없어요. 옛날 사진을 올려 드리면 심심이가 먼저 여쭤봐요.</p>
-  return r.mind.items.length ? (
-    <ul className="wk-faces">
-      {r.mind.items.map((m, i) => (
-        <li key={i}><i aria-hidden="true">{m.face}</i><span><b>{m.text}</b><small>{m.name}</small></span><small>{m.date ? md(m.date) : ''}</small></li>
+    </>
+  )
+}
+
+const photoCount = (r: WeeklyReport) => new Set(r.album.items.map((a) => a.photo_id ?? a.title)).size
+
+/** 사진첩 — 일요일 AI 가 사진마다 쓴 이야기 주제(사진·한마디) + 사진별 기록 (12/2 D129, 팀원 시안 — 묶음은 사진 한 장씩) */
+function Album({ album, hon }: { album: WeeklyReport['album']; hon: string }) {
+  if (!album.items.length) return <p>사진첩에서 이야기한 사진이 없어요. 옛날 사진을 올려 드리면 심심이가 먼저 여쭤봐요.</p>
+  // 사진마다 묶은 기록 — 같은 사진으로 여러 번 이야기하면 한 묶음
+  const byPhoto = new Map<string, WeeklyReport['album']['items']>()
+  for (const a of album.items) {
+    const key = String(a.photo_id ?? a.title)
+    byPhoto.set(key, [...(byPhoto.get(key) ?? []), a])
+  }
+  const records = (
+    <div className="wk-records">
+      {[...byPhoto.values()].map((list) => (
+        <div key={String(list[0].photo_id ?? list[0].title)}>
+          <b>{list[0].title}</b>
+          <ul>{list.map((a, i) => <li key={i}>{md(a.date)}{a.minutes ? ` · ${a.minutes}분 이야기하셨어요` : ''}</li>)}</ul>
+        </div>
       ))}
-    </ul>
-  ) : <p>이 주에는 마음 체크나 놀이를 하지 않으셨어요.</p>
+    </div>
+  )
+  if (!album.themes.length) return <Sub title="이야기 나눈 사진">{records}</Sub>
+  return (
+    <>
+      {album.line && <p className="wk-line-big">{album.line}</p>}
+      {album.themes.map((t) => (
+        <article key={t.title} className="wk-theme">
+          <div className="wk-theme-head">
+            {t.photo && <img className="wk-thumb" src={t.photo} alt="이야기한 사진" loading="lazy" />}
+            <div><p className="wk-sub"><span>{t.title}</span></p><p>{t.text}</p></div>
+          </div>
+          {t.quote && <blockquote><small>{hon}의 한마디</small>“{t.quote}”</blockquote>}
+        </article>
+      ))}
+      <details className="wk-extra"><summary>사진별 이야기 기록 펼치기</summary>{records}</details>
+    </>
+  )
+}
+
+const gameTimes = (text: string) => text.replace('하셨어요', '').trim() // 서버 문구 'N번 하셨어요'
+
+/** 내 마음 — 체크 종류별로 묶은 결과(코드 문구, AI 없음) + 기억력 놀이 횟수 (12/2 D129, 팀원 시안) */
+function Mind({ items }: { items: WeeklyReport['mind']['items'] }) {
+  if (!items.length) return <p>이 주에는 마음 체크나 놀이를 하지 않으셨어요.</p>
+  const checks = items.filter((m) => m.name !== GAME)
+  const game = items.find((m) => m.name === GAME)
+  const odd = checks.filter((m) => m.level && m.level !== 'USUAL')
+  const head = !checks.length ? '' : !odd.length ? '이번 주 체크는 모두 평소와 같은 결과였어요.'
+    : odd.length === 1 ? `${md(odd[0].date!)} ${odd[0].name}에서 살펴볼 결과가 나왔어요.`
+      : `살펴볼 결과가 ${odd.length}번 나왔어요.`
+  const kinds = [...new Set(checks.map((m) => m.name))]
+  return (
+    <>
+      {head && <p className="wk-line-big">{head}</p>}
+      {kinds.map((name) => {
+        const list = checks.filter((m) => m.name === name)
+        return (
+          <article key={name} className="wk-theme">
+            <p className="wk-sub"><span><i aria-hidden="true">{list[list.length - 1].face}</i> {name}</span><small>이번 주 {list.length}번</small></p>
+            <ul className="wk-flow">
+              {list.map((m, i) => <li key={i}><small>{m.date ? md(m.date) : ''}</small><span>{m.text}</span></li>)}
+            </ul>
+          </article>
+        )
+      })}
+      {game && <p className="wk-game"><span>기억력 놀이</span><b>이번 주 {gameTimes(game.text)} 참여</b></p>}
+      {checks.length > 0 && <p className="wk-note">체크한 날의 답을 바탕으로 한 결과예요. 일기 속 기분과는 따로예요.</p>}
+    </>
+  )
 }

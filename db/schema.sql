@@ -241,6 +241,8 @@ CREATE TABLE diaries (
     elder_read_at TIMESTAMPTZ,                                     -- 어르신 '다 들었어요' (가족 일기). NULL = 안 들음
     family_read_by JSONB NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(family_read_by) = 'array'),  -- '다 봤어요' 누른 가족 user_id 배열
     reactions JSONB NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(reactions) = 'array'),   -- 리액션 (D54). 키는 아래 주석
+    news_line VARCHAR(40),                                         -- 가족 일기만: 주간 이야기 '가족 소식' AI 한 줄 (12/2 D129). NULL = 아직·실패(첫 문장으로)
+    news_topic VARCHAR(10),                                        -- 가족 일기만: 소식 주제 (ai/schemas NEWS_TOPICS 중 하나)
     CONSTRAINT uq_diaries_room_id_request_id UNIQUE (room_id, request_id)   -- S7 가족 일기를 가족방 여러 곳에 게시 가능 (FR-DI-008)
 );
 -- reactions 한 칸 = 한 사람의 리액션 1개. 다른 것을 누르면 그 사람 칸을 바꿔 끼우고, 같은 것을 다시 누르면 지운다(취소, 11/13).
