@@ -119,7 +119,7 @@ export const ordinal = (n: number) => `${ORD[n] ?? n + 1} 번째 질문이에요
  * 기억력 놀이 (ELDER_MIND_002) — 낱말 셋을 보고, 잠깐 다른 이야기를 한 뒤, 여섯 개 중에서 고른다.
  * 같은 낱말을 날마다 보면 외워 버리므로 한국 날짜로 하루마다 다음 벌로 바꾼다. 보기 여섯 개는 정답·헷갈리는 것이 섞인 순서.
  */
-type Word = readonly [emoji: string, word: string]
+export type Word = readonly [emoji: string, word: string]
 export type MemSet = { words: readonly Word[]; choices: readonly Word[] }
 const W = (e: string, w: string): Word => [e, w]
 export const MEM_SETS: readonly MemSet[] = [
@@ -132,8 +132,34 @@ export const MEM_SETS: readonly MemSet[] = [
   { words: [W('🥕', '당근'), W('✈️', '비행기'), W('🎈', '풍선')], choices: [W('✈️', '비행기'), W('🎈', '풍선'), W('🥔', '감자'), W('🚢', '배'), W('🥕', '당근'), W('🎁', '선물')] },
 ]
 
+const dayNo = (now: number) => Math.floor((now + 9 * 3_600_000) / 86_400_000) // KST 날짜 번호
+
 /** 오늘(한국 날짜)의 낱말 벌 — 이어진 날은 늘 다른 벌 */
 export function memSetFor(now = Date.now()): MemSet {
-  const day = Math.floor((now + 9 * 3_600_000) / 86_400_000) // KST 날짜 번호
-  return MEM_SETS[day % MEM_SETS.length]
+  return MEM_SETS[dayNo(now) % MEM_SETS.length]
 }
+
+/*
+ * 12/2 팀원 실사용 '기억력 놀이가 한 가지뿐' — 놀이 4가지를 날마다 돌아가며(사용자 결정, 버튼은 하나 그대로).
+ * 어느 놀이든 점수는 0~3 으로 맞춰 MEMGAME 한 줄로 남긴다(DB 그대로, 어느 놀이였는지는 남기지 않는다).
+ *   WORDS 낱말 셋 외우기(11/23) · PAIRS 짝 맞추기 카드 · MISSING 사라진 그림 찾기 · ORDER 순서 기억하기
+ */
+export type MemGame = 'WORDS' | 'PAIRS' | 'MISSING' | 'ORDER'
+export const MEM_GAMES: readonly MemGame[] = ['WORDS', 'PAIRS', 'MISSING', 'ORDER']
+export const memGameFor = (now = Date.now()): MemGame => MEM_GAMES[dayNo(now) % MEM_GAMES.length]
+/** 그림 놀이에 쓰는 그림 — 낱말 벌의 보기 전부(같은 이름은 하나만) */
+export const MEM_PICS: readonly Word[] = [...new Map(MEM_SETS.flatMap((s) => s.choices).map((w) => [w[1], w])).values()]
+/** 섞은 새 배열 (Fisher–Yates) */
+export function shuffled<T>(xs: readonly T[]): T[] {
+  const out = [...xs]
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[out[i], out[j]] = [out[j], out[i]]
+  }
+  return out
+}
+/** 그림 n 개를 겹치지 않게 고른다 (skip 은 빼고) */
+export const pickPics = (n: number, skip: readonly Word[] = []): Word[] =>
+  shuffled(MEM_PICS.filter((w) => !skip.some((s) => s[1] === w[1]))).slice(0, n)
+/** 짝 맞추기 점수 — 뒤집은 횟수(두 장 = 1번)가 적을수록 높다. 셋을 바로 맞히면 3번 */
+export const pairsScore = (tries: number) => (tries <= 4 ? 3 : tries <= 6 ? 2 : tries <= 8 ? 1 : 0)
