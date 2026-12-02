@@ -351,3 +351,68 @@ def summarize(db: Session, room_id: int, week_start: date) -> None:
         care,
         row.model_version,
     )
+
+
+def fill_album(db: Session, room_id: int, week_start: date) -> bool:
+    """사진첩 칸만 채운다 (12/2 — D129 전에 만든 주). 주간 AI 를 이미 불렀고 report 에 album 이 없는 주만.
+
+    질문·답 카드·결론 한 줄은 그대로 두고 album 만 더한다. 사진첩 답이 없으면 빈 album 을 적어 다시 부르지 않는다.
+    AI 가 실패하면 아무것도 적지 않는다(다시 돌리면 또 해 봄). 부르면 True.
+    """
+    row = db.scalar(
+        select(WeeklySummary).where(WeeklySummary.room_id == room_id, WeeklySummary.week_start == week_start)
+    )
+    if row is None or row.model_version == "none" or "album" in (row.report or {}):
+        return False
+    end = datetime.combine(week_start + timedelta(days=6), time(WEEKLY_HOUR), tzinfo=TZ)
+    sessions = db.scalars(
+        select(TalkSession)
+        .where(
+            TalkSession.room_id == room_id,
+            TalkSession.kind == "ALBUM",
+            TalkSession.started_at >= end - timedelta(days=7),
+            TalkSession.started_at < end,
+            ELDER_SPOKE,
+        )
+        .order_by(TalkSession.started_at, TalkSession.session_id)
+    ).all()
+    denied = {
+        (str(session_id), turn_no)
+        for session_id, turn_no in db.execute(
+            select(StoryFact.session_id, StoryFact.source_turn_no).where(
+                StoryFact.room_id == room_id, StoryFact.is_active.is_(False)
+            )
+        )
+    }
+    pairs = [
+        pair
+        for pair in pairs_of([s for s in sessions if not s.private_flag and s.emotion_flag == "NONE"])
+        if (pair["session_id"], pair["turn_no"]) not in denied
+    ]
+    album: dict[str, Any] = {"line": "", "themes": []}
+    if pairs:
+        photo_ids = {pair["photo_id"] for pair in pairs if pair["photo_id"]}
+        photos = db.scalars(select(Photo).where(Photo.photo_id.in_(photo_ids), Photo.status == "ACTIVE")).all()
+        photo_urls = {photo.photo_id: f"/api/media/{photo.object_key}" for photo in photos}
+        photo_tags = {pid: f"P{n}" for n, pid in enumerate(dict.fromkeys(p["photo_id"] for p in pairs), 1)}
+        from app.services.weekly_report import signal
+
+        state = signal(db, room_id, week_start)
+        data = {
+            "elder_honorific": db.get(FamilyRoom, room_id).elder_honorific,
+            "state": {"level": state["level"], "line": state["line"]},
+            "pairs": [_for_model(pair, photo_tags) for pair in pairs],
+            "album_refs": [pair["ref"] for pair in pairs],
+        }
+        db.commit()  # AI 를 기다리는 동안 DB 연결을 쥐지 않는다
+        out = _call_once_more(data)
+        if out is None:
+            log.warning("weekly album fill failed room=%s", room_id)
+            return True
+        album = album_of(out, pairs, photo_urls)
+    row.report = {**(row.report or {}), "album": album}  # 새 dict 를 넣어야 JSONB 가 저장된다
+    db.commit()
+    log.info(
+        "weekly album fill room=%s week=%s pairs=%d themes=%d", room_id, week_start, len(pairs), len(album["themes"])
+    )
+    return bool(pairs)
