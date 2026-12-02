@@ -312,7 +312,6 @@ class WeeklyCards(BaseModel):
     keywords: list[str] = []  # 자주 나온 이야기 낱말 (said 에 글자 그대로 있어야 함)
     asks: list[str] = []  # 가족이 여쭤볼 질문
     # 12/2 사진첩 칸 (D129) — 사진첩에서 나눈 이야기 주제 묶음. 검사는 ai/weekly.album_of
-    album_line: str = ""  # 사진첩 이야기 한 문장
     themes: list[WeeklyTheme] = []
 
 

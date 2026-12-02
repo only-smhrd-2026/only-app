@@ -366,7 +366,6 @@ def build(db, row: WeeklySummary, latest: bool) -> dict[str, Any]:
         # 사진첩 주제·한 문장은 일요일 주간 AI 가 만든 것(ai/weekly.album_of) — 그 전·실패면 빈 칸, 화면은 사진 목록만
         "album": {
             "items": album,
-            "line": (saved.get("album") or {}).get("line") or "",
             "themes": (saved.get("album") or {}).get("themes") or [],
         },
         "mind": {"items": mind, "tag": tags.get("mind")},

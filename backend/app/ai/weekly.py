@@ -183,12 +183,7 @@ def album_of(out: WeeklyCards, pairs: list[dict[str, Any]], photo_urls: dict[int
             quote = ""
         (photo_id,) = photo_ids
         themes.append({"title": title, "text": text, "quote": quote, "photo": photo_urls.get(photo_id)})
-    line = " ".join(out.album_line.split())
-    ok = 0 < len(line) <= HEADLINE_MAX + 10 and line.rstrip(" .!~").endswith("요")
-    return {
-        "line": line if ok and not any(word in line for word in BANNED_WORDS) else "",
-        "themes": themes[:THEMES_MAX],
-    }
+    return {"themes": themes[:THEMES_MAX]}
 
 
 def _fixes(db: Session, room_id: int, end: datetime) -> list[dict[str, Any]]:
@@ -389,7 +384,7 @@ def fill_album(db: Session, room_id: int, week_start: date) -> bool:
         for pair in pairs_of([s for s in sessions if not s.private_flag and s.emotion_flag == "NONE"])
         if (pair["session_id"], pair["turn_no"]) not in denied
     ]
-    album: dict[str, Any] = {"line": "", "themes": []}
+    album: dict[str, Any] = {"themes": []}
     if pairs:
         photo_ids = {pair["photo_id"] for pair in pairs if pair["photo_id"]}
         photos = db.scalars(select(Photo).where(Photo.photo_id.in_(photo_ids), Photo.status == "ACTIVE")).all()

@@ -470,7 +470,8 @@ function News({ news }: { news: WeeklyReport['news'] }) {
         {rest.length > 0 && (
           <details className="wk-extra">
             <summary>
-              다른 소식 {rest.length}개 펼치기{restUnheard > 0 && <small>안 들은 소식 {restUnheard}개 포함</small>}
+              <span className="wk-closed">다른 소식 {rest.length}개 펼치기{restUnheard > 0 && <small>안 들은 소식 {restUnheard}개 포함</small>}</span>
+              <span className="wk-opened">다른 소식 접기</span>
             </summary>
             <ul className="wk-news">{rest.map((x, i) => row(x, i + NEWS_SHOWN))}</ul>
           </details>
@@ -501,7 +502,8 @@ function Album({ album, hon }: { album: WeeklyReport['album']; hon: string }) {
   })
   // 주제가 있는 사진 → 요약이 있는 사진 → 나머지 순으로 카드
   const cards = [...groups].sort((a, b) => Number(!!b.theme) - Number(!!a.theme) || Number(!!b.text) - Number(!!a.text)).slice(0, ALBUM_CARDS)
-  const head = album.line || `사진 ${groups.length}장을 보며 이야기를 ${album.items.length}번 나누셨어요.`
+  // 맨 위 문장은 코드로 — AI 한 문장은 여러 사진 이야기를 섞어서 뺌 (12/2 갤럭시 확인)
+  const head = `사진 ${groups.length}장을 보며 이야기를 ${album.items.length}번 나누셨어요.`
   return (
     <>
       <p className="wk-line-big">{head}</p>
@@ -522,7 +524,7 @@ function Album({ album, hon }: { album: WeeklyReport['album']; hon: string }) {
         </article>
       ))}
       <details className="wk-extra">
-        <summary>사진별 이야기 기록 펼치기</summary>
+        <summary><span className="wk-closed">사진별 이야기 기록 펼치기</span><span className="wk-opened">사진별 기록 접기</span></summary>
         <div className="wk-records">
           {groups.map(({ list }) => (
             <article key={String(list[0].photo_id ?? list[0].title)}>
@@ -530,8 +532,8 @@ function Album({ album, hon }: { album: WeeklyReport['album']; hon: string }) {
               <ul>
                 {list.map((a, i) => (
                   <li key={i}>
-                    <small>{md(a.date)}{a.minutes ? ` · ${a.minutes}분` : ''}</small>
-                    <span>{a.summary ?? '이 사진으로 이야기를 나누셨어요.'}</span>
+                    <small>{md(a.date)}{a.minutes ? ` · ${a.minutes}분 이야기하셨어요` : ''}</small>
+                    {a.summary && <span>{a.summary}</span>}
                   </li>
                 ))}
               </ul>

@@ -175,3 +175,6 @@ span.wk-thumb { display:block; }
 .wk-flow small { color:var(--ink3); font-size:12px; }
 .wk-game { display:flex; justify-content:space-between; padding:12px; border-radius:12px; background:var(--bg); color:var(--ink); }
 .wk-note { color:var(--ink3); font-size:12px; }
+.wk-extra summary > span { display:flex; flex-direction:column; align-items:center; }
+.wk-extra .wk-opened, .wk-extra[open] .wk-closed { display:none; }
+.wk-extra[open] .wk-opened { display:flex; }

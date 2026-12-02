@@ -79,7 +79,6 @@ def test_album_of_one_photo_per_theme_and_real_quotes():
     ]
     out = WeeklyCards(
         cards=[],
-        album_line="산과 바닷가 사진 이야기를 나누셨어요.",
         themes=[
             # 다른 사진(a1 은 7, a3 은 8)을 섞은 주제 → 버림 (12/2 실제 AI 가 한 사건처럼 섞음)
             WeeklyTheme(title="가족 바다 여행", refs=["a1", "a3"], text="아버지와 바다에 가셨어요.", quote="바람이"),
@@ -94,7 +93,6 @@ def test_album_of_one_photo_per_theme_and_real_quotes():
         ],
     )
     got = weekly_ai.album_of(out, pairs, {7: "/api/media/7.jpg", 8: "/api/media/8.jpg"})
-    assert got["line"] == "산과 바닷가 사진 이야기를 나누셨어요."
     assert got["themes"] == [
         {
             "title": "아버지와 갔던 곳",

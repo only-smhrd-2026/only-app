@@ -181,7 +181,6 @@ export type WeeklyReport = {
   album: {
     // photo_url = 작은 사진(지운 사진은 null), summary = 그 대화의 회상 카드 요약(11/27 부터, 없으면 null)
     items: { title: string; minutes: number | null; date: string; photo_id: number | null; photo_url: string | null; summary: string | null }[]
-    line: string
     themes: { title: string; text: string; quote: string; photo: string | null }[] // 주제 하나 = 사진 한 장
   }
   mind: {
