@@ -34,7 +34,14 @@
 .ehome-simbtn { flex: 0 1 auto; min-height: 0; height: 140px; display: flex; justify-content: center; padding: 0; border: 0; border-radius: 28px; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .ehome-simbtn .elder-sim { height: 100%; transition: transform .12s ease; }
 .ehome-simbtn:active .elder-sim { transform: scale(.96); }
-@media (prefers-reduced-motion: reduce) { .ehome-simbtn .elder-sim { transition: none; } }
+/* 12/2 팀원 실사용 '심심이를 누르면 대화하는 줄 모름' — 심심이 오른쪽 빈자리에 꼬리표(높이를 쓰지 않아 심심이 크기 그대로) +
+   홈에 올 때마다 한 번 통통 */
+.ehome-simbtn { position: relative; }
+.ehome-simtag { position: absolute; left: calc(100% - 6px); top: 14px; padding: 6px 10px; border: var(--elder-edge-w) solid var(--elder-line); border-radius: 14px; background: var(--elder-card); color: var(--elder-fg); font-size: 18px; font-weight: 800; line-height: 1.25; white-space: nowrap; box-shadow: var(--elder-sh1); }
+.ehome-simtag::before { content: ""; position: absolute; left: -7px; top: 14px; width: 10px; height: 10px; border-left: var(--elder-edge-w) solid var(--elder-line); border-bottom: var(--elder-edge-w) solid var(--elder-line); background: var(--elder-card); transform: rotate(45deg); }
+.ehome-simbtn .elder-sim { animation: ehome-hop .9s ease-out .4s 1; }
+@keyframes ehome-hop { 0%, 100% { translate: 0 0; } 25% { translate: 0 -16px; } 50% { translate: 0 0; } 70% { translate: 0 -8px; } }
+@media (prefers-reduced-motion: reduce) { .ehome-simbtn .elder-sim { transition: none; animation: none; } }
 .ehome-grid { flex: 1 0 auto; max-height: 360px; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 10px; }
 .ehome-tile {
   position: relative;

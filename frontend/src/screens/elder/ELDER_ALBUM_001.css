@@ -5,7 +5,13 @@
 
 /* 위: 연도 한 줄 + 달 탭 + 칩 — 내려도 위에 붙어 있다 */
 .alb-top { position: sticky; top: 0; z-index: 3; flex: none; margin: 0 calc(-1 * var(--elder-pad)); padding: 0 var(--elder-pad) 10px; background: var(--elder-bg); box-shadow: 0 1px 0 var(--elder-line); }
-.alb-year { text-align: center; font-size: 18px; font-weight: 800; color: var(--elder-ink2); }
+/* 연도 = 누르는 버튼(테두리) — 누르면 큰 연도 목록 판 (12/2 '연도를 눌러도 안 바뀜') */
+.alb-year { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 56px; margin: 4px auto 2px; padding: 0 18px 0 22px; border: var(--elder-edge-w) solid var(--elder-line); border-radius: 28px; background: var(--elder-card); color: var(--elder-fg); font-size: var(--elder-font-size); font-weight: 800; cursor: pointer; }
+.alb-year-ic .elder-ic { width: 24px; height: 24px; transform: rotate(90deg); }
+/* 연도 고르기 판 — 해마다 큰 버튼, 사진 수는 아래 작은 줄 */
+.alb-years { overflow-y: auto; }
+.alb-years .elder-btn { flex-direction: column; gap: 2px; flex: none; }
+.alb-years .elder-btn small { font-size: 18px; font-weight: 600; }
 .alb-tabs { display: flex; overflow-x: auto; margin: 0 calc(-1 * var(--elder-pad)); padding: 0 8px; scrollbar-width: none; }
 .alb-tabs::-webkit-scrollbar, .alb-chips::-webkit-scrollbar { display: none; }
 .alb-tab { flex: none; position: relative; height: 56px; padding: 0 14px; border: 0; background: none; font-size: var(--elder-font-size-s); font-weight: 700; color: var(--elder-ink3); white-space: nowrap; cursor: pointer; }

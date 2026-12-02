@@ -92,7 +92,7 @@ const MAX_NOTE = 100
 const THIS_YEAR = new Date().getFullYear()
 const YEARS = Array.from({ length: THIS_YEAR - 1939 }, (_, i) => THIS_YEAR - i)
 
-type Page = { photos: PhotoOut[]; waiting: number; loading?: boolean } // loading = 칩을 바꿔 다시 받는 중
+type Page = { photos: PhotoOut[]; waiting: number; loading?: boolean; more?: boolean } // loading = 칩을 바꿔 다시 받는 중, more = 뒤쪽을 아직 받는 중
 type Sheet = 'more' | 'edit' | 'del'
 
 /** 옆으로 민 방향 — 왼쪽으로 밀면 1(다음), 오른쪽 -1, 위아래로 민 것·짧은 것은 0 (시안과 같은 기준) */
@@ -147,7 +147,7 @@ function Album({ room }: { room: RoomOut }) {
       for (;;) {
         const out = await api<PhotoListOut>(listUrl(room.room_id, who, before), { signal: stop.signal })
         photos = [...photos, ...out.photos]
-        setPage({ photos, waiting: out.waiting_count })
+        setPage({ photos, waiting: out.waiting_count, more: out.has_more && out.photos.length > 0 })
         setError(undefined)
         if (!out.has_more || !out.photos.length) return
         before = out.photos[out.photos.length - 1].photo_id
@@ -181,11 +181,17 @@ function Album({ room }: { room: RoomOut }) {
   // 고른 달 탭이 달 줄 가운데 오게
   const tabsRef = useRef<HTMLElement>(null)
   const months = page ? byMonth(page.photos) : []
-  const ci = Math.max(0, months.findIndex(([k]) => k === mk))
-  const cur = months[ci]
+  // 고른 해는 칩을 바꿔도 지킨다 (12/2 팀원 실사용: 2025년을 고르고 [어르신] 칩을 누르면 2026년 사진이 나옴).
+  // 보던 달이 없으면 그 해 첫 달, 그 해에 사진이 없으면 빈 안내 — 첫 달로 몰래 돌아가지 않는다
+  const wantYear = mk === undefined ? undefined : groupName(mk)
+  let found = months.findIndex(([k]) => k === mk)
+  if (found < 0 && wantYear) found = months.findIndex(([k]) => groupName(k) === wantYear)
+  const noYear = found < 0 && !!wantYear && months.length > 0 && !page?.more
+  const ci = Math.max(0, found)
+  const cur = noYear ? undefined : months[ci]
   const curKey = cur?.[0]
   // 달 탭은 지금 연도(2026년·옛날 사진·날짜 모름)의 달만 — 해마다 '11월'이 겹치지 않게 (11/30 갤럭시 실사용 ②)
-  const curYear = curKey === undefined ? undefined : groupName(curKey)
+  const curYear = noYear ? wantYear : curKey === undefined ? undefined : groupName(curKey)
   const years = [...new Set(months.map(([k]) => groupName(k)))]
   useEffect(() => {
     const tabs = tabsRef.current
@@ -332,7 +338,9 @@ function Album({ room }: { room: RoomOut }) {
           </section>
         </div>
       ) : !cur ? (
-        <p className="st-hint ph-pad">이 칩에 해당하는 사진이 없어요</p>
+        <p className="st-hint ph-pad">
+          {noYear && wantYear?.endsWith('년') ? `${wantYear}에는 ${who === 'ELDER' ? hon : '가족'} 사진이 없어요` : '이 칩에 해당하는 사진이 없어요'}
+        </p>
       ) : (
         <MonthPage
           key={cur[0]}
