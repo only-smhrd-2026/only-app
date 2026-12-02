@@ -154,6 +154,7 @@ class MemoryCardOut(BaseModel):
     summary: str
     ended_at: datetime  # 끝난 시각, 끝난 표시 없이 둔 대화면 시작 시각 — 피드에서 일기와 이 시각으로 섞인다
     reactions: list[ReactionOut]
+    fixed: bool = False  # 어르신이 [수정하기]로 고치신 대화 — 카드에 '고친 이야기' (12/2)
 
 
 class MemoryListOut(BaseModel):

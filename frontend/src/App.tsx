@@ -24,6 +24,7 @@ import ELDER_MEMORY_001 from './screens/elder/ELDER_MEMORY_001'
 import ELDER_MIND_001 from './screens/elder/ELDER_MIND_001'
 import ELDER_MIND_002 from './screens/elder/ELDER_MIND_002'
 import ELDER_MOOD_002 from './screens/elder/ELDER_MOOD_002'
+import ELDER_RECALL_001 from './screens/elder/ELDER_RECALL_001'
 import ELDER_SETTING_001 from './screens/elder/ELDER_SETTING_001'
 import ACCOUNT_001 from './screens/family/ACCOUNT_001'
 import FDIARY_001 from './screens/family/FDIARY_001'
@@ -53,6 +54,10 @@ export const SCREENS: ScreenDef[] = [
   { id: 'ELDER_TODAY_001', path: '/elder/today', title: '오늘의 한 장', Screen: ELDER_HOME_001 },
   { id: 'ELDER_MEMORY_001', path: '/elder/memory/:sessionId', title: '회상 대화', Screen: ELDER_MEMORY_001 },
   { id: 'ELDER_MEMORY_002', path: '/elder/memory/:sessionId/done', title: '회상 마무리' },
+  // 12/2 오늘 사진 다시 보기 — 회상이 끝난 뒤 [오늘 사진] · 지난 회상(한 주) · 지난 날 이야기
+  { id: 'ELDER_RECALL_001', path: '/elder/recall', title: '오늘 나눈 이야기', Screen: ELDER_RECALL_001 },
+  { id: 'ELDER_RECALL_002', path: '/elder/recall/past', title: '지난 회상', Screen: ELDER_RECALL_001 },
+  { id: 'ELDER_RECALL_003', path: '/elder/recall/:sessionId', title: '지난 회상 보기', Screen: ELDER_RECALL_001 },
   { id: 'ELDER_ALBUM_001', path: '/elder/album', title: '사진첩', Screen: ELDER_ALBUM_001 },
   // 11/25 심심이 잡담 (D106) — 홈의 심심이를 누르면. 지난 이야기 목록·하나 보기는 같은 화면 파일
   { id: 'ELDER_CHAT_001', path: '/elder/chat', title: '심심이랑 이야기', Screen: ELDER_CHAT_001 },

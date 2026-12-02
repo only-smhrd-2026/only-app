@@ -4,6 +4,8 @@
 + 어르신 '지난 가족 소식' 달력(GET /elder/family-news/past, 11/25 — 옛 ?again=1).
 """
 
+from datetime import timedelta
+
 import pytest
 
 from app.config import today_kst
@@ -243,11 +245,12 @@ def _read_marks(diary_ids):
         return {diary_id: db.get(Diary, diary_id).elder_read_at for diary_id in diary_ids}
 
 
-def test_past_news_gives_heard_family_diaries_of_the_month_and_keeps_read_marks(client):
+def test_past_news_gives_heard_family_diaries_of_the_week_and_keeps_read_marks(client):
     room_id = setup_elder(client)["room_id"]
     path = "/api/elder/family-news/past"
-    month = today_kst().strftime("%Y-%m")  # 들은 일기가 없으면 이번 달
-    assert client.get(path).json() == {"month": month, "diaries": [], "prev_month": None, "next_month": None}
+    monday = today_kst() - timedelta(days=today_kst().weekday())  # 들은 일기가 없으면 이번 주 (12/2 달 → 주)
+    week = monday.isoformat()
+    assert client.get(path).json() == {"week": week, "diaries": [], "prev_week": None, "next_week": None}
     heard = [_diary(room_id, "FAMILY") for _ in range(6)]
     gone = _diary(room_id, "FAMILY")
     for diary_id in [*heard, gone]:
@@ -261,7 +264,7 @@ def test_past_news_gives_heard_family_diaries_of_the_month_and_keeps_read_marks(
     assert past.status_code == 200, past.text
     # 들은 가족 일기만 모두, 올린 순서 — 안 들은 일기·어르신 일기·지운 일기는 없다
     assert [d["diary_id"] for d in past.json()["diaries"]] == heard
-    assert past.json()["month"] == month
+    assert past.json()["week"] == week
     assert {d["read_by_elder"] for d in past.json()["diaries"]} == {True}
 
     assert _read_marks([*heard, unheard]) == marks  # 지난 소식은 읽음 표시를 바꾸지 않는다

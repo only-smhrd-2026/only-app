@@ -5,7 +5,7 @@ import uuid
 import pytest
 
 from app.ai import coach
-from app.config import ALBUM_TURNS, DIARY_TURNS, MAX_TURNS, MORE_ROUNDS, MORE_TURNS
+from app.config import ALBUM_TURNS, DIARY_TURNS, MAX_TURNS, MORE_TURNS, RECALL_MORE_PER_DAY
 from app.db import SessionLocal
 from app.models import TalkSession
 from tests.conftest import setup_elder
@@ -73,14 +73,14 @@ def _done(client, sid, n):
     return r
 
 
-def test_more_button_reopens_same_talk_twice(client):
+def test_more_button_reopens_same_talk_three_times(client):
     ctx = setup_elder(client)
     sid = str(uuid.uuid4())
     body = {"session_id": sid, "kind": "MEMORY", "pick_id": ctx["pick"]["pick_id"]}
     assert client.post("/api/elder/sessions", json=body).status_code == 201
     _done(client, sid, MAX_TURNS)
 
-    for round_no in range(1, MORE_ROUNDS + 1):
+    for round_no in range(1, RECALL_MORE_PER_DAY + 1):
         r = _more(client, sid)
         assert r.status_code == 200, r.text
         r = r.json()
@@ -90,12 +90,14 @@ def test_more_button_reopens_same_talk_twice(client):
         assert got["state"] == "CONTINUE" and got["turns"][0]["speaker"] == "AI"  # 앞 대화가 그대로 이어진다
         _done(client, sid, MORE_TURNS)  # 질문 3개 더 하고 끝
 
-    r = _more(client, sid)  # 2번까지
+    r = _more(client, sid)  # 오늘의 한 장은 하루 RECALL_MORE_PER_DAY 번까지 (12/2)
     assert r.status_code == 409 and r.json()["code"] == "MORE_LIMIT"
     with SessionLocal() as db:
         s = db.get(TalkSession, uuid.UUID(sid))
-        assert s.turn_count == MAX_TURNS + MORE_ROUNDS * MORE_TURNS and s.end_reason == "COMPLETED"
-        assert [t["more"] for t in s.turns if t.get("more")] == [MAX_TURNS + 1, MAX_TURNS + MORE_TURNS + 1]
+        assert s.turn_count == MAX_TURNS + RECALL_MORE_PER_DAY * MORE_TURNS and s.end_reason == "COMPLETED"
+        assert [t["more"] for t in s.turns if t.get("more")] == [
+            MAX_TURNS + 1 + n * MORE_TURNS for n in range(RECALL_MORE_PER_DAY)
+        ]
 
 
 def test_more_button_album_and_refusals(client):

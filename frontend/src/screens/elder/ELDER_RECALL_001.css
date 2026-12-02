@@ -1,0 +1,4 @@
+/* 오늘 나눈 이야기 · 지난 회상 (12/2) — 스크롤 없는 한 화면. 사진이 남는 자리를 쓰고, 말이 길면 사진이 줄어든다 */
+.erecall > .elder-photo-box { flex: 1 1 0; min-height: 120px; }
+.erecall-line { flex: none; align-self: stretch; text-align: left; }
+.erecall-past { align-self: center; }

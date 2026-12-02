@@ -72,20 +72,22 @@ def test_family_calendar_month_and_day(client):
     assert client.get(f"{url}/2026-11-03").status_code == 404
 
 
-def test_elder_past_news_months_skip_empty_ones(client):
+def test_elder_past_news_weeks_skip_empty_ones(client):
+    """12/2 지난 가족 소식은 한 주(월~일)씩 — 들은 소식이 없는 주는 건너뛴다."""
     room_id = setup_elder(client)["room_id"]
-    september = _put(room_id, kst(9, 10), heard=True)
-    november = _put(room_id, kst(11, 2), heard=True)
+    september = _put(room_id, kst(9, 10), heard=True)  # 목요일 → 9/7 주
+    sunday = _put(room_id, kst(11, 8, 23, 50), heard=True)  # 일요일 밤 → 11/2 주 (한국 날짜)
+    november = _put(room_id, kst(11, 2, 0, 10), heard=True)  # 월요일 0시 10분 → 11/2 주
     _put(room_id, kst(11, 3))  # 아직 안 들은 일기는 새 소식에만
     _put(room_id, kst(11, 4), "ELDER")
     path = "/api/elder/family-news/past"
 
     now = client.get(path).json()
-    assert [d["diary_id"] for d in now["diaries"]] == [november]
-    assert (now["month"], now["prev_month"], now["next_month"]) == ("2026-11", "2026-09", None)  # 빈 10월은 건너뛴다
-    sep = client.get(path, params={"month": "2026-09"}).json()
+    assert [d["diary_id"] for d in now["diaries"]] == [november, sunday]
+    assert (now["week"], now["prev_week"], now["next_week"]) == ("2026-11-02", "2026-09-07", None)
+    sep = client.get(path, params={"week": "2026-09-10"}).json()  # 주 가운데 날을 줘도 그 주 월요일로
     assert [d["diary_id"] for d in sep["diaries"]] == [september]
-    assert (sep["prev_month"], sep["next_month"]) == (None, "2026-11")
+    assert (sep["week"], sep["prev_week"], sep["next_week"]) == ("2026-09-07", None, "2026-11-02")
 
 
 def test_album_who_chips_and_elder_story(client):

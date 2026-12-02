@@ -384,6 +384,7 @@ export type MemoryCardOut = {
   summary: string
   ended_at: string
   reactions: Reaction[]
+  fixed: boolean // 어르신이 [수정하기]로 고치신 이야기 (12/2) — 카드에 '고친 이야기'
 }
 export type MemoryListOut = { memories: MemoryCardOut[] }
 // 어르신 가족 소식 GET /api/elder/family-news (D63): 안 들은 가족 일기 + 아직 못 들은 가족 이모지·한마디(첫 장 '하트가 왔어요', 받은 순서)
@@ -412,7 +413,18 @@ export type FamilyNewsOut = DiaryListOut & { hearts: Heart[] }
 export type CalendarOut = { month: string; days: { date: string; count: number; thumb_url: string | null }[]; prev_month: string | null; next_month: string | null }
 export type CalendarDayOut = { date: string; diaries: DiaryOut[]; prev_date: string | null; next_date: string | null } // 올린 시각 순서
 // 어르신 '지난 가족 소식' 달력: GET /api/elder/family-news/past?month= — 이미 들은 가족 일기(올린 순서), 일기가 있는 앞·뒤 달
-export type PastNewsOut = { month: string; diaries: DiaryOut[]; prev_month: string | null; next_month: string | null }
+// 12/2 달 → 주: GET /api/elder/family-news/past?week=YYYY-MM-DD (그 주 아무 날 — 서버가 월요일로). 없으면 들은 소식이 있는 가장 최근 주
+export type PastNewsOut = { week: string; diaries: DiaryOut[]; prev_week: string | null; next_week: string | null }
+// 지난 회상 (12/2) GET /api/elder/recalls?week= — 날마다 오늘의 한 장 대화 하나. week 없으면 이번 주
+// 다시 열기 POST /api/elder/sessions/{id}/more { fix?: true } → SessionOut ([수정하기]는 can_fix 인 오늘 대화만)
+export type RecallOut = {
+  session_id: string
+  date: string // 대화를 시작한 한국 날짜 'YYYY-MM-DD'
+  photo_url: string
+  summary: string | null // null = 아직 정리 중, '' = 가족에게 안 보이는 대화 — 둘 다 화면이 고정 문장
+  can_fix: boolean
+}
+export type RecallWeekOut = { week: string; recalls: RecallOut[]; prev_week: string | null; next_week: string | null }
 // ---- 가족 일기 동무 (backend/app/schemas/family_diary.py, D58) — FDIARY_002 질문 · FDIARY_003 초안. 서버는 저장하지 않는다
 // POST /api/rooms/{room_id}/family-diary/ask · /draft. 여러 가족방에 보내도 고른 방 하나로 한 번만 부른다
 export type FamilyAskIn = { text: string } // 가족이 쓴 말 1~200자

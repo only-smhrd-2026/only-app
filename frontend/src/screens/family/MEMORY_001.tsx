@@ -137,7 +137,7 @@ export default function MEMORY_001() {
           <div className="diary-detail-who">
             <b>{room.elder_name} {room.elder_honorific}</b>
             <small>
-              <time dateTime={m.ended_at}>{when(m.ended_at)}</time> · 회상
+              <time dateTime={m.ended_at}>{when(m.ended_at)}</time> · 회상{m.fixed && ' · 고친 이야기'}
             </small>
           </div>
         </header>

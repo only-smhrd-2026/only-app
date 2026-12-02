@@ -535,6 +535,24 @@ def wants_more(text: str) -> bool:
     return bool(_WANTS_MORE.search(re.sub(r"\s", "", text)))
 
 
+# [수정하기] (12/2) — 다시 연 대화의 첫 말은 AI 없이 고칠 곳을 묻는다. 칩은 어르신이 바로 말을 꺼내실 수 있게
+FIX_ASK = CoachReply(
+    text="어떤 걸 고칠까요? 고칠 곳을 말씀해 주세요.",
+    suggestions=["사람 이름이요", "다른 거요"],
+    question_type="RECALL",
+    choice_mode="CHIPS",
+)
+# '또 고칠 게 있으세요?'에 '다 됐어요'·'없어요' — 질문 수가 남아도 마무리한다. 말 끝이 그 말일 때만 ('안 됐어' 빼고)
+_FIX_DONE = re.compile(
+    r"((?<!안)(됐|되었)(어|어요|다|습니다|네)?|없(어|어요|다|습니다|네)|그게다(야|예요|에요)?|끝(이야|이에요)?)$"
+)
+
+
+def fix_done(text: str) -> bool:
+    """짧은 답(3어절 이하)만 — '그 사진엔 아들이 없어'처럼 고치는 말은 끝으로 보지 않는다."""
+    return len(text.split()) <= 3 and bool(_FIX_DONE.search(re.sub(r"[\s.!~?]", "", text)))
+
+
 def mood_of(text: str) -> str | None:
     """기분 칩 글자 또는 말로 한 칩 말('좋았어요', '그저 그랬어.', '쓸쓸했어') → 기분 코드. 아니면 None.
 

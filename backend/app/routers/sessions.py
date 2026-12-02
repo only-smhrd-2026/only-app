@@ -26,7 +26,7 @@ from datetime import datetime, timedelta
 from typing import Any, Literal
 
 from fastapi import APIRouter
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 
 from app.ai import classify, coach, quiz, story, tts
 from app.ai.schemas import CoachReply, has_body_words, has_risk_words, has_rude_words, plain_jamo
@@ -50,6 +50,7 @@ from app.config import (
     PAUSE_GAP_SEC,
     QUIZ_SHORT_WORDS,
     QUIZ_TURN,
+    RECALL_MORE_PER_DAY,
     RUDE_END,
     SESSION_ERROR_ALERT,
     SESSION_RESUME_MIN,
@@ -68,6 +69,7 @@ from app.routers.mood import LOW_DAYS_TITLE
 from app.schemas.sessions import (
     AiOut,
     ChatItemOut,
+    MoreIn,
     SessionCreateIn,
     SessionEndIn,
     SessionEndOut,
@@ -136,6 +138,8 @@ def coach_context(db, room: FamilyRoom, session: TalkSession) -> coach.CoachCont
             | ({"quiz": True} if t.get("question_code") else {})
             | ({"story": True} if t.get("fact_id") or t.get("care") or t.get("ask_id") else {})
             | ({"rude": True} if t.get("rude") else {})
+            # [수정하기]로 다시 연 자리 (12/2) — 그 뒤 어르신 말은 앞 이야기를 바로잡는 말이다
+            | ({"fix": True} if t.get("fix") else {})
             for t in session.turns
         ],
         # 일기 대화에는 지난 이야기·좋아하시는 것을 곁들인다 (11/26 — 회상은 사진에 집중하게 첫 질문에만)
@@ -222,6 +226,38 @@ def _story_offset(session: TalkSession) -> int:
 def _reopens(session: TalkSession) -> list[int]:
     """[더 이야기할래요]로 다시 연 자리 — 그때 한 질문 번호들 (AI 턴의 more 키, D110). DB 에 남아 재시작에도 그대로."""
     return [t["more"] for t in session.turns if t.get("more")]
+
+
+def _reopens_today(session: TalkSession) -> int:
+    """오늘 다시 연 횟수 — 오늘의 한 장 대화는 하루 RECALL_MORE_PER_DAY 번까지 (12/2)."""
+    today = today_kst()
+    return sum(1 for t in session.turns if t.get("more") and datetime.fromisoformat(t["created_at"]).date() == today)
+
+
+def _fixing(session: TalkSession) -> bool:
+    """마지막으로 다시 연 것이 [수정하기]인지 — '다 됐어요'면 질문 수가 남아도 마무리한다."""
+    opened = [t for t in session.turns if t.get("more")]
+    return bool(opened) and bool(opened[-1].get("fix"))
+
+
+def _album_like_today(db, room_id: int) -> int:
+    """오늘 사진첩 대화 수 + 오늘 다시 연 지난 날 회상 대화 수 — 둘이 ALBUM_PER_DAY 를 함께 쓴다 (12/2)."""
+    midnight = now_kst().replace(hour=0, minute=0, second=0, microsecond=0)
+    albums = db.scalar(
+        select(func.count())
+        .select_from(TalkSession)
+        .where(TalkSession.room_id == room_id, TalkSession.kind == "ALBUM", TalkSession.started_at >= midnight)
+    )
+    # ponytail: 지난 회상 대화를 다 읽어 턴을 본다 — 방마다 하루 한 장이라 많지 않다. 늘면 다시 연 날 칸을 둘 것
+    past = db.scalars(
+        select(TalkSession).where(
+            TalkSession.room_id == room_id,
+            TalkSession.kind == "MEMORY",
+            TalkSession.started_at < midnight,
+            or_(TalkSession.ended_at.is_(None), TalkSession.ended_at >= midnight),
+        )
+    ).all()
+    return (albums or 0) + sum(1 for s in past if _reopens_today(s))
 
 
 def _max_turns(session: TalkSession) -> int:
@@ -612,6 +648,9 @@ def _finish(db, session: TalkSession, reason: str) -> None:
     session.ended_at = now
     session.end_reason = reason
     session.duration_sec = int((now - session.started_at).total_seconds())
+    if reason != "ERROR" and session.kind in ("MEMORY", "ALBUM") and _reopens(session):
+        # 다시 연 대화(더 이야기·수정하기) — 덧붙이거나 고친 내용으로 회상 카드 요약을 다시 (12/2, ai/memory_card)
+        session.family_summary = None
     if reason != "ERROR" and session.kind == "MEMORY" and session.pick_id:
         pick = db.get(DailyPick, session.pick_id)
         if pick and pick.completed_session_id is None:  # 완료 기록은 세션 ID 로 1회만 (FR-ME-007)
@@ -677,15 +716,7 @@ def create_session(body: SessionCreateIn, device: CurrentDevice, db: DB):
         state = "ENDED" if existing.ended_at else "CONTINUE"
         return _out(db, existing, room, reply, state, existing.end_reason)
     if body.kind == "ALBUM":
-        albums_today = db.scalar(
-            select(func.count())
-            .select_from(TalkSession)
-            .where(
-                TalkSession.room_id == room.room_id,
-                TalkSession.kind == "ALBUM",
-                TalkSession.started_at >= now_kst().replace(hour=0, minute=0, second=0, microsecond=0),
-            )
-        )
+        albums_today = _album_like_today(db, room.room_id)
         if (albums_today or 0) >= ALBUM_PER_DAY:
             raise ApiError(409, "ALBUM_LIMIT", "오늘은 사진첩 이야기를 다 했어요. 내일 또 해요")
     resume_of = None
@@ -956,7 +987,8 @@ def post_turn(session_id: uuid.UUID, body: TurnIn, device: CurrentDevice, db: DB
         return _comfort(db, session, room)
     ctx = coach_context(db, room, session)
     _grant_more(session, text)  # '더 얘기할래' — 아래에서 끝내지 않고 질문을 더 한다
-    if session.turn_count >= _max_turns(session):  # 마지막 답(회상·일기 5번째) → 마무리 인사 후 종료
+    # 마지막 답(회상·일기 5번째) → 마무리 인사 후 종료. [수정하기] 중 '다 됐어요'도 (12/2)
+    if session.turn_count >= _max_turns(session) or (_fixing(session) and coach.fix_done(text)):
         reply, signal = _ask(db, session, ctx, end="COMPLETED")
         if signal == "UNCLEAR":  # 마지막 답이 뜻 모를 말 — 끝내지 않고 마지막 질문을 다시
             return _unclear(db, session, room)
@@ -985,21 +1017,53 @@ def post_turn(session_id: uuid.UUID, body: TurnIn, device: CurrentDevice, db: DB
     return _out(db, session, room, reply)
 
 
-@router.post("/{session_id}/more", response_model=SessionOut)
-def talk_more(session_id: uuid.UUID, device: CurrentDevice, db: DB):
-    """끝난 회상·사진첩 대화를 [더 이야기할래요]로 다시 연다 (D110) — 앞 대화를 다 본 채 질문 MORE_TURNS 개 더.
+def _recall_reopenable(db, session: TalkSession, fix: bool) -> None:
+    """오늘의 한 장(MEMORY) 대화를 다시 열 수 있는지 (12/2 '오늘 나눈 이야기'·'지난 회상').
 
-    옛 방식(같은 사진으로 새 사진첩 대화)은 AI 가 앞 이야기를 몰라 첫 질문부터 다시 했다. 한 대화에 MORE_ROUNDS 번까지,
-    잘 끝난 대화(COMPLETED·LIMIT)만, 마지막 말 뒤 30분 안. 사진첩 하루 상한(ALBUM_PER_DAY)에는 세지 않는다.
+    시간 제한 없이 끝난 대화(오류·위급 빼고) — 앱을 닫아 30분 지난 대화는 여기서 끝내고 연다.
+    [수정하기]는 오늘 대화만. 한 대화 하루 RECALL_MORE_PER_DAY 번, 지난 날 대화는 사진첩 하루 상한을 함께 쓴다.
+    """
+    if session.ended_at is None:
+        if not _stale(session):  # 아직 하는 중 — 화면이 이어서 하기로 연다
+            raise ApiError(409, "MORE_NOT_ALLOWED", "이 이야기는 이어서 할 수 없어요. 다음에 또 들려주세요.")
+        _finish(db, session, "NO_RESPONSE")
+    if session.end_reason == "ERROR" or session.emotion_flag == "RISK":
+        raise ApiError(409, "MORE_NOT_ALLOWED", "이 이야기는 이어서 할 수 없어요. 다음에 또 들려주세요.")
+    past = session.started_at.astimezone(TZ).date() != today_kst()
+    if fix and past:
+        raise ApiError(409, "FIX_NOT_TODAY", "지난 이야기는 고칠 수 없어요. 더 이야기해 주시면 덧붙여 둘게요.")
+    if _reopens_today(session) >= RECALL_MORE_PER_DAY:
+        raise ApiError(409, "MORE_LIMIT", "이 사진 이야기는 오늘 여기까지 해요. 내일 또 들려주세요.")
+    if past and not _reopens_today(session) and _album_like_today(db, session.room_id) >= ALBUM_PER_DAY:
+        raise ApiError(409, "ALBUM_LIMIT", "오늘은 사진 이야기를 다 했어요. 내일 또 해요")
+
+
+@router.post("/{session_id}/more", response_model=SessionOut)
+def talk_more(session_id: uuid.UUID, device: CurrentDevice, db: DB, body: MoreIn | None = None):
+    """끝난 회상·사진첩 대화를 다시 연다 (D110) — 앞 대화를 다 본 채 질문 MORE_TURNS 개 더.
+
+    옛 방식(같은 사진으로 새 사진첩 대화)은 AI 가 앞 이야기를 몰라 첫 질문부터 다시 했다.
+    사진첩(ALBUM): 끝난 화면의 [더 이야기할래요] — 한 대화에 MORE_ROUNDS 번까지, 잘 끝난 대화(COMPLETED·LIMIT)만,
+    마지막 말 뒤 30분 안. 사진첩 하루 상한(ALBUM_PER_DAY)에는 세지 않는다.
+    오늘의 한 장(MEMORY): 위 조건 대신 _recall_reopenable (12/2). fix 면 [수정하기] — 고칠 곳을 묻는 고정 질문으로 연다.
     """
     session = load_session(db, session_id, device, lock=True)
-    if session.kind not in ("MEMORY", "ALBUM") or session.end_reason not in ("COMPLETED", "LIMIT") or _stale(session):
+    fix = bool(body and body.fix)
+    if session.kind == "MEMORY":
+        _recall_reopenable(db, session, fix)
+    elif session.kind != "ALBUM" or fix or session.end_reason not in ("COMPLETED", "LIMIT") or _stale(session):
         raise ApiError(409, "MORE_NOT_ALLOWED", "이 이야기는 이어서 할 수 없어요. 다음에 또 들려주세요.")
-    if len(_reopens(session)) >= MORE_ROUNDS:
+    elif len(_reopens(session)) >= MORE_ROUNDS:
         raise ApiError(409, "MORE_LIMIT", "이 사진 이야기는 여기까지 해요. 다음에 또 들려주세요.")
     room = db.get(FamilyRoom, session.room_id)
     session.ended_at = session.end_reason = None
     q = session.turn_count + 1
+    if fix:  # AI 를 부르지 않는다 — 고칠 곳은 어르신이 말씀하신다
+        _add_turn(session, "AI", coach.FIX_ASK.text, question_type=coach.FIX_ASK.question_type, more=q, fix=True)
+        _last_reply[session.session_id] = coach.FIX_ASK
+        session.turn_count = q
+        db.commit()
+        return _out(db, session, room, coach.FIX_ASK)
     reply, signal = _ask(
         db, session, coach_context(db, room, session), turn_no=q, max_turns=max(_max_turns(session), q - 1 + MORE_TURNS)
     )

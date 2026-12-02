@@ -7,7 +7,8 @@ import { setElderFont } from '../lib/elderFont'
 import { clearPaused } from '../lib/pausedSession'
 
 /** 앞 화면이 navigate(…, { state }) 로 넘기는 것 */
-export type ElderNavState = { session?: SessionOut; photoUrl?: string; home?: ElderHomeOut }
+// turns·back (12/2): '오늘 나눈 이야기'·'지난 회상'에서 다시 연 대화 — 앞 대화 말풍선, 끝나면 돌아갈 화면
+export type ElderNavState = { session?: SessionOut; photoUrl?: string; home?: ElderHomeOut; turns?: TurnOut[]; back?: string }
 
 /**
  * 화면이 아직 떠 있는지. 요청을 기다리는 동안 [처음으로]·뒤로 가기로 떠났으면 응답이 와도 이동·낭독하지 않는다.
@@ -37,7 +38,8 @@ export function useElderSession(sessionId: string) {
   const [session, setSession] = useState<SessionOut | undefined>(state.session)
   const [home, setHome] = useState<ElderHomeOut | undefined>(state.home)
   const [photoUrl] = useState<string | undefined>(state.photoUrl)
-  const [history, setHistory] = useState<TurnOut[]>()
+  const [history, setHistory] = useState<TurnOut[] | undefined>(state.turns)
+  const [back] = useState(state.back)
 
   // 넘겨받은 state 는 위 state 로 옮겼으니 주소에서 지운다 → 새로고침하면 서버에서 다시 읽는다(30분 복귀 경로)
   useEffect(() => {
@@ -76,5 +78,5 @@ export function useElderSession(sessionId: string) {
       .catch(() => live.current && nav('/elder', { replace: true }))
   }, [sessionId, session, home, nav, live])
 
-  return { session, home, photoUrl, history }
+  return { session, home, photoUrl, history, back }
 }

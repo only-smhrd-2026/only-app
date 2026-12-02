@@ -37,6 +37,12 @@ class SessionCreateIn(BaseModel):
     resume_of: uuid.UUID | None = None  # 잡담만: '지난 이야기'에서 [이어서 하기] 한 잡담 (D106)
 
 
+class MoreIn(BaseModel):
+    """POST /elder/sessions/{id}/more — 본문 없으면 [더 이야기하기], fix 면 [수정하기] (12/2, 오늘 대화만)."""
+
+    fix: bool = False
+
+
 class ChatItemOut(BaseModel):
     """'지난 이야기' 목록 한 줄 (D106). 대화 내용은 GET /elder/sessions/{id} 의 turns 로 읽는다."""
 
