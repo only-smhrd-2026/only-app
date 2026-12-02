@@ -399,7 +399,7 @@ def test_google_tts_adapter(monkeypatch):
 
 def test_tts_markup_pauses():
     """11/25 실사용 '띄어 읽기를 못 한다' → 문장 끝·쉼표·따온 말 뒤에 쉼. 글 속 대괄호는 쉼 표시가 되지 않게."""
-    assert tts.markup("바다에 가셨군요. 누구랑 가셨어요?") == "바다에 가셨군요. [pause] 누구랑 가셨어요?"
+    assert tts.markup("바다에 가셨군요. 누구랑 가셨어요?") == "바다에 가셨군요. [pause short] 누구랑 가셨어요?"
     assert tts.markup("할머니, 오늘은 수요일이에요.") == "할머니, [pause short] 오늘은 수요일이에요."
     assert tts.markup("제가 '언니랑 같이'라고 들었어요.") == "제가 '언니랑 같이' [pause short] 라고 들었어요."
     assert tts.markup("[pause long] 괄호") == "(pause long) 괄호"

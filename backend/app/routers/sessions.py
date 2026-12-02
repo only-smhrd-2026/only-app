@@ -976,6 +976,10 @@ def post_turn(session_id: uuid.UUID, body: TurnIn, device: CurrentDevice, db: DB
         _finish(db, session, reason)
         db.commit()
         return _out(db, session, room, reply, "ENDED", reason)
+    if session.kind == "CHAT" and reply.question_type == "CLOSING":  # 심심이가 작별 인사를 했다 — 여기서 끝 (12/2)
+        _finish(db, session, "COMPLETED")
+        db.commit()
+        return _out(db, session, room, reply, "ENDED", "COMPLETED")
     session.turn_count += 1
     db.commit()
     return _out(db, session, room, reply)

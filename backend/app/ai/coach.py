@@ -266,6 +266,37 @@ def confirm_answer(text: str) -> str | None:
     return None
 
 
+def _first(text: str) -> str:
+    """첫 문장 — '네, 할머니!'처럼 짧은 첫마디도 한 문장으로 본다"""
+    return re.split(r"(?<=[.!?])\s+", text.strip(), maxsplit=1)[0]
+
+
+def repeats(text: str, turns: list[dict[str, Any]]) -> bool:
+    """바로 앞 심심이 말과 첫 문장이 같은지 (12/2 팀원 실사용 '기계적' — '네, 할머니! … 불러 주세요'를 되풀이)"""
+    last = next((t["text"] for t in reversed(turns) if t["speaker"] == "AI"), "")
+    return bool(last) and _first(text) == _first(last)
+
+
+def _call_fresh(prompt: str, data: dict[str, Any], schema: type, turns: list[dict[str, Any]]) -> Any:
+    """AI 호출 — 바로 앞 말과 같은 첫마디면 한 번만 다시 부른다. 다시 부른 것이 실패하면 처음 답 그대로"""
+    out = llm.call_json(prompt, data, schema)
+    if repeats(out.text, turns):
+        try:
+            out = llm.call_json(prompt, data, schema)
+        except (llm.LlmError, NotImplementedError):
+            pass
+    return out
+
+
+# 심심이 말이 작별 인사인지 — 질문(물음표)이 없고 '불러 주세요' 같은 끝인사가 있으면 (12/2 팀원 실사용:
+# 작별 인사를 하고도 STOP 을 안 내서 '알겠어'에 또 작별 인사를 되풀이함). 잡담만 본다
+FAREWELL = re.compile(r"(불러|물어봐)\s?주세요|안녕히\s?(계세요|주무세요)|다음에\s?또\s?(이야기|만나)|들어가세요")
+
+
+def is_farewell(text: str) -> bool:
+    return "?" not in text and bool(FAREWELL.search(text))
+
+
 def next_question(
     ctx: CoachContext, turn_no: int, quiz: QuizPlan | None = None, max_turns: int = MAX_TURNS
 ) -> tuple[CoachReply, str, bool]:
@@ -277,7 +308,8 @@ def next_question(
     signal 이 SAD·RISK·STOP 이면 reply 는 마무리 인사다 — 호출자가 대화를 끝낸다 (FR-AI-005, D55). LOW 는 이어 간다.
     """
     try:
-        out = llm.call_json("memory_coach", _memory_data(ctx, turn_no, quiz=quiz, max_turns=max_turns), CoachTurn)
+        data = _memory_data(ctx, turn_no, quiz=quiz, max_turns=max_turns)
+        out = _call_fresh("memory_coach", data, CoachTurn, ctx.turns)
     except (llm.LlmError, NotImplementedError):
         return (_quiz_reply(quiz.fallback, "", []) if quiz else memory_fallback(turn_no)), UNREAD, False
     if out.signal != "NONE" and not any(t["speaker"] == "ELDER" for t in ctx.turns):  # 어르신 말 전의 신호 → 무시
@@ -629,13 +661,14 @@ def chat_reply(data: dict[str, Any]) -> tuple[CoachReply, str, bool]:
     STOP·closing 이면 그 말은 마무리 인사(질문 없음). AI 가 실패하면 고정 문장과 UNREAD (D14).
     """
     try:
-        out = llm.call_json("chat_buddy", data, ChatTurn)
+        out = _call_fresh("chat_buddy", data, ChatTurn, data["turns"])
     except (llm.LlmError, NotImplementedError):
         return (CHAT_CLOSING if data.get("closing") else CHAT_FALLBACK), UNREAD, False
     signal = out.signal if any(t["speaker"] == "ELDER" for t in data["turns"]) else "NONE"  # 어르신 말 전 신호는 무시
     if signal in URGENT_CLOSINGS:
         return URGENT_CLOSINGS[signal], signal, out.private
-    closing = signal == "STOP" or bool(data.get("closing"))
+    # 작별 인사를 했으면 마무리(CLOSING) — 호출자가 대화를 끝낸다 (12/2). 그만(STOP)과 달리 잘 끝난 대화로 남는다
+    closing = signal == "STOP" or bool(data.get("closing")) or (signal == "NONE" and is_farewell(out.text))
     go = None if closing or out.go == "NONE" else out.go
     reply = _chat(out.text, out.face, "CLOSING" if closing else "NONE", go=go, topic=out.topic or None)
     return reply, signal, out.private
