@@ -25,7 +25,7 @@ from app.config import (
 )
 from app.models import ELDER_SPOKE, CareDay, Diary, MoodCheck, Notification, TalkSession, UrgentAlert, WeeklySummary
 from app.routers.diaries import _member_names
-from app.services.care import ASK_NAMES
+from app.services.care import ASK_NAMES, shareable
 
 # '이번 주 달라진 점'의 문장 조각 (changes). 점수·진단처럼 들리는 말은 쓰지 않는다 (NFR-DE-003)
 # 마음 체크 단계 문장 — 가족 홈(HOME_001.tsx 의 CHECK_TEXT)과 글자가 같다 (D56)
@@ -230,11 +230,12 @@ def changes(db: Session, row: WeeklySummary) -> list[dict[str, str]]:
         out.append(_line("CHECK", text, check.level != "USUAL"))
 
     # ⑤ 꼬마심심이가 한 일 — 첫인사로 여쭌 안부와 하신 답 (돌봄 루프, services/care.py)
-    asked = db.execute(
-        select(CareDay.topic, CareDay.reaction)
+    asked = db.scalars(
+        select(CareDay)
         .where(CareDay.room_id == room_id, CareDay.asked_at >= start, CareDay.asked_at < end)
         .order_by(CareDay.care_date)
     ).all()
+    asked = [row for row in asked if shareable(row)]
     if asked:
         got = Counter(a.reaction for a in asked)
 

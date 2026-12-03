@@ -22,7 +22,7 @@ import { clearPaused, readChat, savePaused, type Paused } from '../../lib/paused
 import './ELDER_CHAT.css'
 
 /** 이어서 할 때 ELDER_CHAT_002 가 넘기는 것 */
-export type ChatNavState = { home?: ElderHomeOut; resumeOf?: string; earlier?: TurnOut[]; earlierLabel?: string }
+export type ChatNavState = { activityOffer?: number; home?: ElderHomeOut; resumeOf?: string; earlier?: TurnOut[]; earlierLabel?: string }
 
 const GO_PATH: Record<ChatGo, string> = {
   DIARY: '/elder/diary',
@@ -67,7 +67,7 @@ export default function ELDER_CHAT_001() {
   const weather = useFetch<ElderWeatherOut>('/api/elder/weather') // 날씨 심심이 (11/26) — 서버가 30분 기억
   const [resume, setResume] = useState(start.resumeOf ? start : undefined) // [새로 이야기하기]면 지난 이야기를 뗀다
   // 30분 안에 하던 잡담 (D107). '지난 이야기'의 [이어서 하기]로 왔으면 그 이야기로 새 잡담을 연다
-  const [kept] = useState(() => (start.resumeOf ? null : readChat()))
+  const [kept] = useState(() => (start.resumeOf || start.activityOffer ? null : readChat()))
   const [sessionId, setSessionId] = useState(() => kept?.id ?? crypto.randomUUID())
   const [session, setSession] = useState<SessionOut>()
   const [history, setHistory] = useState<TurnOut[]>() // 이어서 연 잡담의 지난 말
@@ -91,7 +91,7 @@ export default function ELDER_CHAT_001() {
         sessionId === kept?.id
           ? reopen(kept)
           : api<SessionOut>('/api/elder/sessions', {
-              body: { session_id: sessionId, kind: 'CHAT', ...(resume?.resumeOf ? { resume_of: resume.resumeOf } : {}) },
+              body: { session_id: sessionId, kind: 'CHAT', activity_offer: start.activityOffer, ...(resume?.resumeOf ? { resume_of: resume.resumeOf } : {}) },
             }).then((s) => ({ s }))
       opening.current.set(sessionId, open)
     }

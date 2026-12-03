@@ -152,6 +152,9 @@ class ChatTurn(BaseModel):
     # RUDE 거친 말·UNCLEAR 뜻 모를 말 — 회상 CoachTurn 과 같음 (D112)
     signal: Literal["NONE", "LOW", "RISK", "BODY", "STOP", "RUDE", "UNCLEAR"] = "NONE"
     private: bool = False
+    activity_participated: bool = False
+    care_asked: bool = False
+    care_reaction: Literal["OK", "SAME", "DENY"] | None = None
 
     @model_validator(mode="before")
     @classmethod

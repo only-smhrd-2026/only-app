@@ -292,6 +292,8 @@ def _ask(
     turn_no: int | None = None,
     resume_of: uuid.UUID | None = None,
     max_turns: int | None = None,
+    activity: str | None = None,
+    offer_id: int | None = None,
 ) -> tuple[CoachReply, str]:
     """코치 호출 + AI 턴 저장 (latency_ms 기록). end(종료 사유)가 있으면 질문 대신 마무리 인사.
 
@@ -308,9 +310,21 @@ def _ask(
     limit = max_turns or _max_turns(session)
     off = _story_offset(session)  # 코치에는 사진 질문 번호로 넘긴다 — 어제 이야기 질문은 세지 않는다 (D77)
     signal, private, code = "NONE", False, None
+    care_plan = None
     if session.kind == "CHAT":
         room = db.get(FamilyRoom, session.room_id)
-        data = chat.data(db, room, session, closing=end is not None, max_turns=limit, resume_of=resume_of)
+        if not session.turns and not resume_of:
+            care_plan = care.pick(db, session.room_id)
+        data = chat.data(
+            db,
+            room,
+            session,
+            closing=end is not None,
+            max_turns=limit,
+            resume_of=resume_of,
+            care_opening=care.fact(care_plan) if care_plan else None,
+            activity=activity,
+        )
         reply, signal, private = coach.chat_reply(data)
     elif session.kind == "DIARY":
         if end is None:
@@ -355,7 +369,14 @@ def _ask(
     # 오늘의 안부에 하신 답이면 AI 가 본 신호를 돌봄 일지에 반응으로 적는다 (11/19 돌봄 루프).
     # 읽지 못한 답은 적지 않는다 — '괜찮다고 하셨어요'로 남아 가족이 잘못 안심하지 않게
     if read and last and last.get("care") and session.turns[-1].get("reply_to_turn_no") == last["turn_no"]:
-        care.react(db, session.room_id, signal)
+        if not (private or session.private_flag):
+            care.react(
+                db,
+                session.room_id,
+                signal,
+                care_id=last.get("care_id"),
+                reaction=getattr(reply, "care_reaction", None),
+            )
     # 가족이 부탁한 질문에 하신 답 (D123) — 첫 답 하나만
     if last and last.get("ask_id") and session.turns[-1].get("reply_to_turn_no") == last["turn_no"]:
         keep = not (private or session.private_flag or signal in ("RISK", "BODY", "RUDE"))
@@ -372,10 +393,29 @@ def _ask(
     if signal == "BODY":  # 몸이 위급하다는 말 — 가족 모두에게 바로, 비밀 부탁 대화여도 보낸다 (11/19 응급)
         alerts.raise_alert(db, db.get(FamilyRoom, session.room_id), session.session_id, "BODY")
         log.info("body urgent room=%s session=%s", session.room_id, session.session_id)
+    first = session.turns[0] if session.turns else {}
+    spoke = session.turns and session.turns[-1].get("speaker") == "ELDER"
+    participated = bool(
+        spoke
+        and first.get("activity_offer")
+        and read
+        and not (private or session.private_flag)
+        and signal in ("NONE", "LOW", "SAD")
+        and (getattr(reply, "activity_participated", False) or session.kind == "ALBUM")
+    )
+    asked = care_plan if getattr(reply, "care_asked", False) and read else None
+    if asked:
+        asked.asked_at = now_kst()
+        asked.numbers = {**asked.numbers, "chat_checkin": True}
     _add_turn(
         session,
         "AI",
         reply.text,
+        care=asked.topic if asked else None,
+        care_id=asked.care_id if asked else None,
+        activity=activity,
+        activity_offer=offer_id if activity else None,
+        activity_participated=participated or None,
         question_type=reply.question_type,
         question_code=code,
         latency_ms=int((time.perf_counter() - t0) * 1000),
@@ -400,7 +440,8 @@ def _ask_story(db, session: TalkSession, ctx: coach.CoachContext) -> CoachReply 
     화면이 첫 말을 기다리는 15초를 넘을 수 있다 (시간 초과 한 번이 약 9초).
     """
     t0 = time.perf_counter()
-    plan = care.pick(db, session.room_id)  # 오늘의 안부가 먼저 (11/19 돌봄 루프) — 없으면 가족 부탁 질문, 지난 이야기
+    # 회상은 기존 안부, 가족 부탁, 지난 이야기 순서로 묻는다.
+    plan = care.pick(db, session.room_id, include_new_checks=False)
     if plan is None and (asked := _ask_family(db, session)) is not None:
         return asked
     fact = story.pick(db, session.room_id) if plan is None else None
@@ -491,6 +532,9 @@ def _note_mood(db, session: TalkSession, signal: str, private: bool = False) -> 
     알림에는 대화 내용을 넣지 않는다. 로그에도 말은 남기지 않는다 (D15).
     """
     if private:
+        first = session.turns[0] if session.turns else {}
+        if care_id := first.get("care_id"):
+            care.hide_conversation(db, session.room_id, care_id)
         session.private_flag = True  # '애들한테 말하지 마' — 기운 없는 날·주간 요약에서 뺀다
     flag = {"LOW": "LOW", "SAD": "LOW", "RISK": "RISK"}.get(signal)
     if flag is None or _MOOD_RANK[flag] <= _MOOD_RANK.get(session.emotion_flag, 0):
@@ -760,10 +804,12 @@ def create_session(body: SessionCreateIn, device: CurrentDevice, db: DB):
     ctx = coach_context(db, room, session)
     # 그날 첫 회상 대화는 지난 대화의 이야기로 시작할 수 있다 (AI-07, D77). 물을 기억이 없으면 평소처럼 사진 질문
     reply = _ask_story(db, session, ctx) if session.kind == "MEMORY" else None
-    if session.kind == "CHAT" and resume_of is None:  # 잡담 첫 말 — 가족이 부탁한 질문이 있으면 그것부터 (D123)
+    offer_id = body.activity_offer if body.kind != "ALBUM" or photo_id else None
+    activity = care.activity_for_session(db, room.room_id, offer_id, body.kind)
+    if session.kind == "CHAT" and resume_of is None and not activity:
         reply = _ask_family(db, session)
     if reply is None:
-        reply, _ = _ask(db, session, ctx, resume_of=resume_of)  # 어르신 말 전이라 signal 은 늘 NONE (coach)
+        reply, _ = _ask(db, session, ctx, resume_of=resume_of, activity=activity, offer_id=offer_id)
     db.commit()
     return _out(db, session, room, reply)
 

@@ -34,6 +34,7 @@ class SessionCreateIn(BaseModel):
     kind: SessionKind
     photo_id: int | None = None
     pick_id: int | None = None
+    activity_offer: int | None = None
     resume_of: uuid.UUID | None = None  # 잡담만: '지난 이야기'에서 [이어서 하기] 한 잡담 (D106)
 
 

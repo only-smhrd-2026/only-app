@@ -59,6 +59,9 @@ def pairs_of(sessions: list[TalkSession]) -> list[dict[str, Any]]:
     """대화 → 모델에 줄 질문·답 쌍. ref(a1, a2 …)는 모델이 근거를 가리키는 짧은 이름표."""
     pairs: list[dict[str, Any]] = []
     for session in sessions:
+        first = session.turns[0] if session.turns else {}
+        if first.get("activity_offer") or first.get("care_id"):
+            continue  # 맞춤 돌봄 대화는 가족용 인용이나 기억으로 옮기지 않는다.
         by_no = {turn.get("turn_no"): turn for turn in session.turns}
         for turn in session.turns:
             said = " ".join(str(turn.get("text", "")).split())
