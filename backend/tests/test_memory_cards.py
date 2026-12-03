@@ -6,12 +6,22 @@
 import uuid
 from datetime import timedelta
 
+import pytest
+
 from app.ai import memory_card
 from app.ai.schemas import MemoryCardText
 from app.config import now_kst
 from app.db import SessionLocal
 from app.models import Photo, TalkSession
 from tests.conftest import setup_elder, signup
+
+
+@pytest.fixture(autouse=True)
+def whole_batch(monkeypatch):
+    """테스트 DB 는 모든 테스트가 같이 쓴다. 다른 테스트가 남긴 '어제 10시' 대화가 24시간 안이면(오전에 돌면)
+    한 차례 BATCH 10개를 먼저 차지해 이 파일의 대화가 밀린다 (12/3 오전 CI). 한 차례에 다 돌게 한다."""
+    monkeypatch.setattr(memory_card, "BATCH", 10_000)
+
 
 SAID = "옛날엔 뒷산에 가면 산딸기가 지천이었어"
 
