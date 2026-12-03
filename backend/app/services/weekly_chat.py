@@ -26,6 +26,9 @@ STATE = {"same": "평소", "good": "좋아짐", "watch": "지켜봄", "care": "�
 PARTS = ["그 주 요약", "심심이가 할 일", "심심이의 추천", "지난주에 한 일", "이야기 카드", "마음 체크", "가족 소식"]
 FAILED = "지금은 답하기 어려워요. 잠시 뒤에 다시 물어 주세요."
 REQUEST_TEXT = "부탁 알겠어요."
+# 급한 알림·몸이 아프신 일은 어르신께 되묻지 않는다 (12/3 — "받으신 급한 알림은 무슨 일" 여쭤보기가 나왔음)
+NO_ASK = ("알림", "위급", "응급", "아프", "아파", "다치", "넘어지", "쓰러", "병원")
+ALERT_TEXT = "급한 알림은 알림 화면에서 볼 수 있어요. 걱정되시면 바로 전화해 보세요."
 
 # 가장 최근 답이 내놓은 여쭐 질문·부탁 낱말 — 버튼을 누를 때 같은 것인지 본다. (방, 사람)마다 하나, 새로 물으면 바뀐다.
 # ponytail: 프로세스 메모리(워커 1개 D9) — 서버를 다시 켜면 비어 버튼이 '다시 말해 주세요'가 된다. 오래 둘 거면 DB 로
@@ -91,6 +94,10 @@ def answer(
         return {"kind": "ANSWER", "text": FAILED, "sources": [], "action": None}
     action = None
     draft: dict[str, str] = {}
+    if got.kind == "UNKNOWN" and any(w in message + (got.ask or "") for w in NO_ASK):
+        got.ask = None  # 위급·몸 이야기는 여쭤보기 대신 알림 화면·전화로
+        if any(w in message for w in ("알림", "위급", "응급")):
+            got.text = ALERT_TEXT
     if got.kind == "UNKNOWN" and got.ask:
         draft["ask"] = got.ask
         action = {

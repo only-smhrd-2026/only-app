@@ -72,6 +72,15 @@ def test_unknown_gives_ask_button_and_only_that_question_is_accepted(client):
     assert client.post(asks, json={"week_start": week, "question": question}).status_code == 201
 
 
+def test_alert_question_is_not_asked_to_elder(client):
+    """12/3 실서버 — 급한 알림 내용을 물으면 어르신께 '받으신 급한 알림' 여쭤보기가 나왔다. 알림 화면·전화로 돌린다."""
+    room_id, week = _week(client)
+    body = _ask(client, room_id, week, "급한 알림은 무슨 일이었어?").json()
+    assert (body["action"], body["text"]) == (None, weekly_chat.ALERT_TEXT)
+    body = _ask(client, room_id, week, "엄마 무릎 아프시대?").json()  # 몸 이야기도 되묻지 않는다
+    assert body["action"] is None
+
+
 def test_request_saves_plan_merges_and_weights_photo(client):
     room_id, week = _week(client)
     _photo(room_id, "바다에서 찍은 사진")
@@ -112,6 +121,9 @@ def test_daily_limit_and_members_only(client):
     "out",
     [
         {"kind": "ANSWER", "text": "다음 대화에서 여쭤볼게요."},  # 약속은 코드만
+        {"kind": "ANSWER", "text": "할머니는 요즘 조금 지치신 것 같아요."},  # 짐작 (12/3 실서버)
+        {"kind": "ANSWER", "text": "확인이 늦어서 저희가 살펴보고 있어요."},  # 하지 않는 일
+        {"kind": "ANSWER", "text": "할머니 안부 한 번 여쭤봐야겠어요."},  # 다짐
         {"kind": "ANSWER", "text": "치매는 아니에요."},  # 금지어
         {"kind": "UNKNOWN", "text": "그런 말씀은 없으셨어요."},  # 여쭐 질문 없음
         {"kind": "UNKNOWN", "text": "없으셨어요.", "ask": "김장 하세요"},  # 물음표 없음

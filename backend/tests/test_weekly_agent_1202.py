@@ -4,8 +4,8 @@ import uuid
 from datetime import date, timedelta
 
 from app.db import SessionLocal
-from app.models import CareDay, FamilyRoom, Photo, StoryFact, TalkSession, UrgentAlert
-from app.services import weekly
+from app.models import CareDay, FamilyRoom, MoodCheck, Photo, StoryFact, TalkSession, UrgentAlert
+from app.services import weekly, weekly_agent
 from app.services.weekly_agent import kin_words
 from tests.test_weekly import NOW, _at, _diary, _talk
 from tests.test_weekly_report import _room
@@ -95,7 +95,8 @@ def test_worry_missed_alert_and_kin_make_plan_recs_and_links(client):
     assert (links["worry"], links["kin"]) == (["p0", "r0"], ["r1"])
 
 
-def test_said_plan_becomes_rec_with_day_and_recs_stop_at_three(client):
+def test_said_plan_becomes_rec_with_day_and_recs_stop_at_three(client, monkeypatch):
+    monkeypatch.setattr(weekly_agent, "today_kst", lambda: date(2026, 11, 15))  # 말씀하신 지 5일 — 아직 추천
     room_id = _old_room(client)
     with SessionLocal() as db:
         _care(db, room_id, date(2026, 11, 10))
@@ -125,8 +126,29 @@ def test_said_plan_becomes_rec_with_day_and_recs_stop_at_three(client):
     assert (plan["title"], plan["why"], plan["note"]) == (
         "할머니 일정 챙겨드리기",
         "목요일에 무릎 병원에 가신대요.",
-        "화요일에 말씀하셨어요",
+        "11월 10일(화)에 말씀하셨어요",
     )
+    # 말씀하신 지 7일이 넘으면 지난 일일 수 있어 추천하지 않는다 (12/3)
+    monkeypatch.setattr(weekly_agent, "today_kst", lambda: date(2026, 11, 18))
+    assert "PLAN" not in [x["kind"] for x in _report(client, room_id)["recs"]]
+
+
+def test_no_talk_week_calls_and_down_check_is_watch(client):
+    """12/3 — 일주일 내내 이야기가 없던 주는 '대화한 날' 지켜봄 + 안부 전화, 마음 체크 '조금 지치셨어요'도 지켜봄."""
+    room_id = _old_room(client)
+    with SessionLocal() as db:
+        db.add(
+            MoodCheck(
+                room_id=room_id, check_date=date(2026, 11, 12), kind="PHQ9", answers=[1] * 9, total=9, level="DOWN"
+            )
+        )
+        db.commit()
+    r = _report(client, room_id)
+    rows = {x["key"]: x for x in r["rows"]}
+    assert (rows["days"]["state"], rows["check"]["state"]) == ("watch", "watch")
+    assert rows["check"]["say"] == "마음 체크에서 '요즘 조금 지치셨어요'가 나왔어요."
+    assert (r["recs"][0]["kind"], r["recs"][0]["why"]) == ("CALL", "일주일 동안 심심이와 이야기를 못 나누셨어요.")
+    assert r["level"] == "watch"
 
 
 def test_last_week_results_only_what_can_be_checked(client):

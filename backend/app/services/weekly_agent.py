@@ -77,11 +77,12 @@ CALL = {
     "MOOD": "마음은 좀 어떠신지 여쭤보기",
 }
 CHECK_WORD = {"USUAL": "평소", "DOWN": "가라앉음", "HARD": "힘듦"}
+CHECK_SAID = {"DOWN": "요즘 조금 지치셨어요", "HARD": "요즘 많이 힘드셨군요"}  # mood RESULTS 제목
 # (열쇠, 이름, 묶음, 단위, 기준 문장) — 화면 순서 그대로
 ROWS = [
     ("alerts", "급한 알림", "안전", "번", "1번이라도 오면"),
     ("missed", "못 받은 급한 알림", "안전", "번", "1번이라도 30분 넘게 아무도 확인하지 못하면"),
-    ("check", "마음 체크", "마음·기분", "", "'많이 힘드신 것 같아요'가 나오면"),
+    ("check", "마음 체크", "마음·기분", "", "'조금 지치셨어요'면 지켜봄, '많이 힘드셨군요'면 살펴봄"),
     ("low", "속상·쓸쓸한 날", "마음·기분", "일", f"{WEEKLY_MOOD_LOW_DAYS}일이면 지켜봄, {MOOD_CARE_DAYS}일이면 살펴봄"),
     ("good", "기분 좋았던 날", "마음·기분", "일", f"평소보다 {WEEKLY_GOOD_DROP}일 넘게 줄면"),
     ("worry", "같은 걱정", "잠·기운", "번", f"같은 걱정 {SAME_WORRY}번 이상"),
@@ -192,7 +193,8 @@ def _state(key: str, m: dict[str, Any], base: list[dict[str, Any]]) -> str:
     if key in ("alerts", "missed"):
         return "care" if now else "same"
     if key == "check":
-        return "care" if now == "HARD" else "same"
+        # '조금 지치셨어요'(DOWN)도 변화 없는 항목에 숨기지 않는다 (12/3)
+        return "care" if now == "HARD" else "watch" if now == "DOWN" else "same"
     if key == "low":
         return "care" if now >= MOOD_CARE_DAYS else "watch" if now >= WEEKLY_MOOD_LOW_DAYS else "same"
     if key == "worry":
@@ -229,7 +231,7 @@ def _say(key: str, state: str, m: dict[str, Any], base: float | None) -> str | N
     return {
         "alerts": lambda: f"급한 알림이 {n}번 있었어요.",
         "missed": lambda: f"급한 알림 {n}번을 30분 넘게 아무도 확인하지 못했어요.",
-        "check": lambda: "마음 체크에서 '많이 힘드신 것 같아요'가 나왔어요.",
+        "check": lambda: f"마음 체크에서 '{CHECK_SAID[n]}'가 나왔어요.",
         "low": lambda: f"일기에 속상하거나 쓸쓸하다고 하신 날이 {n}일이에요.",
         "good": lambda: f"'좋았어요'를 고르신 날이 평소보다 {round((base or 0) - n)}일 줄었어요.",
         "worry": lambda: f"{WORRY.get(m['worry_topic'], '같은')} 이야기를 {n}번 하셨어요.",
@@ -387,6 +389,8 @@ def _recs(
     out: list[dict[str, Any]] = []
     worry_on = rows["worry"]["state"] == "watch"
     care_row = next((rows[k] for k in ("alerts", "check", "low") if rows[k]["state"] == "care"), None)
+    # 일주일 내내 이야기가 없던 주(12/3)도 안부 전화 — 표의 '대화한 날' 줄과 잇는다
+    care_row = care_row or (rows["days"] if extra.get("quiet") else None)
     if worry_on or care_row:
         why = rows["worry"]["say"] if worry_on else care_row["say"]
         if any(p["kind"] == "CARE" for p in plan):
@@ -407,17 +411,20 @@ def _recs(
             StoryFact.is_active.is_(True),
             StoryFact.fact_date >= week,
             StoryFact.fact_date <= week + timedelta(days=6),
+            # 행사 날짜는 모른다 — 말씀하신 지 7일이 넘으면 지난 일일 수 있어 추천하지 않는다 (12/3)
+            StoryFact.fact_date >= today_kst() - timedelta(days=7),
         )
         .order_by(StoryFact.fact_date.desc(), StoryFact.fact_id.desc())
         .limit(1)
     )
     if fact:
+        said = fact.fact_date
         out.append(
             {
                 "kind": "PLAN",
                 "title": f"{extra['hon']} 일정 챙겨드리기",
                 "why": fact.fact_text,
-                "note": f"{DAYS[fact.fact_date.weekday()]}요일에 말씀하셨어요",
+                "note": f"{said.month}월 {said.day}일({DAYS[said.weekday()]})에 말씀하셨어요",
                 "rows": [],
             }
         )
@@ -541,14 +548,18 @@ def build(
     room = db.get(FamilyRoom, room_id)
     hon = room.elder_honorific if room else "어르신"
 
-    def week_of(w: date, now: bool) -> tuple[list[dict], list[dict], list[dict]]:
+    def week_of(w: date, now: bool, quiet: bool = False) -> tuple[list[dict], list[dict], list[dict]]:
         rows = _rows(metrics, w)
+        if quiet:  # 일주일 내내 이야기가 없던 주 (12/3, signal 'QUIET') — 평소 값이 없어도 '대화한 날' 줄을 지켜봄으로
+            days = next(r for r in rows if r["key"] == "days")
+            days.update(state="watch", say="일주일 동안 심심이와 이야기를 못 나누셨어요.", rule="일주일 내내 없으면")
         plan = _plan(db, room_id, w, metrics[w], now, names)
         asks = (saved.get("asks") or []) if now and _waiting(db, room_id, names) is None else []
-        recs = _recs(db, room_id, w, {r["key"]: r for r in rows}, metrics[w], plan, {"hon": hon, "asks": asks})
+        extra = {"hon": hon, "asks": asks, "quiet": quiet}
+        recs = _recs(db, room_id, w, {r["key"]: r for r in rows}, metrics[w], plan, extra)
         return rows, plan, recs
 
-    rows, plan, recs = week_of(week, latest)
+    rows, plan, recs = week_of(week, latest, sig.get("quiet", False))
     # 가족 부탁 (D134 '계획에 넣기') — 그 주에 저장된 주제마다 한 줄, 있으면 '평소처럼' 줄은 뺀다(가중은 picks)
     asked = [
         {

@@ -9,7 +9,7 @@ from app.ai import weekly as weekly_ai
 from app.ai.schemas import WeeklyCard, WeeklyCards
 from app.config import TZ
 from app.db import SessionLocal
-from app.models import FamilyAsk, MoodCheck, Notification, TalkSession, UrgentAlert, WeeklySummary
+from app.models import FamilyAsk, FamilyRoom, MoodCheck, Notification, TalkSession, UrgentAlert, WeeklySummary
 from app.services import weekly, weekly_report
 from tests.conftest import make_room, setup_elder, signup
 from tests.test_mood_signal import _say, _start
@@ -30,8 +30,21 @@ def _signal(room_id, week=WEEK):
 
 
 def test_quiet_week_is_calm(client):
-    room_id = _room(client)
+    room_id = _room(client)  # 그 주 뒤에 생긴 방 — 아무 기록이 없어도 신호 없이 '시작 전' (12/3)
+    assert _signal(room_id) == ("calm", "아직 이야기를 나누기 전이에요.", {})
+    with SessionLocal() as db:
+        _talk(db, room_id, _at(10), texts=("응 잘 지냈어",))
+        db.commit()
     assert _signal(room_id) == ("calm", "평소처럼 잘 지내셨어요.", {})
+
+
+def test_no_talk_all_week_is_watch(client):
+    """그 주 전에 생긴 방인데 일주일 내내 대화·일기가 없으면 '잘 지내셨어요'가 아니라 지켜봐요 (12/3 실서버)."""
+    room_id = _room(client)
+    with SessionLocal() as db:
+        db.get(FamilyRoom, room_id).created_at = _at(9) - timedelta(weeks=1)
+        db.commit()
+    assert _signal(room_id)[:2] == ("watch", "일주일 동안 심심이와 이야기를 못 나누셨어요.")
 
 
 def test_mood_days_two_is_watch_three_is_care(client):
