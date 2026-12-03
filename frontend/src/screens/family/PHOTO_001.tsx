@@ -124,7 +124,6 @@ function Album({ room }: { room: RoomOut }) {
   const [mk, setMk] = useState<string | undefined>(saved?.mk) // 지금 보는 달 열쇠 — 없으면 맨 앞 달
   const [anim, setAnim] = useState('') // 달을 넘길 때 미끄러지는 방향
   const [all, setAll] = useState(false) // '모든 사진' 판
-  const [mini, setMini] = useState(false) // 내리면 연도 줄을 숨긴다
   const [yearSheet, setYearSheet] = useState(false) // 연도 고르기 판 (11/30 갤럭시 실사용 ②)
   useBackClose(yearSheet, () => setYearSheet(false))
   const [viewId, setViewId] = useState<number | undefined>(saved?.viewId) // 사진 보기
@@ -168,15 +167,8 @@ function Album({ room }: { room: RoomOut }) {
     return () => window.clearTimeout(timer)
   }, [note])
 
-  // 틀의 스크롤 칸(.fam-body)을 내리면 연도 줄을 접는다 (시안 .top.mini)
+  // 틀의 스크롤 칸(.fam-body). 연도 줄은 고정 바 밖이라 내리면 그냥 올라간다 — 접었다 펴면 짧은 달에서 떨렸다 (12/3)
   const scroller = () => topRef.current?.closest('.fam-body') ?? null
-  useEffect(() => {
-    const body = topRef.current?.closest('.fam-body')
-    if (!body) return
-    const onScroll = () => setMini(body.scrollTop > 30)
-    body.addEventListener('scroll', onScroll, { passive: true })
-    return () => body.removeEventListener('scroll', onScroll)
-  }, [])
 
   // 고른 달 탭이 달 줄 가운데 오게
   const tabsRef = useRef<HTMLElement>(null)
@@ -284,15 +276,15 @@ function Album({ room }: { room: RoomOut }) {
 
   return (
     <main className="ph">
-      <div ref={topRef} className={`ph-top${mini ? ' mini' : ''}`}>
-        <div className="ph-year">
-          {curYear && (
-            <button type="button" className="ph-year-btn" aria-label={`${curYear} — 누르면 연도 고르기`} onClick={() => setYearSheet(true)}>
-              {curYear}
-              <FamIcon name="chevDown" />
-            </button>
-          )}
-        </div>
+      <div className="ph-year">
+        {curYear && (
+          <button type="button" className="ph-year-btn" aria-label={`${curYear} — 누르면 연도 고르기`} onClick={() => setYearSheet(true)}>
+            {curYear}
+            <FamIcon name="chevDown" />
+          </button>
+        )}
+      </div>
+      <div ref={topRef} className="ph-top">
         <div className="ph-months">
           <button type="button" className="ph-grid-btn" aria-label="모든 달 보기" onClick={() => setAll(true)} disabled={!months.length}>
             <FamIcon name="grid" />

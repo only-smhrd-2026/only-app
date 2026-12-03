@@ -6,6 +6,7 @@ from datetime import datetime, time, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
 from app.ai.weekly import summarize
@@ -13,7 +14,8 @@ from app.config import STORY_KEEP_DAYS, TZ, now_kst, settings
 from app.db import SessionLocal
 from app.models import Diary, FamilyRoom, MoodCheck, Notification, StoryFact, TalkSession, WeeklySummary
 from app.routers.devices import notify_family
-from app.services import weekly
+from app.routers.mood import check_level, score
+from app.services import care, weekly
 
 
 def fill(db: Session, room_id: int, now: datetime) -> dict[str, int]:
@@ -249,6 +251,95 @@ def fill_monthly(db: Session, room_id: int, weeks: list[datetime]) -> dict[str, 
     return counts
 
 
+CARE_SCENARIOS = {
+    "lonely": ("UCLA3", [2, 2, 2], "LONELY", "혼자 있는 시간이 길어서 쓸쓸해요."),
+    "worry": ("GAD7", [2] * 7, "MOOD", "요즘 걱정이 떠나질 않아요."),
+    "low": ("PHQ9", [0, 2, 0, 2, 1, 0, 0, 0, 0], "MOOD", "요즘 마음이 가라앉아요."),
+    "usual": None,
+}
+
+
+def fill_care_demo(db: Session, room_id: int, now: datetime, scenario: str) -> dict[str, int]:
+    """전용 시연 방에만 지난주 활동 근거를 추가한다. 같은 자료는 한 번만 넣는다."""
+    room = db.get(FamilyRoom, room_id, with_for_update=True)
+    if not room or room.status != "ACTIVE" or not room.elder_name.startswith("돌봄시연"):
+        raise ValueError("어르신 이름이 '돌봄시연'으로 시작하는 활성 전용 방에서만 실행할 수 있어요")
+    _, end, week = weekly.window(now)
+    at = datetime.combine(week + timedelta(days=2), time(10), tzinfo=TZ)
+    key = uuid.uuid5(uuid.NAMESPACE_URL, f"haru-care-demo:{room_id}:{week}:{scenario}")
+    fixture = CARE_SCENARIOS[scenario]
+    activity = offer = row = None
+    said = "오늘은 산책길에 꽃을 봤어요."
+    if fixture:
+        kind, answers, topic, said = fixture
+        total = score(kind, answers)
+        db.execute(
+            pg_insert(MoodCheck)
+            .values(
+                room_id=room_id,
+                check_date=at.date(),
+                kind=kind,
+                answers=answers,
+                total=total,
+                level=check_level(total, kind),
+            )
+            .on_conflict_do_nothing(constraint="uq_mood_checks_room_id_check_date_kind")
+        )
+        check = db.scalar(
+            select(MoodCheck).where(
+                MoodCheck.room_id == room_id, MoodCheck.kind == kind, MoodCheck.check_date == at.date()
+            )
+        )
+        if check.answers != answers:
+            raise ValueError("시연 날짜에 기존 검사 결과가 있어요")
+        activity = care.offer_for_check(db, check)
+        offer = check.check_id
+        row = care.lock_day(db, room_id, at.date())
+        if row.asked_at is None and row.topic == topic:
+            row.asked_at = at
+            row.reaction = "SAME"
+            row.numbers = {**row.numbers, "chat_checkin": True}
+    first = {"turn_no": 1, "speaker": "AI", "text": "요즘 어떻게 지내세요?", "created_at": at.isoformat()}
+    if activity:
+        first.update(activity=activity, activity_offer=offer)
+    if row and row.asked_at == at:
+        first.update(care=row.topic, care_id=row.care_id)
+    added = db.execute(
+        pg_insert(TalkSession)
+        .values(
+            session_id=key,
+            room_id=room_id,
+            kind="CHAT",
+            input_mode="VOICE",
+            started_at=at,
+            ended_at=at + timedelta(minutes=1),
+            end_reason="COMPLETED",
+            turn_count=2,
+            turns=[
+                first,
+                {
+                    "turn_no": 2,
+                    "speaker": "ELDER",
+                    "text": said,
+                    "created_at": (at + timedelta(seconds=10)).isoformat(),
+                    "reply_to_turn_no": 1,
+                },
+                {
+                    "turn_no": 3,
+                    "speaker": "AI",
+                    "text": "이야기해 주셔서 고마워요.",
+                    "created_at": (at + timedelta(seconds=20)).isoformat(),
+                    **({"activity_participated": True} if activity else {}),
+                },
+            ],
+        )
+        .on_conflict_do_nothing()
+        .returning(TalkSession.session_id)
+    ).scalar_one_or_none()
+    weekly.build(db, room_id, end + timedelta(seconds=1))
+    return {"sessions": int(added is not None)}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="기존 자료를 보존하며 시연용 지난 기록을 넣습니다.")
     parser.add_argument("--room-id", type=int, required=True)
@@ -256,9 +347,10 @@ def main() -> None:
     monthly_mode = parser.add_mutually_exclusive_group()
     monthly_mode.add_argument("--monthly-preview", action="store_true", help="DB 연결 없이 최근 4주 작업 범위 보기")
     monthly_mode.add_argument("--monthly-apply", action="store_true", help="최근 4주 기록과 집계 저장")
+    monthly_mode.add_argument("--care-scenario", choices=CARE_SCENARIOS, help="로컬 전용 방에 돌봄 시연 자료 추가")
     parser.add_argument("--as-of", type=datetime.fromisoformat, help="4주 범위 기준 시각 (시간대 생략 시 한국 시간)")
     args = parser.parse_args()
-    if args.as_of is not None and not (args.monthly_preview or args.monthly_apply):
+    if args.as_of is not None and not (args.monthly_preview or args.monthly_apply or args.care_scenario):
         parser.error("--as-of는 4주 시연 모드에서만 사용할 수 있어요")
     now = args.as_of or now_kst()
     if now.tzinfo is None:
@@ -270,11 +362,17 @@ def main() -> None:
             print(f"{(end - timedelta(days=6)).date()} ~ {end.date()}: 대화 2건, 일기 2건, 주간 집계·AI 요약")
         if args.monthly_preview:
             return
+    if args.care_scenario and (
+        not settings.is_dev or make_url(settings.DATABASE_URL).host not in ("localhost", "127.0.0.1", "::1")
+    ):
+        parser.exit(1, "돌봄 시연 자료는 로컬 개발 DB에서만 넣을 수 있어요\n")
     if not settings.is_dev and not args.force:
         parser.exit(1, "APP_ENV=deploy에서는 --force를 붙여야 시연 자료를 넣을 수 있어요\n")
     with SessionLocal() as db:
         try:
-            if args.monthly_apply:
+            if args.care_scenario:
+                counts = fill_care_demo(db, args.room_id, now, args.care_scenario)
+            elif args.monthly_apply:
                 counts = fill_monthly(db, args.room_id, weeks)
                 db.commit()
                 # 네 주 모두 카드·결론을 채운다. 이미 AI 를 부른 주는 summarize 가 건너뛴다. 알림은 보내지 않는다

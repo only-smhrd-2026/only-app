@@ -99,6 +99,8 @@ def data(
     closing: bool,
     max_turns: int,
     resume_of: uuid.UUID | None = None,
+    care_opening: str | None = None,
+    activity: str | None = None,
 ) -> dict[str, Any]:
     """chat_buddy 프롬프트에 넘기는 JSON 데이터 (프롬프트 '입력' 절과 같은 이름).
 
@@ -108,7 +110,12 @@ def data(
     first = session.turns[0] if session.turns else {}
     earlier = earlier_of(db, room.room_id, resume_of or first.get("resume_of"))
     turns = [{"speaker": t["speaker"], "text": plain_jamo(t["text"])} for t in session.turns]  # ㅋㅋ·ㅇㅇ → 말로 (D112)
+    previous = session.turns[-2] if len(session.turns) >= 2 else {}
+    latest = session.turns[-1] if session.turns else {}
     return {
+        "care_opening": care_opening,
+        "care_answer": bool(previous.get("care_id") and latest.get("reply_to_turn_no") == previous["turn_no"]),
+        "activity": activity or first.get("activity"),
         "elder_name": room.elder_name,
         "elder_honorific": room.elder_honorific,
         "now": f"{now.month}월 {now.day}일 {WEEKDAYS[now.weekday()]}요일 {_clock(now)}",

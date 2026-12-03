@@ -667,6 +667,9 @@ class ChatReply(CoachReply):
 
     face: str | None = None  # 심심이 표정 (Sim 그림 이름)
     go: str | None = None  # DIARY | ALBUM | NEWS | MIND — 어르신이 가자고 하신 화면
+    activity_participated: bool = False
+    care_asked: bool = False
+    care_reaction: str | None = None
     topic: str | None = None  # '지난 이야기' 제목
 
 
@@ -674,6 +677,7 @@ def _chat(text: str, face: str, question_type: str = "NONE", **extra: Any) -> Ch
     return ChatReply.model_construct(text=text, suggestions=[], question_type=question_type, face=face, **extra)
 
 
+CHAT_OPEN_FALLBACK = _chat("반가워요! 오늘은 어떻게 지내셨어요?", "hello")
 CHAT_FALLBACK = _chat("아이고, 제가 잠깐 딴생각을 했어요. 다시 한 번 말씀해 주시겠어요?", "ask")
 CHAT_CLOSING = _chat("오늘 이야기 즐거웠어요. 또 심심하시면 언제든 불러 주세요.", "hello", "CLOSING")
 # 가자는 말('사진첩 열어 드릴게요') 뒤 말씀이 없을 때 — 그 말을 되풀이하지 않고 다음 이야기를 청한다 (11/25 잡담 잇기)
@@ -691,6 +695,8 @@ def chat_reply(data: dict[str, Any]) -> tuple[CoachReply, str, bool]:
     try:
         out = _call_fresh("chat_buddy", data, ChatTurn, data["turns"])
     except (llm.LlmError, NotImplementedError):
+        if data.get("care_opening") and not data["turns"]:
+            return CHAT_OPEN_FALLBACK, UNREAD, False
         return (CHAT_CLOSING if data.get("closing") else CHAT_FALLBACK), UNREAD, False
     signal = out.signal if any(t["speaker"] == "ELDER" for t in data["turns"]) else "NONE"  # 어르신 말 전 신호는 무시
     if signal in URGENT_CLOSINGS:
@@ -698,7 +704,16 @@ def chat_reply(data: dict[str, Any]) -> tuple[CoachReply, str, bool]:
     # 작별 인사를 했으면 마무리(CLOSING) — 호출자가 대화를 끝낸다 (12/2). 그만(STOP)과 달리 잘 끝난 대화로 남는다
     closing = signal == "STOP" or bool(data.get("closing")) or (signal == "NONE" and is_farewell(out.text))
     go = None if closing or out.go == "NONE" else out.go
-    reply = _chat(out.text, out.face, "CLOSING" if closing else "NONE", go=go, topic=out.topic or None)
+    reply = _chat(
+        out.text,
+        out.face,
+        "CLOSING" if closing else "NONE",
+        go=go,
+        topic=out.topic or None,
+        care_asked=out.care_asked and not closing and go is None and question_marks(out.text) == 1,
+        care_reaction=out.care_reaction,
+        activity_participated=out.activity_participated,
+    )
     return reply, signal, out.private
 
 

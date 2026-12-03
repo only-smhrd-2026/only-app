@@ -6,3 +6,8 @@
 .mood-top .elder-btn--sm { flex: none; width: auto; }
 .mood-face { flex: none; height: 150px; width: auto; }
 .mood-call { text-decoration: none; } /* 109 전화 버튼은 링크(tel:) — 밑줄 없이 버튼처럼 (11/25) */
+
+@media (max-height: 740px) {
+  .mood-with-activity .mood-face { height: clamp(60px, 14dvh, 100px); }
+  .mood-with-activity .mood-return { min-height: var(--elder-answer-height, 56px); }
+}
