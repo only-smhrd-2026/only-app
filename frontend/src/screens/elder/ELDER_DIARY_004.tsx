@@ -3,13 +3,15 @@
  * 11/27 팀 회의: 목록 대신 달력(가족 소식 달력과 같은 components/ElderCalendar, 크게) — 일기 쓴 날 = 그날 그림 칸.
  * 날을 누르면 화면 가득 크게 보여 주고 읽어 준다. 크게 본 화면은 왼쪽 위 [‹ 뒤로]나 폰의 뒤로 키로 닫힌다(<dialog>),
  * 아래 [◀ 전 일기][다음 일기 ▶]로 넘긴다. 글 상자를 누르면 다시 읽는다. 회상 질문은 없다.
- * 달은 받은 목록(최근 ELDER_DIARY_LIST_LIMIT 개)에서 일기가 있는 달로만 넘긴다.
+ * 12/3 사용자: 한 달 → 한 주(월~일, components/ElderWeek — 지난 가족 소식·지난 회상과 같게).
+ * 주는 받은 목록(최근 ELDER_DIARY_LIST_LIMIT 개)에서 일기가 있는 주로만 넘긴다.
  */
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { MOOD_LABEL, type DiaryListOut, type DiaryOut } from '../../api/types'
 import ElderPhoto from '../../components/ElderPhoto'
-import ElderCalendar, { kstDay, type CalMonth } from '../../components/ElderCalendar'
+import { kstDay } from '../../components/ElderCalendar'
+import ElderWeek, { mondayOf, weekDays } from '../../components/ElderWeek'
 import { ElderCoverBack, ElderStop, openCover } from '../../components/ElderUi'
 import MoodIcon from '../../components/MoodIcon'
 import type { ElderNavState } from '../../hooks/useElderSession'
@@ -71,16 +73,12 @@ export default function ELDER_DIARY_004() {
   const view = useRef<HTMLDialogElement>(null)
   const count = data?.diaries.length
   const all = data?.diaries ?? [] // 새것 먼저
-  const months = [...new Set(all.map((d) => kstDay(d.posted_at).slice(0, 7)))] // 새 달 먼저
-  const [month, setMonth] = useState<string>()
-  const shown = month ?? months[0] ?? kstDay(new Date().toISOString()).slice(0, 7)
-  const mi = months.indexOf(shown)
-  const cal: CalMonth = {
-    month: shown,
-    diaries: all.filter((d) => kstDay(d.posted_at).startsWith(shown)),
-    prev_month: months[mi + 1] ?? null,
-    next_month: mi > 0 ? months[mi - 1] : null,
-  }
+  const weekOf = (d: DiaryOut) => mondayOf(kstDay(d.posted_at))
+  const weeks = [...new Set(all.map(weekOf))] // 새 주 먼저
+  const [week, setWeek] = useState<string>()
+  const shown = week ?? weeks[0] ?? mondayOf(kstDay(new Date().toISOString()))
+  const wi = weeks.indexOf(shown)
+  const inWeek = all.filter((d) => weekOf(d) === shown)
   const at = open ? all.findIndex((d) => d.diary_id === open.diary_id) : -1
   const errorMessage = error?.code === 'DEVICE_REQUIRED' ? '가족이 보낸 연결 링크를 먼저 열어 주세요.' : error?.message
 
@@ -100,7 +98,7 @@ export default function ELDER_DIARY_004() {
 
   function show(d: DiaryOut) {
     setOpen(d)
-    setMonth(kstDay(d.posted_at).slice(0, 7)) // 넘기다 다른 달로 가면 뒤의 달력도 그 달로
+    setWeek(weekOf(d)) // 넘기다 다른 주로 가면 뒤의 달력도 그 주로
     openCover(view.current)
     read(d)
   }
@@ -122,7 +120,12 @@ export default function ELDER_DIARY_004() {
       ) : error ? (
         <ElderStop text={errorMessage} onRetry={error.code !== 'DEVICE_REQUIRED' ? reload : undefined} />
       ) : (
-        <ElderCalendar title="지난 일기" noun="일기" empty={EMPTY} out={cal} onOpen={(i) => show(cal.diaries[i])} onMonth={setMonth} />
+        <>
+          <ElderWeek title="지난 일기" noun="일기" week={shown} days={weekDays(inWeek)} prev={weeks[wi + 1] ?? null}
+            next={wi > 0 ? weeks[wi - 1] : null} onWeek={setWeek}
+            onOpen={(date) => show(inWeek.findLast((d) => kstDay(d.posted_at) === date)!)} />
+          {!all.length && <p className="elder-sub">{EMPTY}</p>}
+        </>
       )}
       <dialog
         ref={view}

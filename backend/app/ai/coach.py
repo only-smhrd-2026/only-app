@@ -42,7 +42,16 @@ from app.ai.schemas import (
     FamilyQuestion,
     question_marks,
 )
-from app.config import COMFORT_TURNS, DIARY_TURNS, ELDER_REPLY_MAX, FAMILY_DRAFT_MAX, MAX_TURNS, today_kst
+from app.config import (
+    COMFORT_TURNS,
+    DIARY_TURNS,
+    ELDER_REPLY_MAX,
+    FAMILY_DRAFT_MAX,
+    MAX_TURNS,
+    now_kst,
+    time_of_day,
+    today_kst,
+)
 
 
 @dataclass
@@ -474,6 +483,7 @@ def diary_question(ctx: CoachContext, turn_no: int, max_turns: int = DIARY_TURNS
         # 사진이 있는 날 1번은 사진만 묻는다 — 넘기면 사진 대신 지난 이야기를 묻는다 (11/26 실호출 2/2)
         "facts": [] if turn_no == 1 and ctx.photo else ctx.heard,
         "likes": ctx.likes,
+        "time_of_day": time_of_day(now_kst().hour),  # 아직 안 된 끼니·때는 묻지 않게 (12/3 아침에 저녁을 물음)
     }
     if turn_no >= max_turns:
         if not any(t["speaker"] == "ELDER" for t in ctx.turns):

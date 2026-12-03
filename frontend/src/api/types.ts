@@ -281,6 +281,7 @@ export type AlertOut = {
   acked_by_me: boolean
   missed_at: string | null // 11/23 '안 받으세요' — POST /api/rooms/{id}/alerts/{alert_id}/missed → AlertOut
   missed_by_name: string | null
+  from_check?: boolean // 12/3 마음 체크 9번에서 온 알림 — 무엇을 답하셨는지는 없음
 }
 export type SessionGetOut = {
   session_id: string
@@ -360,7 +361,7 @@ export type MoodDayOut = { date: string; talked: boolean; diary_mood: Mood | nul
 export type MoodCheckOut = { check_date: string; level: 'USUAL' | 'DOWN' | 'HARD' } // 마음 체크 마지막 결과. 점수는 오지 않음
 export type MoodWeekOut = { days: MoodDayOut[]; talked_days: number; low_days: number; last_check: MoodCheckOut | null; other_checks: MoodOtherOut[]; last_talk_at: string | null; alerts: MoodAlertOut[] } // days 는 7칸, 오래된 날 → 오늘
 // 12/2 최근 7일 위급 알림 (새 것부터) — 알림 카드가 내려간 뒤에도 요약 카드에 남긴다. 어르신 말은 없음
-export type MoodAlertOut = { kind: 'MOOD' | 'BODY'; created_at: string; acked_at: string | null; acked_by_name: string | null; missed_by_name: string | null }
+export type MoodAlertOut = { kind: 'MOOD' | 'BODY'; created_at: string; acked_at: string | null; acked_by_name: string | null; missed_by_name: string | null; from_check?: boolean }
 // 11/23 외로움·걱정·기억력 체크·기억력 놀이 — 종류마다 마지막 결과, 점수 없이 얼굴·말만
 export type MoodOtherOut = { kind: 'UCLA3' | 'GAD7' | 'SMCQ' | 'MEMGAME'; check_date: string; face: string; title: string }
 export type MoodCheckDueOut = { due: boolean } // 어르신 홈 마음 체크 초대 (D56)

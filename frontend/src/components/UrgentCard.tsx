@@ -14,6 +14,8 @@ import { useFetch } from '../hooks/useFetch'
 import FamIcon from './FamIcon'
 import './UrgentCard.css'
 
+// 12/3 마음 체크 9번에서 온 알림 — 가족이 왜 왔는지 몰랐다. 무엇을 답하셨는지는 전하지 않는다
+const CHECK_SAY = '마음 체크에서 살펴봐야 할 답을 하셨어요. 무엇을 답하셨는지는 전하지 않아요.'
 const GUIDE = {
   MOOD: {
     title: '지금 전화 한 통 드려 보세요',
@@ -79,7 +81,7 @@ export default function UrgentCard({ roomId, who }: { roomId: number; who: strin
       <p className="fam-mini">
         {clock(alert.created_at)} · {who} · 급한 알림
       </p>
-      <p>{guide.say}</p>
+      <p>{alert.from_check ? CHECK_SAY : guide.say}</p>
       <ul className="urgent-tips">
         {guide.tips.map((line) => (
           <li key={line}>{line}</li>

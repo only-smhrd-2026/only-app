@@ -221,6 +221,7 @@ def mood_week(room_id: int, user: CurrentUser, db: DB):
             acked_at=a.acked_at,
             acked_by_name=names.get(a.acked_by),
             missed_by_name=names.get(a.missed_by),
+            from_check=alerts.from_check(db, a),
         )
         for a in rows
     ]
@@ -259,7 +260,7 @@ def save_mood_check(body: MoodCheckIn, device: CurrentDevice, db: DB):
     if item9(kind, answers):
         # PHQ-9 9번(자해·죽음 생각) — 대화의 위급과 같은 급한 알림 1건(가족 홈 긴급 카드·폰 알림, 30분 되풀이 막기).
         # 무엇을 답하셨는지는 넣지 않는다. 어르신께는 알렸다고 말하지 않는다 (11/23 사용자)
-        alerts.raise_alert(db, room, None, "MOOD")
+        alerts.raise_alert(db, room, None, "MOOD", check=True)
     elif saved is not None and level == "HARD" and kind in PHQ:
         # 가족이 마음 카드를 열어 보지 않아도 알게. 무엇을 답하셨는지·점수는 넣지 않는다.
         # 종류는 '기운 없는 날' 알림과 같이 써서(MOOD_LOW_2D) 같은 주에 '안부 전화' 알림이 겹치지 않는다 (D55 ②)

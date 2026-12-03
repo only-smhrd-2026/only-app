@@ -202,6 +202,8 @@ function InstallCard() {
  * 카드 어디를 눌러도 펼치고 접는다(11/27 — 전화·링크는 제 일). 펼치면 날짜별 기록(위급 알림·안부) · 다른 체크 결과.
  * 12/2 사용자: 요일 칸은 색 하나로(노랑 이야기함·파랑 기운 없어 보임·빨강 위급 알림·회색 없음), 색 설명은 늘 보이게,
  * 최근 7일 위급 알림은 접힌 카드에도 한 줄(알림 카드는 하루 뒤 내려가 흔적이 없었다), '전화 한 통 드려 보세요' 줄은 뺌.
+ * 12/3 사용자: 칸에 얼굴(좋음·평온·기운 없음 + 위험 신호 !), 색 설명은 그 주에 없던 것까지 늘 다 보이게(방마다 달랐다),
+ * 위급 줄은 '오늘 확인이 필요한 이야기가 있어요 · 내용 확인 ›'(누르면 자세히 보기가 펼쳐져 누가 연락했는지 보인다).
  * 진단 말·점수는 쓰지 않는다(NFR-DE-003)
  */
 function SummaryCard({ room, week }: { room: RoomOut; week: MoodWeekOut }) {
@@ -227,11 +229,20 @@ function SummaryCard({ room, week }: { room: RoomOut; week: MoodWeekOut }) {
   const days = thisWeek(week)
   const alertDays = new Set(week.alerts.map((a) => ymdKst(a.created_at)))
   const state = (d: ReturnType<typeof thisWeek>[number]): DayState =>
-    d.future ? 'later' : alertDays.has(d.date) ? 'alert' : d.low ? 'low' : d.talked ? 'on' : 'off'
-  const seen = new Set(days.map(state))
+    d.future
+      ? 'later'
+      : alertDays.has(d.date)
+        ? 'alert'
+        : d.low || d.mood === 'UPSET' || d.mood === 'LONELY'
+          ? 'low'
+          : d.mood === 'GOOD'
+            ? 'good'
+            : d.talked || d.mood
+              ? 'calm'
+              : 'off'
   const lastAlert = week.alerts[0]
   const talked = days.filter((d) => d.talked).length
-  const low = days.filter((d) => d.low).length
+  const low = days.filter((d) => state(d) === 'low').length
   // 버튼·링크는 제 기능을 유지하고, 요즘 안부의 글·여백을 포함한 나머지 영역은 펼치고 접는다
   const toggle = (e: MouseEvent<HTMLElement>) => {
     if (!(e.target as Element).closest('a, button, input')) setOpen((o) => !o)
@@ -264,17 +275,20 @@ function SummaryCard({ room, week }: { room: RoomOut; week: MoodWeekOut }) {
         })}
       </ol>
       <p className="home-legend">
-        {(['on', 'low', 'alert', 'off'] as const).filter((s) => seen.has(s)).map((s) => (
-          <span key={s}><i className={`home-dot ${s}`} />{WORD[s]}</span>
+        {(['good', 'calm', 'low', 'alert', 'off'] as const).map((s) => (
+          <span key={s}><Dot s={s} />{WORD[s]}</span>
         ))}
       </p>
       {lastAlert && (
         <p className="home-alertline">
-          <b aria-hidden="true">!</b>
           <span>
-            위급 알림 · {alertDay(lastAlert.created_at)} {ALERT_TEXT[lastAlert.kind]}
-            <small>{alertWho(lastAlert)}</small>
+            {ymdKst(lastAlert.created_at) === days.find((d) => d.today)?.date
+              ? '오늘 확인이 필요한 이야기가 있어요'
+              : `${alertDay(lastAlert.created_at)} 확인이 필요한 이야기가 있었어요`}
           </span>
+          <button type="button" onClick={() => setOpen(true)}>
+            내용 확인 <FamIcon name="chevRight" />
+          </button>
         </p>
       )}
       {check && (
@@ -326,19 +340,49 @@ function thisWeek(week: MoodWeekOut) {
     const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i)
     const ymd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
     const got = week.days.find((x) => x.date === ymd)
-    return { date: ymd, talked: !!got?.talked, low: !!got?.low, future: d > today, today: ymd === last.date }
+    return {
+      date: ymd,
+      talked: !!got?.talked,
+      low: !!got?.low,
+      mood: got?.diary_mood ?? null,
+      future: d > today,
+      today: ymd === last.date,
+    }
   })
 }
 
-// 요일 칸 색 하나 (12/2 — 체크·작은 점·점선이 섞여 복잡하다는 피드백). 한 날에 여럿이면 위급 > 기운 없음 > 이야기
-type DayState = 'on' | 'low' | 'alert' | 'off' | 'later'
-const WORD: Record<DayState, string> = { on: '이야기함', low: '기운 없어 보임', alert: '위급 알림', off: '이야기 없음', later: '아직 안 온 날' }
+// 요일 칸 색 하나 (12/2 — 체크·작은 점·점선이 섞여 복잡하다는 피드백) + 12/3 얼굴. 한 날에 여럿이면 위급 > 기운 없음 > 좋음 > 평온.
+// 좋음 = 일기 기분 '좋았어요' · 기운 없음 = AI 가 본 기운 없음 또는 일기 '속상·쓸쓸' · 평온 = 그 밖에 이야기하신 날 (12/3 사용자)
+type DayState = 'good' | 'calm' | 'low' | 'alert' | 'off' | 'later'
+const WORD: Record<DayState, string> = {
+  good: '좋음',
+  calm: '평온',
+  low: '기운 없음',
+  alert: '위험 신호',
+  off: '이야기 없음',
+  later: '아직 안 온 날',
+}
+// 얼굴 입 모양 (눈은 같다) — 좋음 웃음 · 평온 일자 · 기운 없음 처짐
+const MOUTH: Partial<Record<DayState, string>> = { good: 'M8 14.5q4 3.5 8 0', calm: 'M8.5 15h7', low: 'M8 16.5q4-3.5 8 0' }
 function Dot({ s }: { s: DayState }) {
-  return <span className={`home-dot ${s}`} aria-hidden="true">{s === 'alert' && '!'}</span>
+  const mouth = MOUTH[s]
+  return (
+    <span className={`home-dot ${s}`} aria-hidden="true">
+      {s === 'alert' && '!'}
+      {mouth && (
+        <svg viewBox="0 0 24 24">
+          <circle cx="9" cy="10" r="1.3" />
+          <circle cx="15" cy="10" r="1.3" />
+          <path d={mouth} />
+        </svg>
+      )}
+    </span>
+  )
 }
 
 // 위급 알림 (UrgentCard 와 같은 뜻, 어르신 말은 없음)
 const ALERT_TEXT = { BODY: '몸이 불편하다고 하셨어요', MOOD: '많이 힘들어하셨어요' } as const
+const CHECK_ALERT = '마음 체크에서 살펴봐야 할 답을 하셨어요' // 12/3 — 무엇을 답하셨는지는 없음
 const ymdKst = (iso: string) => new Date(iso).toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' })
 const alertDay = (iso: string) => {
   const d = day(ymdKst(iso))
@@ -374,7 +418,7 @@ function DayLog({ roomId, week, days }: { roomId: number; week: MoodWeekOut; day
           <div>
             {r.alerts.map((a) => (
               <Fragment key={a.created_at}>
-                <p><span className="home-ltag alert">위급 알림</span>{ALERT_TEXT[a.kind]}</p>
+                <p><span className="home-ltag alert">위급 알림</span>{a.from_check ? CHECK_ALERT : ALERT_TEXT[a.kind]}</p>
                 <p className="home-log-sub">{clock(a.created_at)} · {alertWho(a)}</p>
               </Fragment>
             ))}
