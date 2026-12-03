@@ -237,6 +237,8 @@ def signal(db, room_id: int, week: date) -> dict[str, Any]:
     return {
         "level": level,
         "line": line,
+        "key": key,  # 결론 한 줄의 까닭 (LINES 열쇠·'TOPIC:SLEEP'·None) — 어르신 내 마음 문장 틀 (D139)
+        "silent": silent,
         "quiet": quiet,
         "tags": tags,
         "weeks": weeks,

@@ -1,22 +1,23 @@
 /**
  * ELDER_MIND_002 — 기억력 놀이 (11/23 시안 e-memgame). 검사처럼 보이지 않게 '놀이'.
- * 12/2 팀원 실사용 '한 가지뿐' → 놀이 4가지를 날마다 돌아가며(lib/moodCheck memGameFor), 끝나면 [다른 놀이 하기]:
- *   낱말 — 낱말 세 개 보기 → 잠깐 다른 이야기(답은 저장 안 함) → 여섯 개 중 세 개 고르기 (낱말은 하루마다 memSetFor)
+ * 12/2 팀원 실사용 '한 가지뿐' → 놀이 4가지, 끝나면 [다른 놀이 하기]. 12/3(D139) 권할 놀이·난이도는 서버 규칙
+ * (GET /api/elder/memory-game) — 단계는 개수만 늘리고 어르신께 말하지 않는다(lib/moodCheck memCount):
+ *   낱말 — 낱말 세 개 보기 → 잠깐 다른 이야기(답은 저장 안 함) → 여섯 개 중 세 개 고르기 (낱말은 하루마다 memSetAt)
  *   짝 맞추기 — 뒤집힌 카드 6장(그림 3쌍)을 두 장씩 뒤집어 같은 그림 찾기. 적게 뒤집을수록 점수가 높다
  *   사라진 그림 — 그림 4개를 보고 → 하나가 숨은 3개를 보고 무엇이 없어졌는지 고르기, 세 판
  *   순서 — 그림 3개가 하나씩 차례로 나오고 → 나온 순서대로 누르기
- * 점수는 어느 놀이든 0~3 으로 서버에 MEMGAME 으로 남긴다(같은 날 두 번 = 1줄). 결과는 놀이라 늘 웃는 심심이.
+ * 점수는 어느 놀이든 0~3 으로 서버에 MEMGAME 으로 남긴다(놀이 종류·단계와 함께, 같은 날 같은 놀이 = 1줄). 결과는 늘 웃는 심심이.
  * 저장이 안 돼도 결과는 그대로 보여 준다 — 놀이라서 다시 하라고 하지 않는다.
  */
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../../api/client'
-import type { MoodCheckIn } from '../../api/types'
+import type { MemGameOut, MoodCheckIn } from '../../api/types'
 import { Bub } from '../../components/ElderUi'
 import Sim from '../../components/Sim'
 import { useLive, type ElderNavState } from '../../hooks/useElderSession'
 import { say, stopSpeaking } from '../../lib/audio'
-import { MEM_GAMES, memGameFor, memSetFor, pairsScore, pickPics, shuffled, type Word } from '../../lib/moodCheck'
+import { kCount, MEM_GAMES, memCount, memGameFor, memScore, memSetAt, pairsScore, pickPics, shuffled, type Word } from '../../lib/moodCheck'
 import './ELDER_MIND_002.css'
 
 const ASIDE = '잠깐 다른 이야기예요. 오늘 아침에는 뭘 드셨어요?'
@@ -25,7 +26,7 @@ const FLIP_BACK_MS = 1200 // 짝이 아닌 두 장을 다시 덮기까지
 const RIGHT_MS = 1300 // 사라진 그림 — 맞았는지 보여 주는 시간
 
 type Done = (score: number, title: string, sub: string) => void
-type GameProps = { speed: number; onDone: Done }
+type GameProps = { speed: number; level: number; onDone: Done }
 
 /** 단계가 바뀔 때마다 그 단계의 안내를 읽는다 */
 function useSay(text: string, speed: number) {
@@ -48,12 +49,27 @@ export default function ELDER_MIND_002() {
   const nav = useNavigate()
   const { home } = (useLocation().state ?? {}) as ElderNavState
   const speed = Number(home?.settings.tts_speed) || 0.9
+  const live = useLive()
+  const [plan, setPlan] = useState<MemGameOut>() // 서버가 권한 놀이·놀이마다 난이도
   const [game, setGame] = useState(memGameFor)
   const [round, setRound] = useState(0) // [다른 놀이 하기]마다 놀이를 처음부터
   const [result, setResult] = useState<{ title: string; sub: string }>()
+  const level = plan?.levels[game] ?? 1
+
+  useEffect(() => {
+    // 못 받으면 예전처럼 날마다 돌아가며 1단계 — 놀이라서 기다리게 하지 않는다
+    const fallback: MemGameOut = { game: memGameFor(), levels: { WORDS: 1, PAIRS: 1, MISSING: 1, ORDER: 1 } }
+    api<MemGameOut>('/api/elder/memory-game')
+      .catch(() => fallback)
+      .then((p) => {
+        if (!live.current) return
+        setPlan(p)
+        setGame(p.game)
+      })
+  }, [live])
 
   const done: Done = (score, title, sub) => {
-    const body: MoodCheckIn = { kind: 'MEMGAME', answers: [score] }
+    const body: MoodCheckIn = { kind: 'MEMGAME', answers: [score], game, game_level: level }
     void api('/api/elder/mood-check', { body }).catch(() => {})
     setResult({ title, sub })
   }
@@ -66,11 +82,13 @@ export default function ELDER_MIND_002() {
 
   const toMind = () => nav('/elder/mind', { replace: true, state: { home } })
 
+  if (!plan) return <main className="elder elder--fit" aria-busy="true" />
   if (result) return <Result {...result} speed={speed} onOther={other} onMind={toMind} />
-  if (game === 'PAIRS') return <Pairs key={round} speed={speed} onDone={done} />
-  if (game === 'MISSING') return <Missing key={round} speed={speed} onDone={done} />
-  if (game === 'ORDER') return <Order key={round} speed={speed} onDone={done} />
-  return <Words key={round} speed={speed} onDone={done} />
+  const props = { speed, level, onDone: done }
+  if (game === 'PAIRS') return <Pairs key={round} {...props} />
+  if (game === 'MISSING') return <Missing key={round} {...props} />
+  if (game === 'ORDER') return <Order key={round} {...props} />
+  return <Words key={round} {...props} />
 }
 
 function Result({ title, sub, speed, onOther, onMind }: { title: string; sub: string; speed: number; onOther: () => void; onMind: () => void }) {
@@ -91,28 +109,29 @@ function Result({ title, sub, speed, onOther, onMind }: { title: string; sub: st
   )
 }
 
-/** 낱말 셋 외우기 (11/23 그대로) */
-function Words({ speed, onDone }: GameProps) {
-  const [set] = useState(() => memSetFor())
+/** 낱말 외우기 (11/23, 1단계 셋) */
+function Words({ speed, level, onDone }: GameProps) {
+  const [set] = useState(() => memSetAt(level))
   const [stage, setStage] = useState<0 | 1 | 2>(0)
   const [picks, setPicks] = useState<string[]>([])
   const words = set.words.map((w) => w[1])
-  useSay([`이 낱말 세 개를 기억해 주세요. ${words.join(', ')}.`, ASIDE, '아까 본 낱말을 골라 주세요.'][stage], speed)
+  const n = words.length
+  useSay([`이 낱말 ${kCount(n)}를 기억해 주세요. ${words.join(', ')}.`, ASIDE, '아까 본 낱말을 골라 주세요.'][stage], speed)
 
   function pick(w: string) {
-    setPicks((p) => (p.includes(w) ? p.filter((x) => x !== w) : p.length < 3 ? [...p, w] : p))
+    setPicks((p) => (p.includes(w) ? p.filter((x) => x !== w) : p.length < n ? [...p, w] : p))
   }
 
   function finish() {
     const ok = picks.filter((w) => words.includes(w)).length
-    onDone(ok, ok === 3 ? '세 개 다 기억하셨어요!' : `세 개 중 ${ok}개 기억하셨어요`, `${words.join(' · ')}였어요. 내일 또 해 봐요.`)
+    onDone(memScore(ok, n), ok === n ? `${kCount(n)} 다 기억하셨어요!` : `${kCount(n)} 중 ${ok}개 기억하셨어요`, `${words.join(' · ')}였어요. 내일 또 해 봐요.`)
   }
 
   if (stage === 0)
     return (
       <main className="elder elder--fit">
         <h1>
-          이 낱말 세 개를
+          이 낱말 {kCount(n)}를
           <br />
           기억해 주세요
         </h1>
@@ -148,7 +167,7 @@ function Words({ speed, onDone }: GameProps) {
         <br />
         골라 주세요
       </h1>
-      <p className="elder-sub">세 개를 눌러 주세요.</p>
+      <p className="elder-sub">{kCount(n)}를 눌러 주세요.</p>
       <div className="elder-grow mem-choices">
         {set.choices.map(([e, w]) => {
           const on = picks.includes(w)
@@ -160,17 +179,18 @@ function Words({ speed, onDone }: GameProps) {
           )
         })}
       </div>
-      <button type="button" className="elder-btn" disabled={picks.length !== 3} onClick={finish}>다 골랐어요</button>
+      <button type="button" className="elder-btn" disabled={picks.length !== n} onClick={finish}>다 골랐어요</button>
     </main>
   )
 }
 
-/** 짝 맞추기 — 카드 6장(그림 3쌍) */
-function Pairs({ speed, onDone }: GameProps) {
+/** 짝 맞추기 — 카드 6장(그림 3쌍), 단계마다 한 쌍씩 더 */
+function Pairs({ speed, level, onDone }: GameProps) {
   const live = useLive()
+  const n = memCount(level)
   const [cards] = useState(() => {
-    const three = pickPics(3)
-    return shuffled([...three, ...three])
+    const pics = pickPics(n)
+    return shuffled([...pics, ...pics])
   })
   const [open, setOpen] = useState<number[]>([]) // 지금 뒤집힌 카드(짝을 못 찾은 것, 2장까지)
   const [found, setFound] = useState<string[]>([])
@@ -192,8 +212,8 @@ function Pairs({ speed, onDone }: GameProps) {
     const all = [...found, cards[i][1]]
     setFound(all)
     setOpen([])
-    if (all.length === 3)
-      window.setTimeout(() => live.current && onDone(pairsScore(t), '짝을 다 찾으셨어요!', `${t}번 만에 찾으셨어요. 내일 또 해 봐요.`), FLIP_BACK_MS)
+    if (all.length === n)
+      window.setTimeout(() => live.current && onDone(pairsScore(t, n), '짝을 다 찾으셨어요!', `${t}번 만에 찾으셨어요. 내일 또 해 봐요.`), FLIP_BACK_MS)
   }
 
   return (
@@ -222,19 +242,20 @@ function Pairs({ speed, onDone }: GameProps) {
 
 /** 사라진 그림 찾기 — 세 판 */
 const ROUNDS = 3
-function newBoard() {
-  const four = pickPics(4)
-  const gone = four[Math.floor(Math.random() * 4)]
+/** 볼 그림 4개(1단계)에서 단계마다 하나씩 더 */
+function newBoard(level: number) {
+  const four = pickPics(memCount(level) + 1)
+  const gone = four[Math.floor(Math.random() * four.length)]
   return { four, gone, options: shuffled([gone, ...pickPics(2, four)]) }
 }
-function Missing({ speed, onDone }: GameProps) {
+function Missing({ speed, level, onDone }: GameProps) {
   const live = useLive()
   const [round, setRound] = useState(0)
   const [ok, setOk] = useState(0)
-  const [board, setBoard] = useState(newBoard)
+  const [board, setBoard] = useState(() => newBoard(level))
   const [stage, setStage] = useState<'look' | 'ask'>('look')
   const [answer, setAnswer] = useState<string>() // 고른 그림 — 맞았는지 잠깐 보여 준다
-  useSay(stage === 'look' ? `${round + 1}번째예요. 그림 네 개를 잘 봐 두세요.` : '무엇이 없어졌을까요?', speed)
+  useSay(stage === 'look' ? `${round + 1}번째예요. 그림 ${kCount(board.four.length)}를 잘 봐 두세요.` : '무엇이 없어졌을까요?', speed)
 
   function choose(w: Word) {
     if (answer) return
@@ -250,7 +271,7 @@ function Missing({ speed, onDone }: GameProps) {
         return
       }
       setRound(round + 1)
-      setBoard(newBoard())
+      setBoard(newBoard(level))
       setAnswer(undefined)
       setStage('look')
     }, RIGHT_MS)
@@ -259,7 +280,7 @@ function Missing({ speed, onDone }: GameProps) {
   if (stage === 'look')
     return (
       <main className="elder elder--fit">
-        <h1>그림 네 개를 잘 봐 두세요</h1>
+        <h1>그림 {kCount(board.four.length)}를 잘 봐 두세요</h1>
         <p className="elder-sub">{round + 1} / {ROUNDS}</p>
         <div className="elder-grow mem-choices">
           {board.four.map((w) => (
@@ -296,10 +317,11 @@ function Missing({ speed, onDone }: GameProps) {
   )
 }
 
-/** 순서 기억하기 — 그림 셋이 하나씩 나온 뒤 그 순서대로 누르기 */
-function Order({ speed, onDone }: GameProps) {
+/** 순서 기억하기 — 그림 셋(1단계)이 하나씩 나온 뒤 그 순서대로 누르기 */
+function Order({ speed, level, onDone }: GameProps) {
   const live = useLive()
-  const [three] = useState(() => pickPics(3))
+  const n = memCount(level)
+  const [three] = useState(() => pickPics(n))
   const [buttons] = useState(() => shuffled(three))
   const [shown, setShown] = useState(-1) // 보여 주는 그림 번호, -1 = 시작 전, 3 = 다 보여 줌
   const [taps, setTaps] = useState<string[]>([])
@@ -307,28 +329,28 @@ function Order({ speed, onDone }: GameProps) {
 
   useEffect(() => {
     if (shown < 0) {
-      void say('그림 세 개가 하나씩 나와요. 나온 순서를 기억해 주세요.', speed)
+      void say(`그림 ${kCount(n)}가 하나씩 나와요. 나온 순서를 기억해 주세요.`, speed)
       timer.current = window.setTimeout(() => setShown(0), 3200)
-    } else if (shown < 3) {
+    } else if (shown < n) {
       void say(three[shown][1], speed)
       timer.current = window.setTimeout(() => setShown(shown + 1), SHOW_MS)
     } else void say('나온 순서대로 눌러 주세요.', speed)
     return () => window.clearTimeout(timer.current)
-  }, [shown, three, speed])
+  }, [shown, three, speed, n])
   useEffect(() => () => stopSpeaking(), [])
 
   function tap(w: Word) {
     if (taps.includes(w[1])) return
     const now = [...taps, w[1]]
     setTaps(now)
-    if (now.length < 3) return
+    if (now.length < n) return
     const ok = now.filter((x, i) => x === three[i][1]).length
-    const title = ok === 3 ? '순서를 다 맞히셨어요!' : `세 개 중 ${ok}개 순서를 맞히셨어요`
+    const title = ok === n ? '순서를 다 맞히셨어요!' : `${kCount(n)} 중 ${ok}개 순서를 맞히셨어요`
     const sub = `${three.map((x) => x[1]).join(', ')} 순서였어요. 내일 또 해 봐요.`
-    window.setTimeout(() => live.current && onDone(ok, title, sub), 600)
+    window.setTimeout(() => live.current && onDone(memScore(ok, n), title, sub), 600)
   }
 
-  if (shown < 3)
+  if (shown < n)
     return (
       <main className="elder elder--fit">
         <h1>나온 순서를 기억해 주세요</h1>
@@ -360,7 +382,7 @@ function Order({ speed, onDone }: GameProps) {
           )
         })}
       </div>
-      <button type="button" className="elder-btn elder-btn--secondary" disabled={!taps.length || taps.length === 3} onClick={() => setTaps([])}>
+      <button type="button" className="elder-btn elder-btn--secondary" disabled={!taps.length || taps.length === n} onClick={() => setTaps([])}>
         다시 누를게요
       </button>
     </main>

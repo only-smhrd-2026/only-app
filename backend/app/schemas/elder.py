@@ -82,6 +82,30 @@ class ElderHomeOut(BaseModel):
     mood_due: bool = False  # 11/23 마음 체크 할 차례 (GET /elder/mood-check 의 due 와 같은 값)
 
 
+class NoteRowOut(BaseModel):
+    kind: Literal["chat", "talk", "redo"]  # 이야기한 날 · 걱정 주제를 들은 날 · 그 뒤로(D85)
+    text: str
+
+
+class NoteRecOut(BaseModel):
+    kind: Literal["MEMGAME", "NEWS", "CHAT", "TODAY", "DIARY"]
+    label: str
+    to: str  # 화면 주소
+    why: str  # 어르신 기록에서 나온 까닭 한 줄
+
+
+class WeeklyNoteOut(BaseModel):
+    """심심이가 본 이번 주 (12/3, D139) — 문장은 모두 코드가 정한 틀. 첫 주는 state 만."""
+
+    week_start: date
+    week_end: date
+    face: Literal["smile", "ask", "hello"]
+    state: str
+    plan: str | None = None
+    rows: list[NoteRowOut] = []
+    recs: list[NoteRecOut] = []
+
+
 class SttOut(BaseModel):
     transcript: str
     confidence: float

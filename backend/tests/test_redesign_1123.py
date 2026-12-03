@@ -4,11 +4,12 @@
 """
 
 import uuid
+from datetime import date
 
 from sqlalchemy import func, select
 
 from app.db import SessionLocal
-from app.models import Notification, Photo
+from app.models import MoodCheck, Notification, Photo
 from tests.conftest import setup_elder
 from tests.test_elder_camera import _jpeg
 from tests.test_reactions import _diary, _join, _like, _stored
@@ -104,6 +105,72 @@ def test_mood_kinds_and_history(client):
     # 걱정·놀이는 가족 마음 카드에 나오지 않고 급한 알림도 없다
     assert client.get(f"/api/rooms/{room_id}/mood-week").json()["last_check"] is None
     assert _count(room_id, "MOOD_URGENT") == 0 and _count(room_id, "MOOD_LOW_2D") == 0
+    # 12/3 종류마다 최근 5개 — 놀이를 많이 해도 기분 결과가 밀려나지 않는다 (기분은 PHQ8·9 합쳐 5개)
+    with SessionLocal() as db:
+        for day in range(1, 8):
+            db.add(
+                MoodCheck(
+                    room_id=room_id,
+                    check_date=date(2026, 11, day),
+                    kind="PHQ8",
+                    answers=[0] * 8,
+                    total=0,
+                    level="USUAL",
+                )
+            )
+            for game in ("WORDS", "PAIRS", "MISSING"):
+                db.add(
+                    MoodCheck(
+                        room_id=room_id,
+                        check_date=date(2026, 11, day),
+                        kind="MEMGAME",
+                        answers=[3],
+                        total=3,
+                        level="USUAL",
+                        game=game,
+                        game_level=1,
+                    )
+                )
+        db.add(
+            MoodCheck(
+                room_id=room_id, check_date=date(2026, 11, 8), kind="PHQ9", answers=[0] * 9, total=0, level="USUAL"
+            )
+        )
+        db.commit()
+    items = client.get("/api/elder/mood-history").json()["items"]
+    kinds = [i["kind"] for i in items]
+    assert (kinds.count("MEMGAME"), kinds.count("GAD7")) == (5, 1)
+    phq = [i["check_date"] for i in items if i["kind"] in ("PHQ8", "PHQ9")]
+    assert phq == ["2026-11-08", "2026-11-07", "2026-11-06", "2026-11-05", "2026-11-04"]  # 최신 먼저
+
+
+def test_mood_history_day_shows_one_record_day_with_prev_next(client):
+    """12/3 B안 — 지난 결과를 기록이 있는 날 하루씩: 그날 결과(기분 먼저)와 앞뒤 기록 날."""
+    room_id = setup_elder(client)["room_id"]
+    assert client.get("/api/elder/mood-history/day").json() == {
+        "day": None,
+        "items": [],
+        "prev_day": None,
+        "next_day": None,
+    }
+    with SessionLocal() as db:
+        for day, kind, answers in (
+            (date(2026, 11, 20), "PHQ9", [0] * 9),
+            (date(2026, 11, 25), "MEMGAME", [3]),
+            (date(2026, 11, 25), "GAD7", [3] * 7),
+            (date(2026, 11, 25), "PHQ9", [0] * 9),
+            (date(2026, 12, 1), "UCLA3", [0, 0, 0]),
+        ):
+            db.add(MoodCheck(room_id=room_id, check_date=day, kind=kind, answers=answers, total=0, level="USUAL"))
+        db.commit()
+    last = client.get("/api/elder/mood-history/day").json()  # 날짜 없이 = 가장 최근 기록 날
+    assert (last["day"], last["prev_day"], last["next_day"]) == ("2026-12-01", "2026-11-25", None)
+    mid = client.get("/api/elder/mood-history/day", params={"day": "2026-11-25"}).json()
+    assert [i["kind"] for i in mid["items"]] == ["PHQ9", "GAD7", "MEMGAME"]  # 해 볼 것 순서
+    assert (mid["prev_day"], mid["next_day"]) == ("2026-11-20", "2026-12-01")
+    assert all("total" not in i for i in mid["items"])
+    # 기록 없는 날을 물으면 가장 최근 기록 날
+    assert client.get("/api/elder/mood-history/day", params={"day": "2026-11-22"}).json()["day"] == "2026-12-01"
 
 
 # ---------------------------------------------------------------- 가족 사진첩 칩 · 남은 사진
