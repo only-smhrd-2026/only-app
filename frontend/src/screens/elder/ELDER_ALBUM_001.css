@@ -1,5 +1,5 @@
 /* 어르신 사진첩 (11/27 시안 목업_1127_사진첩/elder.html — FamilyAlbum 배치). 이 화면만 스크롤한다 (D51) */
-.alb { min-height: 100dvh; padding-bottom: 112px; } /* 아래 떠 있는 [+ 사진 올리기]에 가리지 않게 */
+.alb { min-height: 100dvh; padding-bottom: 32px; }
 .alb-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .alb-center { text-align: center; }
 
@@ -54,28 +54,6 @@
 .alb-next { margin: 20px var(--elder-pad) 0; width: auto; }
 .alb-end { padding: 24px var(--elder-pad) 0; }
 
-/* 떠 있는 [+ 사진 올리기] — 오른쪽 아래 */
-.alb-add {
-  position: fixed;
-  right: max(16px, calc((100vw - 560px) / 2 + 16px));
-  bottom: calc(22px + env(safe-area-inset-bottom, 0px));
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 60px;
-  padding: 0 22px 0 16px;
-  border: var(--elder-edge-w) solid var(--elder-lip);
-  border-radius: 30px;
-  background: linear-gradient(180deg, var(--elder-brand-hi), var(--elder-primary) 62%);
-  color: var(--elder-primary-fg);
-  font-size: 21px;
-  font-weight: 800;
-  box-shadow: var(--elder-sh2);
-  cursor: pointer;
-}
-.alb-add .elder-ic { width: 28px; height: 28px; }
-.alb-add:disabled { cursor: default; opacity: .7; }
 
 /* 사진 보기 — 한 화면(스크롤 없음). 위 [‹ 뒤로] + 날짜, 아래 [닫기] 없음 (11/27) */
 .alb-vhead { flex: none; display: flex; align-items: center; gap: 8px; }

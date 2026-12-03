@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.ai import story
 from app.ai.schemas import plain_jamo
-from app.config import CHAT_CONTEXT_TURNS, CHAT_LIST_DAYS, CHAT_LIST_LIMIT, TZ, now_kst, today_kst
+from app.config import CHAT_CONTEXT_TURNS, CHAT_LIST_DAYS, CHAT_LIST_LIMIT, TZ, now_kst, time_of_day, today_kst
 from app.models import ELDER_SPOKE, Diary, FamilyRoom, RoomMember, TalkSession, User
 from app.routers.mood import check_due
 from app.services import picks, weather
@@ -31,10 +31,6 @@ def _clock(now: datetime) -> str:
     h = now.hour
     part = "오전" if h < 12 else "오후"
     return f"{part} {h % 12 or 12}시 {now.minute}분"
-
-
-def _time_of_day(h: int) -> str:
-    return "아침" if 5 <= h < 11 else "낮" if h < 17 else "저녁" if h < 21 else "밤"
 
 
 def _today(db: Session, room_id: int) -> dict[str, Any]:
@@ -116,7 +112,7 @@ def data(
         "elder_name": room.elder_name,
         "elder_honorific": room.elder_honorific,
         "now": f"{now.month}월 {now.day}일 {WEEKDAYS[now.weekday()]}요일 {_clock(now)}",
-        "time_of_day": _time_of_day(now.hour),
+        "time_of_day": time_of_day(now.hour),
         "weather": weather.for_region(room.weather_region),
         "today": _today(db, room.room_id),
         "family": _family(db, room.room_id),

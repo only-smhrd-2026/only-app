@@ -4,6 +4,7 @@
  * 주 넘기기는 내용이 있는 주로만(prev·next 가 없으면 버튼 자리만). 모양은 elder.css 의 .fwk-*.
  */
 import { useState } from 'react'
+import type { DiaryOut } from '../api/types'
 import Sim from './Sim'
 import { kstDay } from './ElderCalendar'
 
@@ -28,6 +29,20 @@ export const addDays = (day: string, n: number) => {
   d.setUTCDate(d.getUTCDate() + n)
   return d.toISOString().slice(0, 10)
 }
+/** 그 날짜가 든 주의 월요일 */
+export const mondayOf = (day: string) => addDays(day, -((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7))
+
+/** 일기 목록 → 날마다 한 칸(그날 첫 그림·개수) */
+export const weekDays = (diaries: DiaryOut[]): WeekDay[] => {
+  const by = new Map<string, WeekDay>()
+  for (const d of diaries) {
+    const date = kstDay(d.posted_at)
+    const x = by.get(date) ?? { date, pic: null, count: 0 }
+    by.set(date, { date, pic: x.pic ?? d.illustration_url ?? null, count: x.count + 1 })
+  }
+  return [...by.values()]
+}
+
 const md = (day: string) => `${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일`
 
 /** 그 주 이름 — 주 가운데(목요일)가 든 달의 몇째 주 ('12월 첫째 주') */

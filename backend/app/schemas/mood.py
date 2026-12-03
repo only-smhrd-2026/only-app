@@ -61,6 +61,7 @@ class MoodAlertOut(BaseModel):
     acked_at: datetime.datetime | None
     acked_by_name: str | None
     missed_by_name: str | None  # '안 받으세요'를 누른 가족
+    from_check: bool = False  # 12/3 마음 체크 9번에서 온 알림
 
 
 class MoodCheckDueOut(BaseModel):

@@ -8,6 +8,7 @@
  *   - [그만할래요]·도중에 나가면 저장하지 않는다(다음에 홈에서 다시 권한다).
  * 끝: 서버가 준 얼굴·제목·덧붙임만(점수 없음, NFR-DE-003) + [내 마음으로]·[홈으로]. 끝난 뒤 뒤로 키 = 홈(끝난 흐름을 다시 시작하지 않게).
  * PHQ-9 9번이 0 보다 크면 서버가 가족에게 급한 알림을 보내지만, 화면·소리는 알렸다고 말하지 않는다(서버 say = 위로 한마디).
+ * 12/3 사용자: 9번에 0 보다 큰 답을 고르시면 한 번 더 여쭌다([네, 있었어요] = 보냄 · [잘못 눌렀어요] = 9번 다시) — 잘못 눌러 급한 알림이 가지 않게.
  * 그때(help_call) 끝 화면에 109(자살예방 상담전화, 24시간) 안내와 [109 에 전화하기] (11/25 사용자 — D82 '상담 전화 버튼 없음'을 바꿈).
  */
 import { useEffect, useRef, useState } from 'react'
@@ -24,6 +25,7 @@ import './ELDER_MOOD_002.css'
 const READY_MS = 800 // 문항이 뜬 뒤 이만큼은 답이 안 눌린다
 const PICKED_MS = 700 // 고른 답을 보여 주는 시간
 const THANKS = '말씀해 주셔서 고마워요.'
+const SURE = '그런 생각이 드신 날이 정말 있으셨어요?'
 // 결과 얼굴 — 서버가 준 이모지를 심심이 그림으로 (12/2 팀원 실사용: 110px 이모지가 갤럭시에서 흐림). 평소 웃음·조금 편안·힘듦 걱정
 const SIM_OF: Record<string, SimFace> = { '😊': 'joy', '😐': 'smile' }
 const simOf = (face: string): SimFace => SIM_OF[face] ?? 'ask'
@@ -47,7 +49,7 @@ export default function ELDER_MOOD_002() {
   const [answers, setAnswers] = useState<number[]>([])
   const k = Math.min(q, answers.length, n - 1) // 새로고침으로 답이 비었으면 앞에서부터
   const [picked, setPicked] = useState<{ k: number; v: number }>()
-  const [step, setStep] = useState<'asking' | 'saving' | 'failed' | 'done'>('asking')
+  const [step, setStep] = useState<'asking' | 'sure' | 'saving' | 'failed' | 'done'>('asking')
   const [result, setResult] = useState<MoodCheckSavedOut>()
   const [error, setError] = useState<string>()
   const readyAt = useRef(0)
@@ -78,10 +80,20 @@ export default function ELDER_MOOD_002() {
   useEffect(() => {
     window.clearTimeout(pickTimer.current)
     setPicked(undefined)
+    if (step === 'sure') return // 9번 다시 여쭙는 중 — 아직 다 답한 게 아니다
     if (step !== 'asking' && endQ.current !== q) nav('/elder', { replace: true })
   }, [q, step, nav])
 
+  // 다시 여쭙는 중에 뒤로 키 — 앞 문항으로
+  useEffect(() => setStep((s) => (s === 'sure' ? 'asking' : s)), [q])
+
   useEffect(() => () => window.clearTimeout(pickTimer.current), [])
+
+  useEffect(() => {
+    if (step !== 'sure') return
+    void say(SURE, speed)
+    return () => stopSpeaking()
+  }, [step, speed])
 
   useEffect(() => {
     if (step !== 'done' || !result) return
@@ -116,7 +128,8 @@ export default function ELDER_MOOD_002() {
       if (!live.current) return
       setPicked(undefined)
       setAnswers(next)
-      if (next.length === n) {
+      if (next.length === n && kind === 'PHQ9' && v > 0) setStep('sure')
+      else if (next.length === n) {
         endQ.current = q
         void save(next)
       } else nav(loc.pathname + loc.search, { state: { ...st, q: k + 1 } })
@@ -144,6 +157,18 @@ export default function ELDER_MOOD_002() {
         )}
         <button type="button" className={`elder-btn${result.help_call ? ' elder-btn--secondary' : ''}`} onClick={toMind}>내 마음으로</button>
         <button type="button" className="elder-btn elder-btn--secondary" onClick={toHome}>홈으로</button>
+      </main>
+    )
+
+  if (step === 'sure')
+    return (
+      <main className="elder elder--fit">
+        <Sim face="ask" size={150} className="elder-simflex" />
+        <Bub text={SURE} speed={speed} className="elder-bub--up" />
+        <div className="elder-answers">
+          <button type="button" className="elder-chip" onClick={() => ((endQ.current = q), void save(answers))}>네, 있었어요</button>
+          <button type="button" className="elder-chip" onClick={() => setStep('asking')}>잘못 눌렀어요</button>
+        </div>
       </main>
     )
 

@@ -4,17 +4,16 @@
  * 11/27 팀 회의 — 시안 `설계자료/목업_1127_사진첩/elder.html`(FamilyAlbum 배치)대로:
  *   위 [← 뒤로](ElderBackFrame) + 제목 → 연도 + 달 탭(한 번에 한 달, 사진을 옆으로 밀어도 달이 넘어감) + 칩 →
  *   달마다 큰 표지 사진(달 글자·사진 수, 첫 달에는 'N년 전 사진' 동그라미) → 3열 모자이크(12장마다 큰 칸) →
- *   [다음 달 사진 보기]. [+ 사진 올리기]는 오른쪽 아래에 떠 있다.
+ *   [다음 달 사진 보기]. 12/3 사용자: 어르신 화면에서는 사진을 올리지 않는다([+ 사진 올리기] 뺌 — 사진은 일기·가족이 올린다).
  *   12/2 팀원 실사용(연도를 눌러도 안 바뀜) — 가족 사진첩처럼 연도 → 달, 대신 크게: [2026년 ▾]를 누르면 큰 연도 목록 판,
  *   달 탭은 고른 해의 달만. 지난 해도 달로 나눈다(11/23 '지난 해는 연도 한 묶음'을 바꿈).
  * 가족 사진 + 어르신 일기 사진·갤러리 사진(ELDER_CAMERA, D60 바꿈). 사진마다 왼쪽 아래 이름표 — 가족은 보낸 사람 별명('큰딸'),
  * 어르신 사진은 '내 사진'·'내 일기'. 이 사진으로 회상을 나누셨으면 오른쪽 위 작은 말풍선.
- * [+ 사진 올리기] = 폰 갤러리에서 한 장 골라 POST /api/elder/album (capture 없음 — 카메라는 일기 쓰기에만).
  * 사진을 누르면 사진 보기 한 화면(<dialog>): 위 [‹ 뒤로](폰 뒤로 키도) + 날짜, 사진(자르지 않음, 누르면 크게),
  * 같은 달 사진을 ‹ ›·옆으로 밀어 넘기기, "큰딸이 보낸 사진이에요"를 보여 주고 읽음, 이 사진으로 나눈 이야기(최근 2개, 누르면 읽음),
  * [이 사진으로 이야기하기]를 눌러야 회상 대화를 연다. 아래 [닫기]는 없다(11/27 팀 회의).
  */
-import { useEffect, useRef, useState, type ChangeEvent, type TouchEvent } from 'react'
+import { useEffect, useRef, useState, type TouchEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { api, ApiError } from '../../api/client'
 import type { AlbumOut, AlbumPhoto, SessionOut } from '../../api/types'
@@ -24,11 +23,10 @@ import { useLive, type ElderNavState } from '../../hooks/useElderSession'
 import { useFetch } from '../../hooks/useFetch'
 import { speak, stopSpeaking } from '../../lib/audio'
 import { readPaused } from '../../lib/pausedSession'
-import { resizeImage } from '../../lib/resizeImage'
 import './ELDER_ALBUM_001.css'
 
 const GUIDE = '사진첩이에요. 보고 싶은 사진을 눌러 주세요.'
-const EMPTY = '아직 사진이 없어요. 사진 올리기를 누르면 폰에 있는 사진을 올릴 수 있어요.'
+const EMPTY = '아직 사진이 없어요. 일기를 쓰시거나 가족이 사진을 보내면 여기에 모여요.'
 type Who = 'ALL' | 'MINE' | 'FAMILY'
 const WHO: [Who, string][] = [['ALL', '전체'], ['MINE', '내 사진'], ['FAMILY', '가족 사진']]
 const SWIPE_PX = 50 // 이만큼 옆으로 밀면 달·사진을 넘긴다 (시안과 같은 값)
@@ -62,22 +60,20 @@ export default function ELDER_ALBUM_001() {
   const speed = Number(home?.settings.tts_speed) || 0.9
   const { data, error, loading, reload } = useFetch<AlbumOut>('/api/elder/album')
   const live = useLive()
-  const [added, setAdded] = useState<AlbumPhoto[]>([]) // 이 화면에서 올린 사진 — 목록을 다시 받지 않고 앞에 붙인다
   const [who, setWho] = useState<Who>('ALL')
   const [mk, setMk] = useState<string>() // 보고 있는 달(묶음) — 없거나 칩으로 사라지면 첫 달
   const [open, setOpen] = useState<AlbumPhoto>()
-  const [busy, setBusy] = useState<'talk' | 'up'>()
+  const [busy, setBusy] = useState<'talk'>()
   const [note, setNote] = useState<string>()
   const [limited, setLimited] = useState(false) // 오늘 사진첩 이야기를 다 했으면 [이야기하기]를 잠근다
   const view = useRef<HTMLDialogElement>(null)
-  const pick = useRef<HTMLInputElement>(null)
   const yearView = useRef<HTMLDialogElement>(null) // 연도 고르기 판
   const tabs = useRef<HTMLElement>(null)
   const swipeAt = useRef<{ x: number; y: number } | null>(null)
   const sessionIds = useRef(new Map<number, string>()) // 응답을 못 받아 다시 눌러도 같은 대화 번호 → 서버가 하나만 만든다
   const [now] = useState(() => new Date())
 
-  const photos = data ? [...added.filter((a) => !data.photos.some((p) => p.photo_id === a.photo_id)), ...data.photos] : []
+  const photos = data?.photos ?? []
   // 찍은 날이 없는 사진은 바로 앞(더 새) 사진의 달에 둔다 — 서버가 '찍은 날, 없으면 올린 날' 새것 먼저로 준다
   // ponytail: 올린 날을 몰라 앞 사진 달로 어림. AlbumPhoto 에 uploaded_at 이 오면 그것으로
   const keyed: [AlbumPhoto, string][] = []
@@ -204,35 +200,6 @@ export default function ELDER_ALBUM_001() {
     }
   }
 
-  async function upload(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    e.target.value = ''
-    if (!file || busy || !live.current) return
-    setBusy('up')
-    setNote(undefined)
-    try {
-      let photo = file
-      try {
-        photo = await resizeImage(file, 1280) // 일기 사진과 같은 크기로
-      } catch {
-        // 줄이지 못하는 형식이면 원본으로 — 서버가 형식을 검사한다
-      }
-      const form = new FormData()
-      form.append('file', photo)
-      form.append('request_id', crypto.randomUUID())
-      const saved = await api<AlbumPhoto>('/api/elder/album', { form })
-      if (!live.current) return
-      setAdded((a) => [saved, ...a])
-      setWho('ALL') // 올린 사진이 맨 앞에 보이게
-      setMk(undefined)
-      window.scrollTo({ top: 0 })
-      tell('사진첩에 올렸어요. 가족도 같이 봐요.')
-    } catch (err) {
-      if (live.current) tell(err instanceof ApiError ? err.message : '사진을 올리지 못했어요. 다시 해 주세요.')
-    } finally {
-      if (live.current) setBusy(undefined)
-    }
-  }
 
   const paused = open ? readPaused() : null
   const cell = (p: AlbumPhoto, j: number) => {
@@ -311,13 +278,6 @@ export default function ELDER_ALBUM_001() {
               )}
             </section>
           )}
-          {data && (
-            <button type="button" className="alb-add" onClick={() => pick.current?.click()} disabled={!!busy}>
-              {IC.plus}<span>{busy === 'up' ? '올리는 중…' : '사진 올리기'}</span>
-            </button>
-          )}
-          {/* capture 없음 = 폰 사진첩(갤러리)에서 고르기 */}
-          <input type="file" accept="image/*" hidden ref={pick} onChange={(e) => void upload(e)} />
         </>
       )}
       {/* 연도 고르기 — 큰 버튼 목록 (12/2 '가족 사진첩처럼, 대신 크게'). 폰 뒤로 키로도 닫힌다 */}

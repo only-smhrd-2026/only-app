@@ -314,3 +314,8 @@ def now_kst() -> datetime:
 
 def today_kst() -> date:
     return now_kst().date()
+
+
+def time_of_day(h: int) -> str:
+    """AI 에 넘기는 때 — 잡담·일기 동무가 같이 쓴다 (12/3: 일기 동무가 아침에 저녁을 물었다)"""
+    return "아침" if 5 <= h < 11 else "낮" if h < 17 else "저녁" if h < 21 else "밤"

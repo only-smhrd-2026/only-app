@@ -15,8 +15,8 @@ from datetime import timedelta
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app.config import URGENT_REMIND_MIN, URGENT_SHOW_HOURS, now_kst
-from app.models import FamilyRoom, UrgentAlert
+from app.config import TZ, URGENT_REMIND_MIN, URGENT_SHOW_HOURS, now_kst
+from app.models import FamilyRoom, MoodCheck, UrgentAlert
 from app.routers.devices import notify_family
 
 # (알림 제목, 본문) — {who} = '이름 호칭'
@@ -31,6 +31,11 @@ MISSED = (
     "전화를 안 받으세요",
     "{name}님이 {who}께 전화했는데 안 받으세요. 다른 가족도 전화해 봐 주세요.",
 )
+# 마음 체크 9번에서 온 알림 (12/3 사용자 — 가족이 왜 왔는지 몰랐다). 무엇을 답하셨는지는 넣지 않는다
+CHECK_TEXT = (
+    "지금 전화 한 통 드려 보세요",
+    "{who}께서 마음 체크에서 살펴봐야 할 답을 하셨어요. 무엇을 답하셨는지는 전하지 않아요.",
+)
 REMIND = (
     "아직 연락한 가족이 없어요",
     "{who}께 급한 알림이 있었어요. 전화해 보시고 가족 홈에서 [제가 연락했어요]를 눌러 주세요.",
@@ -41,7 +46,7 @@ def _who(room: FamilyRoom) -> str:
     return f"{room.elder_name} {room.elder_honorific}"
 
 
-def raise_alert(db: Session, room: FamilyRoom, session_id: uuid.UUID | None, kind: str) -> None:
+def raise_alert(db: Session, room: FamilyRoom, session_id: uuid.UUID | None, kind: str, check: bool = False) -> None:
     """위급 1건: 긴급 카드용 줄 + 가족 모두에게 알림. 커밋은 호출자가 한다.
 
     같은 방에 아직 아무도 확인하지 않은 같은 종류 알림이 URGENT_REMIND_MIN 분 안에 있으면 새로 만들지 않는다 —
@@ -60,9 +65,25 @@ def raise_alert(db: Session, room: FamilyRoom, session_id: uuid.UUID | None, kin
     )
     if open_recent is not None:
         return
-    title, body = TEXTS[kind]
+    title, body = CHECK_TEXT if check else TEXTS[kind]
     db.add(UrgentAlert(room_id=room.room_id, session_id=session_id, kind=kind))
     notify_family(db, room.room_id, "MOOD_URGENT", title, body.format(who=_who(room)), "HOME_001")
+
+
+def from_check(db: Session, alert: UrgentAlert) -> bool:
+    """마음 체크 9번에서 온 알림인지 — 대화가 아니고, 그날 저장된 기분 체크 9번 답이 0 보다 크면.
+    ponytail: 표시용 짐작이다. 그날 첫 체크가 0 이고 다시 한 체크(저장 안 됨)에서 온 알림은 못 알아본다 —
+    틀리게 '마음 체크'라 하지는 않는다. 정확히 하려면 urgent_alerts 에 출처 칸을 더한다."""
+    if alert.session_id is not None or alert.kind != "MOOD":
+        return False
+    answers = db.scalar(
+        select(MoodCheck.answers).where(
+            MoodCheck.room_id == alert.room_id,
+            MoodCheck.kind == "PHQ9",
+            MoodCheck.check_date == alert.created_at.astimezone(TZ).date(),
+        )
+    )
+    return bool(answers) and len(answers) > 8 and answers[8] > 0
 
 
 def latest(db: Session, room_id: int) -> UrgentAlert | None:

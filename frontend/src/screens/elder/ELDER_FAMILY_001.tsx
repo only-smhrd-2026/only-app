@@ -16,7 +16,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { api, ApiError } from '../../api/client'
 import type { DiaryOut, ElderReplyDraftOut, FamilyNewsOut, Heart, PastNewsOut, SttOut } from '../../api/types'
 import { kstDay } from '../../components/ElderCalendar'
-import ElderWeek, { weekName, type WeekDay } from '../../components/ElderWeek'
+import ElderWeek, { weekDays, weekName } from '../../components/ElderWeek'
 import ElderPhoto from '../../components/ElderPhoto'
 import { Bars, Bub, Dots, ElderCoverBack, ElderStop, IC, openCover } from '../../components/ElderUi'
 import Sim from '../../components/Sim'
@@ -41,15 +41,6 @@ function josa(word: string, withFinal: string, without: string) {
   return code >= 0xac00 && code <= 0xd7a3 && (code - 0xac00) % 28 !== 0 ? withFinal : without
 }
 /** 한 주 달력 칸 — 소식이 있는 날마다 수·첫 사진 */
-const weekDays = (diaries: DiaryOut[]): WeekDay[] => {
-  const by = new Map<string, WeekDay>()
-  for (const d of diaries) {
-    const date = kstDay(d.posted_at)
-    const x = by.get(date) ?? { date, pic: null, count: 0 }
-    by.set(date, { date, pic: x.pic ?? d.illustration_url ?? null, count: x.count + 1 })
-  }
-  return [...by.values()]
-}
 const day = (iso: string) => new Date(iso).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' })
 /** '오늘'·'어제'·'3일 전' */
 function agoOf(iso: string) {
