@@ -182,17 +182,103 @@ def fill(db: Session, room_id: int, now: datetime) -> dict[str, int]:
     return counts
 
 
+def completed_weeks(now: datetime) -> list[datetime]:
+    end = weekly.window(now)[1]
+    return [end - timedelta(weeks=offset) for offset in (3, 2, 1, 0)]
+
+
+MONTHLY_STORIES = (
+    ("시장에 갔던 이야기를 들려주실래요?", "시장 골목에서 따뜻한 호떡을 사 먹었어요.", "GOOD"),
+    ("오늘 산책길은 어땠어요?", "공원 벤치에 앉아 바람에 흔들리는 나뭇잎을 봤어요.", "SO_SO"),
+    ("요즘 무엇을 만들고 계세요?", "오랜만에 뜨개질을 꺼내 목도리를 몇 줄 떴어요.", "GOOD"),
+    ("집에서 어떤 하루를 보내셨어요?", "창가에 앉아 라디오를 듣고 화분에 물을 줬어요.", "SO_SO"),
+)
+
+
+def fill_monthly(db: Session, room_id: int, weeks: list[datetime]) -> dict[str, int]:
+    room = db.get(FamilyRoom, room_id, with_for_update=True)
+    if room is None or room.status != "ACTIVE":
+        raise ValueError("가족방이 없거나 닫혀 있어 시연 자료를 넣지 않았어요")
+
+    counts = {"sessions": 0, "diaries": 0, "weekly_summaries": 0}
+    for end in weeks:
+        for index, days_before in enumerate((5, 2)):
+            at = (end - timedelta(days=days_before)).replace(hour=10)
+            day = at.date()
+            question, story, mood = MONTHLY_STORIES[(day.toordinal() // 7 + index) % len(MONTHLY_STORIES)]
+            key = f"haru-monthly-demo:{room_id}:{day.isoformat()}"
+            session = pg_insert(TalkSession).values(
+                session_id=uuid.uuid5(uuid.NAMESPACE_URL, f"{key}:talk"),
+                room_id=room_id,
+                kind="MEMORY",
+                input_mode="VOICE",
+                started_at=at,
+                ended_at=at + timedelta(minutes=2),
+                end_reason="COMPLETED",
+                turn_count=2,
+                duration_sec=120,
+                emotion_flag="NONE",
+                turns=[
+                    {"turn_no": 1, "speaker": "AI", "text": f"[시연용] {question}", "created_at": at.isoformat()},
+                    {
+                        "turn_no": 2,
+                        "speaker": "ELDER",
+                        "text": f"[시연용] {story}",
+                        "created_at": (at + timedelta(seconds=10)).isoformat(),
+                        "reply_to_turn_no": 1,
+                    },
+                ],
+            )
+            diary = pg_insert(Diary).values(
+                room_id=room_id,
+                author_type="ELDER",
+                body=f"[시연용] {story}",
+                mood=mood,
+                illustration_type="NONE",
+                request_id=uuid.uuid5(uuid.NAMESPACE_URL, f"{key}:diary"),
+                posted_at=at.replace(hour=18),
+            )
+            counts["sessions"] += (
+                db.execute(session.on_conflict_do_nothing().returning(TalkSession.session_id)).scalar_one_or_none()
+                is not None
+            )
+            counts["diaries"] += (
+                db.execute(diary.on_conflict_do_nothing().returning(Diary.diary_id)).scalar_one_or_none() is not None
+            )
+        counts["weekly_summaries"] += weekly.refresh(db, room_id, end)
+    return counts
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="기존 자료를 보존하며 시연용 지난 기록을 넣습니다.")
     parser.add_argument("--room-id", type=int, required=True)
     parser.add_argument("--force", action="store_true")
+    monthly_mode = parser.add_mutually_exclusive_group()
+    monthly_mode.add_argument("--monthly-preview", action="store_true", help="DB 연결 없이 최근 4주 작업 범위 보기")
+    monthly_mode.add_argument("--monthly-apply", action="store_true", help="최근 4주 기록과 집계 저장")
+    parser.add_argument("--as-of", type=datetime.fromisoformat, help="4주 범위 기준 시각 (시간대 생략 시 한국 시간)")
     args = parser.parse_args()
+    if args.as_of is not None and not (args.monthly_preview or args.monthly_apply):
+        parser.error("--as-of는 4주 시연 모드에서만 사용할 수 있어요")
+    now = args.as_of or now_kst()
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=TZ)
+    if args.monthly_preview or args.monthly_apply:
+        weeks = completed_weeks(now)
+        print(f"방 {args.room_id}")
+        for end in weeks:
+            print(f"{(end - timedelta(days=6)).date()} ~ {end.date()}: 대화 2건, 일기 2건, 주간 집계")
+        if args.monthly_preview:
+            return
     if not settings.is_dev and not args.force:
         parser.exit(1, "APP_ENV=deploy에서는 --force를 붙여야 시연 자료를 넣을 수 있어요\n")
-    now = now_kst()
     with SessionLocal() as db:
         try:
-            counts = fill(db, args.room_id, now)
+            if args.monthly_apply:
+                counts = fill_monthly(db, args.room_id, weeks)
+                db.commit()
+            else:
+                counts = fill(db, args.room_id, now)
         except ValueError as exc:
             parser.exit(1, f"{exc}\n")
     print(f"방 {args.room_id} 날짜 {now.date()}")
