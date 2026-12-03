@@ -219,11 +219,11 @@ def fill_monthly(db: Session, room_id: int, weeks: list[datetime]) -> dict[str, 
                 duration_sec=120,
                 emotion_flag="NONE",
                 turns=[
-                    {"turn_no": 1, "speaker": "AI", "text": f"[시연용] {question}", "created_at": at.isoformat()},
+                    {"turn_no": 1, "speaker": "AI", "text": question, "created_at": at.isoformat()},
                     {
                         "turn_no": 2,
                         "speaker": "ELDER",
-                        "text": f"[시연용] {story}",
+                        "text": story,
                         "created_at": (at + timedelta(seconds=10)).isoformat(),
                         "reply_to_turn_no": 1,
                     },
@@ -232,7 +232,7 @@ def fill_monthly(db: Session, room_id: int, weeks: list[datetime]) -> dict[str, 
             diary = pg_insert(Diary).values(
                 room_id=room_id,
                 author_type="ELDER",
-                body=f"[시연용] {story}",
+                body=story,
                 mood=mood,
                 illustration_type="NONE",
                 request_id=uuid.uuid5(uuid.NAMESPACE_URL, f"{key}:diary"),
@@ -267,7 +267,7 @@ def main() -> None:
         weeks = completed_weeks(now)
         print(f"방 {args.room_id}")
         for end in weeks:
-            print(f"{(end - timedelta(days=6)).date()} ~ {end.date()}: 대화 2건, 일기 2건, 주간 집계")
+            print(f"{(end - timedelta(days=6)).date()} ~ {end.date()}: 대화 2건, 일기 2건, 주간 집계·AI 요약")
         if args.monthly_preview:
             return
     if not settings.is_dev and not args.force:
@@ -277,6 +277,9 @@ def main() -> None:
             if args.monthly_apply:
                 counts = fill_monthly(db, args.room_id, weeks)
                 db.commit()
+                # 네 주 모두 카드·결론을 채운다. 이미 AI 를 부른 주는 summarize 가 건너뛴다. 알림은 보내지 않는다
+                for end in weeks:
+                    summarize(db, args.room_id, weekly.window(end)[2])
             else:
                 counts = fill(db, args.room_id, now)
         except ValueError as exc:

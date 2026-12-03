@@ -70,13 +70,12 @@ def test_monthly_refreshes_empty_summary_and_preserves_records(client, monkeypat
         assert len(sessions) == len(diaries) == 9
         assert db.get(TalkSession, real_talk_id).turns == real_turns
         assert db.get(Diary, real_diary_id).body == "기존 일기"
-        assert all(
-            turn["text"].startswith("[시연용]")
-            for session in sessions
-            if session.session_id != real_talk_id
-            for turn in session.turns
-        )
-        assert all(diary.body.startswith("[시연용]") for diary in diaries if diary.diary_id != real_diary_id)
+        # 시연 화면에 보이는 글이라 '[시연용]' 같은 표시를 붙이지 않는다 (12/3 홍진성)
+        assert not any("[시연용]" in turn["text"] for session in sessions for turn in session.turns)
+        assert not any("[시연용]" in diary.body for diary in diaries)
+        # 네 주 모두 AI 요약을 한 번 불렀다 (mock)
+        rows = db.scalars(select(WeeklySummary).where(WeeklySummary.room_id == room_id)).all()
+        assert len(rows) == 4 and all(row.model_version != "none" for row in rows)
 
     for index, end in enumerate(weeks):
         week = weekly.window(end)[2]
