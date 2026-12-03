@@ -283,7 +283,7 @@ def fill_care_demo(db: Session, room_id: int, now: datetime, scenario: str) -> d
                 total=total,
                 level=check_level(total, kind),
             )
-            .on_conflict_do_nothing(constraint="uq_mood_checks_room_id_check_date_kind")
+            .on_conflict_do_nothing(constraint="uq_mood_checks_room_id_check_date_kind_game")
         )
         check = db.scalar(
             select(MoodCheck).where(

@@ -24,6 +24,7 @@ from app.models import ELDER_SPOKE, CareDay, DailyPick, Diary, MoodCheck, TalkSe
 from app.routers.diaries import _member_names
 from app.routers.mood import memory_game
 from app.services import weekly_agent, weekly_report
+from app.services.care import shareable
 from app.services.weekly import window
 
 FIRST = "아직 함께한 날이 적어서, 다음 주부터 정리해 드릴게요."
@@ -231,6 +232,7 @@ def _rows(db, room_id: int, week: date, talk_days: int) -> list[dict]:
         )
         .order_by(CareDay.care_date)
     ).all()
+    cares = [c for c in cares if shareable(c)]  # 비밀 대화에서 나온 안부는 빼기 (#339, weekly_agent 와 같다)
     if not cares:
         return rows
     topic = Counter(c.topic for c in cares).most_common(1)[0][0]
