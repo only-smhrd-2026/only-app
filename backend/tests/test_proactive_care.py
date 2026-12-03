@@ -196,3 +196,7 @@ def test_album_offer_requires_a_photo_and_conversation(client):
     with SessionLocal() as db:
         states = {state for _, _, state in weekly_report.activities(db, elder["room_id"], today_kst())}
         assert states == {"OFFER", "SELECT", "DONE"}
+        # 가족에게는 함께한 결과 한 줄만 — 제안·선택 줄은 보이지 않는다 (12/3)
+        did = weekly_report._did(db, elder["room_id"], today_kst(), {}, False)
+        log = [e["text"] for e in did if e.get("care_event")]
+        assert log == ["사진 보며 이야기를 나눴어요"]

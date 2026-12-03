@@ -485,7 +485,7 @@ def react(db: Session, room_id: int, signal: str, *, care_id: int | None = None,
     if row is None or row.asked_at is None or row.reaction is not None or signal in ("STOP", "RUDE"):
         return
     if care_id is not None:
-        if signal in ("NONE", "LOW", "DENY") and reaction in REACTIONS:
+        if signal in ("NONE", "LOW") and reaction in REACTIONS:
             row.reaction = reaction
         return
     row.reaction = "DENY" if signal == "DENY" else "OK" if signal == "NONE" else "SAME"

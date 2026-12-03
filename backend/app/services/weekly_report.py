@@ -524,15 +524,18 @@ def _did(db, room_id: int, week: date, names: dict[int, str], latest: bool) -> l
         out.append(line)
         if c.numbers.get("chat_checkin"):
             care_events[line] = "CHECK_IN"
-    activity_lines = {
-        "OFFER": "함께 할 활동을 제안했어요",
-        "SELECT": "어르신이 활동을 선택하셨어요",
-        "DONE": "어르신이 선택한 활동에 함께하셨어요",
+    # 가족에게는 실제로 함께한 결과만 한 줄 — 제안·선택 줄은 내부 기록 같아 뺀다 (12/3 사용자)
+    done_lines = {
+        "CHAT": "심심이랑 수다를 나눴어요",
+        "FEELINGS": "마음 이야기를 나눴어요",
+        "MEMORIES": "옛날 이야기를 같이 나눴어요",
+        "ALBUM": "사진 보며 이야기를 나눴어요",
     }
-    for at, _, state in activities(db, room_id, week):
-        line = (at, activity_lines[state], False)
-        out.append(line)
-        care_events[line] = state
+    for at, activity, state in activities(db, room_id, week):
+        if state == "DONE":
+            line = (at, done_lines[activity], False)
+            out.append(line)
+            care_events[line] = "DONE"
     for at in db.scalars(
         select(UrgentAlert.created_at).where(
             UrgentAlert.room_id == room_id, UrgentAlert.created_at >= start, UrgentAlert.created_at < end
