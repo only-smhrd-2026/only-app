@@ -201,7 +201,8 @@ class Filler:
         for m in v.get("memory", []):
             self.memory(day, m, plan, "MEMORY")
         if not v.get("memory"):
-            photo = self.photo[spare[day.toordinal() % len(spare)]]
+            ready = [k for k in spare if self.photo[k].uploaded_at < at(day, "08:00")] or spare  # 그날 이미 올라온 사진
+            photo = self.photo[ready[day.toordinal() % len(ready)]]
             db.add(
                 DailyPick(
                     room_id=rid, pick_date=day, photo_id=photo.photo_id, status="EXPIRED", selected_at=at(day, "08:00")
