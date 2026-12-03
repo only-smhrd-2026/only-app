@@ -1,7 +1,8 @@
 """시연 자료의 날짜·기분·멱등성과 기존 자료 보존을 확인한다."""
 
 import sys
-from datetime import datetime
+import uuid
+from datetime import datetime, timedelta
 
 import pytest
 from sqlalchemy import select
@@ -9,11 +10,94 @@ from sqlalchemy import select
 from app.config import TZ
 from app.db import SessionLocal
 from app.models import Diary, FamilyRoom, MoodCheck, Notification, TalkSession, WeeklySummary
+from app.services import weekly
 from scripts import demo_data
 from scripts.demo_data import fill
 from tests.conftest import make_room, signup
 
 NOW = datetime(2026, 11, 16, 9, tzinfo=TZ)
+
+
+def test_monthly_refreshes_empty_summary_and_preserves_records(client, monkeypatch):
+    signup(client)
+    room_id = make_room(client)["room_id"]
+    now = datetime(2026, 12, 3, 9, tzinfo=TZ)
+    weeks = demo_data.completed_weeks(now)
+    ends = [end.date().isoformat() for end in weeks]
+    assert ends == ["2026-11-08", "2026-11-15", "2026-11-22", "2026-11-29"]
+    latest = weekly.window(now)[2]
+    real_at = weeks[0] - timedelta(days=4)
+    real_talk_id = uuid.uuid4()
+    with SessionLocal() as db:
+        assert weekly.build(db, room_id, now) is False
+        empty = db.scalar(select(WeeklySummary).where(WeeklySummary.room_id == room_id))
+        assert empty.memory_days == empty.diary_days == 0
+        summary_id = empty.summary_id
+        real_diary = Diary(
+            room_id=room_id,
+            author_type="ELDER",
+            body="기존 일기",
+            mood="GOOD",
+            illustration_type="NONE",
+            request_id=uuid.uuid4(),
+            posted_at=real_at,
+        )
+        real_turns = [{"turn_no": 1, "speaker": "ELDER", "text": "기존 대화", "created_at": real_at.isoformat()}]
+        db.add(real_diary)
+        db.add(
+            TalkSession(
+                session_id=real_talk_id,
+                room_id=room_id,
+                kind="MEMORY",
+                input_mode="VOICE",
+                started_at=real_at,
+                turn_count=1,
+                turns=real_turns,
+            )
+        )
+        db.commit()
+        real_diary_id = real_diary.diary_id
+
+    monkeypatch.setattr(
+        sys, "argv", ["demo_data", "--room-id", str(room_id), "--monthly-apply", "--as-of", now.isoformat()]
+    )
+    demo_data.main()
+    with SessionLocal.begin() as db:
+        assert demo_data.fill_monthly(db, room_id, weeks) == {"sessions": 0, "diaries": 0, "weekly_summaries": 0}
+        assert db.get(WeeklySummary, summary_id).memory_days == db.get(WeeklySummary, summary_id).diary_days == 2
+        sessions = db.scalars(select(TalkSession).where(TalkSession.room_id == room_id)).all()
+        diaries = db.scalars(select(Diary).where(Diary.room_id == room_id)).all()
+        assert len(sessions) == len(diaries) == 9
+        assert db.get(TalkSession, real_talk_id).turns == real_turns
+        assert db.get(Diary, real_diary_id).body == "기존 일기"
+        assert all(
+            turn["text"].startswith("[시연용]")
+            for session in sessions
+            if session.session_id != real_talk_id
+            for turn in session.turns
+        )
+        assert all(diary.body.startswith("[시연용]") for diary in diaries if diary.diary_id != real_diary_id)
+
+    for index, end in enumerate(weeks):
+        week = weekly.window(end)[2]
+        result = client.get(f"/api/rooms/{room_id}/weekly", params={"week_start": week.isoformat()})
+        assert result.status_code == 200, result.text
+        summary = result.json()
+        assert summary["memory_days"] == summary["diary_days"] == len(summary["diaries"]) == (3 if index == 0 else 2)
+        assert summary["talk_volume"]["turns"] == (3 if index == 0 else 2)
+        if week == latest:
+            assert summary["next_week_start"] is None
+
+
+def test_monthly_preview_does_not_open_database(monkeypatch, capsys):
+    monkeypatch.setattr(demo_data.settings, "APP_ENV", "deploy")
+    monkeypatch.setattr(demo_data, "SessionLocal", lambda: pytest.fail("미리보기는 DB를 열면 안 됩니다"))
+    monkeypatch.setattr(sys, "argv", ["demo_data", "--room-id", "7", "--monthly-preview", "--as-of", "2026-12-03"])
+    demo_data.main()
+    output = capsys.readouterr().out
+    assert "방 7" in output
+    assert "2026-11-02 ~ 2026-11-08" in output
+    assert "2026-11-23 ~ 2026-11-29" in output
 
 
 def test_fill_preserves_existing_and_is_repeatable(client):

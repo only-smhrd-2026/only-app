@@ -8,7 +8,7 @@ from collections import Counter
 from datetime import date, datetime, time, timedelta
 from statistics import mean
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -55,6 +55,18 @@ def window(now: datetime) -> tuple[datetime, datetime, date]:
 
 def build(db: Session, room_id: int, now: datetime) -> bool:
     """가족방 집계를 한 번 저장하며 같은 주를 다시 계산해도 처음 결과를 유지한다."""
+    changed, has_records = _store(db, room_id, now, refresh=False)
+    db.commit()
+    return changed and has_records
+
+
+def refresh(db: Session, room_id: int, now: datetime) -> bool:
+    """현재 트랜잭션에서 주간 숫자와 목록을 갱신한다."""
+    changed, _ = _store(db, room_id, now, refresh=True)
+    return changed
+
+
+def _store(db: Session, room_id: int, now: datetime, *, refresh: bool) -> tuple[bool, bool]:
     start, end, week_start = window(now)
     sessions = db.scalars(
         select(TalkSession).where(
@@ -87,30 +99,35 @@ def build(db: Session, room_id: int, now: datetime) -> bool:
         {"date": (day := week_start + timedelta(days=offset)).isoformat(), "mood": moods.get(day)}
         for offset in range(7)
     ]
-    stmt = (
-        pg_insert(WeeklySummary)
-        .values(
-            room_id=room_id,
-            week_start=week_start,
-            memory_days=min(len(memory_dates), 7),
-            diary_days=min(len(moods), 7),
-            qa_list=[],
-            recall_check={},
-            mood_trend=mood_trend,
-            talk_volume={"words": words, "turns": turns, "avg_words": round(words / turns, 1) if turns else 0},
-            diaries=[
-                {"diary_id": d.diary_id, "date": d.posted_at.astimezone(TZ).date().isoformat(), "mood": d.mood}
-                for d in diaries
-            ],
-            rule_check_passed=False,
-            model_version="none",
-        )
-        .on_conflict_do_nothing(constraint="uq_weekly_summaries_room_id_week_start")
-        .returning(WeeklySummary.summary_id)
+    stmt = pg_insert(WeeklySummary).values(
+        room_id=room_id,
+        week_start=week_start,
+        memory_days=min(len(memory_dates), 7),
+        diary_days=min(len(moods), 7),
+        qa_list=[],
+        recall_check={},
+        mood_trend=mood_trend,
+        talk_volume={"words": words, "turns": turns, "avg_words": round(words / turns, 1) if turns else 0},
+        diaries=[
+            {"diary_id": d.diary_id, "date": d.posted_at.astimezone(TZ).date().isoformat(), "mood": d.mood}
+            for d in diaries
+        ],
+        rule_check_passed=False,
+        model_version="none",
     )
-    created = db.execute(stmt).scalar_one_or_none()
-    db.commit()
-    return created is not None and bool(sessions or diaries)
+    constraint = "uq_weekly_summaries_room_id_week_start"
+    if refresh:
+        fields = ("memory_days", "diary_days", "mood_trend", "talk_volume", "diaries")
+        updates = {field: stmt.excluded[field] for field in fields}
+        stmt = stmt.on_conflict_do_update(
+            constraint=constraint,
+            set_=updates,
+            where=or_(*(WeeklySummary.__table__.c[field].is_distinct_from(value) for field, value in updates.items())),
+        )
+    else:
+        stmt = stmt.on_conflict_do_nothing(constraint=constraint)
+    changed = db.execute(stmt.returning(WeeklySummary.summary_id)).scalar_one_or_none()
+    return changed is not None, bool(sessions or diaries)
 
 
 def _line(kind: str, text: str, watch: bool = False) -> dict[str, str]:
