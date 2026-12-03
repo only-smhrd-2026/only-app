@@ -276,6 +276,8 @@ class FamilyDraft(BaseModel):
 
 # 답에 쓰면 안 되는 약속 — 할 일은 코드가 버튼과 고정 문장으로만 알린다 (D134). 이미 하는 일을 '해요'로 말하는 건 괜찮다
 WEEKLY_PROMISE = re.compile(r"(드릴|해 ?둘|넣어 ?둘|골라 ?둘|여쭤 ?볼|고를|할|챙길|알릴|전할)게요")
+# 짐작·다짐·'저희'(심심이가 하지 않는 일) — 12/3 실서버 "지치신 것 같아요"·"저희가 살펴보고 있어요"·"여쭤봐야겠어요"
+WEEKLY_GUESS = re.compile(r"것 ?같(아요|습니다)|듯(해요|합니다)|수도 있|봐야겠|해야겠|저희")
 
 
 class WeeklyChat(BaseModel):
@@ -312,6 +314,8 @@ class WeeklyChat(BaseModel):
         # 부탁 답은 서비스가 고정 문장으로 바꾼다(모델이 '모아 드릴게요'를 자꾸 씀, 12/2 실측) — 그 밖의 답만 검사
         if self.kind != "REQUEST" and WEEKLY_PROMISE.search(self.text):
             raise ValueError("약속하는 말은 쓰지 않는다 (~할게요)")
+        if WEEKLY_GUESS.search(self.text):
+            raise ValueError("짐작하거나 하지 않는 일을 말하지 않는다 (~것 같아요·저희)")
         return self
 
 

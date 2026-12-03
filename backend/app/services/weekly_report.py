@@ -63,8 +63,10 @@ LINES = {
     "MOOD_LOW": "속상하거나 쓸쓸한 날이 많았어요.",
     "TALK_SHORT": "대답이 평소보다 짧아지셨어요.",
     "TALK_FEWER": "이야기 나눈 날이 줄었어요.",
+    "QUIET": "일주일 동안 심심이와 이야기를 못 나누셨어요.",
 }
 CALM_LINE = "평소처럼 잘 지내셨어요."
+NEW_LINE = "아직 이야기를 나누기 전이에요."  # 그 주 중간에 생긴 방이 아무 기록도 없을 때 (12/3)
 CHECK_NAME = {
     "PHQ8": "마음 체크",
     "PHQ9": "마음 체크",
@@ -204,6 +206,18 @@ def signal(db, room_id: int, week: date) -> dict[str, Any]:
     worry = next((t for t, n in topics.most_common() if n >= SAME_WORRY), None)
     if worry:
         reasons.append(("watch", f"TOPIC:{worry}"))
+    # 일주일 내내 대화(어느 종류든)·일기가 없으면 '평소처럼 잘'이 아니다 (12/3) — 쓰지 않으신 것도 신호.
+    # 그 주 중간에 생긴 방은 아직 시작 전이라 신호 없이 NEW_LINE
+    silent = not diaries[week] and not db.scalar(
+        select(TalkSession.session_id)
+        .where(
+            TalkSession.room_id == room_id, TalkSession.started_at >= start, TalkSession.started_at < end, ELDER_SPOKE
+        )
+        .limit(1)
+    )
+    quiet = silent and born <= week
+    if quiet:
+        reasons.append(("watch", "QUIET"))
     if has_base:
         was_days = _avg([talks[w]["days"] for w in base])
         lens = [talks[w]["avg_words"] for w in base if talks[w]["avg_words"]]
@@ -218,10 +232,12 @@ def signal(db, room_id: int, week: date) -> dict[str, Any]:
     reasons.sort(key=lambda r: r[0] != "care")
     level = reasons[0][0] if reasons else "calm"
     key = reasons[0][1] if reasons else None
-    line = CALM_LINE if key is None else TOPIC_LINE[key[6:]] if key.startswith("TOPIC:") else LINES[key]
+    calm = NEW_LINE if silent else CALM_LINE
+    line = calm if key is None else TOPIC_LINE[key[6:]] if key.startswith("TOPIC:") else LINES[key]
     return {
         "level": level,
         "line": line,
+        "quiet": quiet,
         "tags": tags,
         "weeks": weeks,
         "talks": talks,
