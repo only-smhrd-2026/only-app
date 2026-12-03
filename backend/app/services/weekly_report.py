@@ -349,6 +349,7 @@ def build(db, row: WeeklySummary, latest: bool) -> dict[str, Any]:
 
     return {
         **weekly_agent.build(db, room_id, week, sig, saved, latest, names),
+        "letter": _letter(db, room_id, week, sig, headline, latest, names),
         "level": sig["level"],
         "headline": headline,
         "story": saved.get("story") or None,
@@ -390,6 +391,70 @@ def build(db, row: WeeklySummary, latest: bool) -> dict[str, Any]:
         },
         "mind": {"items": mind, "tag": tags.get("mind")},
     }
+
+
+ALERT_SAID = {"BODY": "몸이 불편하다고 하셨어요", "MOOD": "힘든 말씀을 하셨어요"}
+PARTS = ((5, "새벽"), (11, "아침"), (17, "낮"), (21, "저녁"), (24, "밤"))
+
+
+def _letter(db, room_id: int, week: date, sig: dict, headline: str, latest: bool, names: dict[int, str]) -> dict:
+    """맨 위 편지 (12/3 시안 목업_1203_주간이야기) — 대표 사진 한 장 + 신호 한 줄(평소가 아니면).
+
+    대표 사진 = 그 주에 어르신이 가장 많이 말씀하신 사진(회상·사진첩 대화의 어르신 어절 수, 비밀 대화 뺌).
+    신호 한 줄 = 급한 알림이 있었으면 '언제 무슨 일 · 누가 몇 분 뒤 연락', 아니면 결론 한 줄(headline),
+    조용한 주는 '마지막 이야기 날'. 말씀 내용은 넣지 않는다(D15).
+    """
+    from app.services import alerts as alerts_svc
+
+    start, end = bounds(week)
+    words: Counter[int] = Counter()
+    for pid, turns in db.execute(
+        select(TalkSession.photo_id, TalkSession.turns).where(
+            TalkSession.room_id == room_id,
+            TalkSession.started_at >= start,
+            TalkSession.started_at < end,
+            TalkSession.photo_id.is_not(None),
+            TalkSession.private_flag.is_(False),
+            ELDER_SPOKE,
+        )
+    ):
+        words[pid] += sum(len(t.get("text", "").split()) for t in turns if t.get("speaker") == "ELDER")
+    photo = None
+    for pid, _ in words.most_common():
+        p = db.get(Photo, pid)
+        if p is not None and p.status == "ACTIVE":
+            photo = {"photo_id": pid, "url": f"/api/media/{p.object_key}"}
+            break
+    if sig["level"] == "calm":
+        return {"photo": photo, "signal": None}
+    alert = db.scalar(
+        select(UrgentAlert)
+        .where(UrgentAlert.room_id == room_id, UrgentAlert.created_at >= start, UrgentAlert.created_at < end)
+        .order_by(UrgentAlert.alert_id.desc())
+        .limit(1)
+    )
+    if alert is not None:
+        at = alert.created_at.astimezone(TZ)
+        part = next(name for h, name in PARTS if at.hour < h)
+        said = "마음 체크에서 살펴봐야 할 답을 하셨어요" if alerts_svc.from_check(db, alert) else ALERT_SAID[alert.kind]
+        if alert.acked_at:
+            mins = max(1, round((alert.acked_at - alert.created_at).total_seconds() / 60))
+            sub = f"{names.get(alert.acked_by, '가족')}님이 {mins}분 뒤 연락했어요"
+        else:
+            sub = "연락한 가족이 아직 없어요" if latest else "연락한 가족이 없었어요"
+        return {"photo": photo, "signal": {"line": f"{'월화수목금토일'[at.weekday()]}요일 {part} {said}", "sub": sub}}
+    sub = None
+    if sig.get("quiet"):
+        last = db.scalar(
+            select(TalkSession.started_at)
+            .where(TalkSession.room_id == room_id, TalkSession.started_at < start, ELDER_SPOKE)
+            .order_by(TalkSession.started_at.desc())
+            .limit(1)
+        )
+        if last is not None:
+            d = last.astimezone(TZ)
+            sub = f"마지막 이야기 {d.month}월 {d.day}일({'월화수목금토일'[d.weekday()]})"
+    return {"photo": photo, "signal": {"line": headline, "sub": sub}}
 
 
 def _waiting(db, room_id: int, names: dict[int, str]) -> dict[str, str] | None:

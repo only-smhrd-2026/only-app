@@ -188,6 +188,8 @@ export type WeeklyReport = {
     tag: WeeklyTag
   }
   // 12/2 판단과 다음 할 일 (D133, 서버 services/weekly_agent) — 모두 코드 규칙. id 'p0'·'r0' 로 표 줄과 잇는다
+  // 맨 위 편지 (12/3) — 대표 사진(그 주에 가장 많이 말씀하신 사진) · 신호 한 줄(평소면 null, sub = 언제·누가 연락)
+  letter: { photo: { photo_id: number; url: string } | null; signal: { line: string; sub: string | null } | null }
   rows: WeeklyRow[] // '이번 주 변화' 12줄 (화면 순서 그대로)
   plan: WeeklyPlan[] // 심심이가 할 일 (늘 1개 이상)
   recs: WeeklyRec[] // 심심이의 추천 (최대 3개, 없으면 [])
