@@ -148,7 +148,7 @@ export type WeeklyReport = {
   story: string | null
   keywords: string[] // 자주 나온 이야기 (지난 주·AI 실패면 [])
   asks: string[] // 이렇게 여쭤보세요 (지난 주·AI 실패면 [])
-  log: { day: string; text: string; next: boolean; care_event?: "CHECK_IN" | "OFFER" | "SELECT" | "DONE" }[] // 이번 주 심심이가 한 일 (next = 예정)
+  log: { day: string; text: string; next: boolean; care_event?: "CHECK_IN" | "DONE" }[] // 이번 주 심심이가 한 일 (next = 예정)
   pending_ask: { question: string; who: string } | null // 아직 여쭙지 않은 부탁 질문 (가장 최근 주만)
   talk: {
     sessions: number

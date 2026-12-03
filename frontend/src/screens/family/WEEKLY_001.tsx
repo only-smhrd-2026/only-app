@@ -152,7 +152,7 @@ function Week({ data, roomId, onWeek, reload }: { data: WeeklyOut; roomId: numbe
         {r.plan.map((p) => <p key={p.id}><i aria-hidden="true">→</i><span>{p.text}</span></p>)}
         {r.log?.filter((item) => item.care_event).map((item, i) => (
           <p key={'care' + i}>
-            <i aria-hidden="true">{item.care_event === 'OFFER' || item.care_event === 'SELECT' ? '→' : '✓'}</i>
+            <i aria-hidden="true">✓</i>
             <span>{item.text}</span><small>{item.day}</small>
           </p>
         ))}
