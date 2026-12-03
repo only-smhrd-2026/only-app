@@ -26,6 +26,7 @@ STORY = {
             "people": None,
             "year": 2018,
             "source": "FAMILY",
+            "taken": "2026-09-20",
         },
     },
     "days": {
@@ -92,3 +93,5 @@ def test_fill_and_reset(client, monkeypatch, tmp_path):
         assert pick.completed_session_id is not None
         assert db.scalar(select(WeeklySummary.published_at).where(WeeklySummary.room_id == room_id)) is not None
         assert db.get(FamilyRoom, room_id).created_at.date().isoformat() == "2026-10-04"
+        photo = db.scalar(select(Photo).where(Photo.room_id == room_id))
+        assert (photo.taken_at.isoformat(), photo.taken_year) == ("2026-09-20", None)

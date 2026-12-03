@@ -181,7 +181,9 @@ class Filler:
                 uploaded_by=self.uid[p["by"]],
                 upload_batch_id=batch,
                 object_key=obj,
-                taken_year=p["year"],
+                # 찍은 날이 있으면 그달 묶음, 없으면 연도만 = 사진첩 '옛날 사진'(누런 필터) — 업로드 화면과 같은 규칙
+                taken_at=date.fromisoformat(p["taken"]) if p.get("taken") else None,
+                taken_year=None if p.get("taken") else p["year"],
                 caption=p["caption"],
                 people_note=p["people"],
                 source=p["source"],
