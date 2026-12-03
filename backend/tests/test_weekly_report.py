@@ -218,3 +218,70 @@ def test_asked_in_next_talk_and_answer_goes_to_family(client):
     sid2 = _start(client, ctx, kind="CHAT")  # 다음 대화에는 다시 여쭙지 않는다
     with SessionLocal() as db:
         assert "ask_id" not in db.get(TalkSession, uuid.UUID(sid2)).turns[0]
+
+
+# ---------------------------------------------------------------- 12/3 편지형 맨 위 (D138)
+def _letter(room_id, level="care", headline="결론", latest=True):
+    with SessionLocal() as db:
+        sig = weekly_report.signal(db, room_id, WEEK)
+        sig["level"] = level
+        return weekly_report._letter(db, room_id, WEEK, sig, headline, latest, {})
+
+
+def test_letter_photo_is_most_talked_photo(client):
+    from tests.conftest import add_photos
+
+    room_id = setup_elder(client)["room_id"]
+    a, b, _ = add_photos(room_id)
+    talks = (
+        (a, "응", False),
+        (b, "바닷가에서 조개를 한 바구니씩 캤지", False),
+        (a, "비밀 이야기 아주 길게 했어요 정말로", True),
+    )
+    with SessionLocal() as db:
+        for pid, text, private in talks:
+            db.add(
+                TalkSession(
+                    session_id=uuid.uuid4(),
+                    room_id=room_id,
+                    kind="ALBUM",
+                    input_mode="VOICE",
+                    started_at=_at(10),
+                    photo_id=pid,
+                    private_flag=private,
+                    turns=[{"turn_no": 1, "speaker": "ELDER", "text": text}],
+                )
+            )
+        db.commit()
+    letter = _letter(room_id, level="calm")
+    assert letter["photo"]["photo_id"] == b  # 비밀 대화는 세지 않는다
+    assert letter["signal"] is None  # 평소면 신호 줄 없음
+
+
+def test_letter_alert_line_says_when_and_who(client):
+    room_id = _room(client)
+    with SessionLocal() as db:
+        db.add(UrgentAlert(room_id=room_id, kind="MOOD", created_at=_at(10, 19)))  # 화요일 저녁
+        db.commit()
+    assert _letter(room_id)["signal"] == {
+        "line": "화요일 저녁 힘든 말씀을 하셨어요",
+        "sub": "연락한 가족이 아직 없어요",
+    }
+    assert _letter(room_id, latest=False)["signal"]["sub"] == "연락한 가족이 없었어요"
+    with SessionLocal() as db:
+        alert = db.scalar(select(UrgentAlert).where(UrgentAlert.room_id == room_id))
+        alert.acked_at = _at(10, 19, 20)
+        db.commit()
+    assert _letter(room_id)["signal"]["sub"] == "가족님이 20분 뒤 연락했어요"
+
+
+def test_letter_quiet_week_says_last_talk(client):
+    room_id = _room(client)
+    with SessionLocal() as db:
+        db.get(FamilyRoom, room_id).created_at = _at(1)
+        _talk(db, room_id, _at(6), texts=("응",))
+        db.commit()
+    assert _letter(room_id, level="watch", headline="일주일")["signal"] == {
+        "line": "일주일",
+        "sub": "마지막 이야기 11월 6일(금)",
+    }

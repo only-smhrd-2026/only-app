@@ -1,16 +1,16 @@
 /**
- * WEEKLY_001 — 주간 이야기 (FR-FD-007). 12/2 판단과 다음 할 일 (D133, 시안 설계자료/목업_1202_에이전트주간/합친안_3.html):
- *   맨 위 — 결론 한 줄 · 요약, 신호(코드가 정한 calm·watch·care)는 카드 왼쪽 띠 색만 (12/2 꼬리표·심심이 말 뺌)
- *   이번 주 변화 — 표 12줄(영역별). 줄을 누르면 쉬운 문장·6주 막대(평소 점선)·판단 기준·이어진 할 일
- *   지난주에 한 일 — 전 → 후 · 심심이가 할 일 — 문장을 누르면 까닭 · 심심이의 추천 — 바로 하는 버튼 하나
- * 판단·할 일·추천은 전부 서버(services/weekly_agent) 코드 규칙이다. 지난 주·다음 주 넘기기는 그대로.
- * 11/30 A안의 칸 5개(대화·일기·가족 소식·사진첩·내 마음)와 '심심이가 한 일'·'이렇게 여쭤보세요'는 시안대로 뺐다
- * — 여쭤볼 질문은 추천 카드로 옮겼다.
+ * WEEKLY_001 — 주간 이야기 (FR-FD-007). 12/3 편지형 (D138, 시안 설계자료/목업_1203_주간이야기 — 사용자 결정 전부 추천안):
+ *   편지 — 대표 사진(그 주에 가장 많이 말씀하신 사진) + 신호 한 줄(평소가 아니면 띠 색과 함께, 급한 알림이면 언제·누가 연락)
+ *          + 하신 이야기 2~3줄(일요일 주간 AI 의 story). 평소면 신호 대신 결론 한 줄
+ *   이번 주 이야기 — 이야기 카드(qa_list) 최대 4장을 옆으로 넘겨 봄 (D133 뒤 화면에서 빠졌던 것을 되살림, ♡·댓글은 없음)
+ *   심심이의 추천 — 바로 하는 일 하나(버튼) + 작은 줄 하나 · 심심이가 할 일 — 할 일 → , 지난주에 한 일 ✓
+ *   평소와 달라요 — 다른 줄만 문장 + 6주 작은 막대, 12줄은 '전체 12개 보기' 안
+ * 판단·할 일·추천은 전부 서버(services/weekly_agent·weekly_report) 코드 규칙이다. 지난 주·다음 주 넘기기는 그대로.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../../api/client'
-import type { WeeklyChatOut, WeeklyOut, WeeklyRec, WeeklyResult, WeeklyRow, WeeklyState } from '../../api/types'
+import type { WeeklyChatOut, WeeklyOut, WeeklyRec, WeeklyRow } from '../../api/types'
 import FamIcon from '../../components/FamIcon'
 import Sim from '../../components/Sim'
 import { useFamily } from '../../hooks/useFamily'
@@ -18,13 +18,11 @@ import { useFetch } from '../../hooks/useFetch'
 import { markWeeklySeen } from '../../lib/weeklySeen'
 import './WEEKLY_001.css'
 
-const STATE: Record<WeeklyResult['state'], string> = {
-  good: '좋아짐', done: '답 받음', weak: '효과 적음', again: '다시 여쭘', closed: '마침', wait: '아직',
-}
-const GROUPS = ['안전', '마음·기분', '잠·기운', '말·대화', '가족 연결']
 // 일정 챙기기(PLAN)도 누르면 전화 앱이라 전화 그림 (12/3)
 const REC_ICON = { CALL: 'phone', PLAN: 'phone', PHOTO: 'imagePlus', NEWS: 'pencil', ASK: 'chat' } as const
+const BTN = { CALL: '전화', PLAN: '전화', PHOTO: '올리기', NEWS: '쓰기', ASK: '맡기기' } as const
 const WEEKLY_CHAT_HISTORY = 6 // 서버 config WEEKLY_CHAT_HISTORY 와 같게 — 앞선 말 몇 줄을 같이 보낸다
+const WEEKLY_CARDS = 4 // 이야기 카드 최대 수 (12/3 사용자)
 
 export default function WEEKLY_001() {
   const { roomId } = useParams()
@@ -83,14 +81,6 @@ function WeeklyWeek({ roomId, weekStart, onWeek }: { roomId: number; weekStart: 
   return <Week data={data} roomId={roomId} onWeek={onWeek} reload={reload} />
 }
 
-/** 표 줄의 '이어진 할 일'을 누르면 그 카드로 내려가 잠깐 노랗게 */
-function goTo(id: string) {
-  const el = document.getElementById('wk-' + id)
-  if (!el) return
-  el.scrollIntoView({ behavior: 'smooth', block: 'center' })
-  el.animate([{ background: '#FFE9A6' }, { background: 'transparent' }], { duration: 1100 })
-}
-
 function Week({ data, roomId, onWeek, reload }: { data: WeeklyOut; roomId: number; onWeek: (week: string) => void; reload: () => void }) {
   const r = data.report
   const { room } = useFamily()
@@ -105,11 +95,8 @@ function Week({ data, roomId, onWeek, reload }: { data: WeeklyOut; roomId: numbe
   const weekLabel = `${start.getMonth() + 1}월 ${['첫째', '둘째', '셋째', '넷째', '다섯째'][Math.floor((start.getDate() - 1) / 7)]} 주`
   // 지난 주를 볼 때는 추천을 숨긴다 — 이미 지난 일 (12/3)
   const recs = latest ? r.recs : []
-  // 표 줄에서 할 일 이름을 찾는 곳 — 심심이(p)·추천(r)
-  const items: Record<string, { who: 's' | 'f'; text: string }> = Object.fromEntries([
-    ...r.plan.map((p) => [p.id, { who: 's' as const, text: p.text }]),
-    ...recs.map((x) => [x.id, { who: 'f' as const, text: x.title }]),
-  ])
+  const cards = data.qa_list.slice(0, WEEKLY_CARDS)
+  const day = (ymd: string) => new Date(ymd + 'T00:00:00').toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' })
 
   return (
     <main className="fam-stack weekly-screen">
@@ -121,41 +108,57 @@ function Week({ data, roomId, onWeek, reload }: { data: WeeklyOut; roomId: numbe
           onClick={() => data.next_week_start && onWeek(data.next_week_start)}><FamIcon name="chevRight" /></button>
       </nav>
 
-      <section className={`fam-card wk-hero ${r.level}`}>
-        <div className="wk-ah">
-          <Sim face="thumbs" size={44} />
-          <small>대화 {r.talk.sessions}번 · 일기 {r.diary.count}편</small>
+      {/* 12/3 편지형 (시안 설계자료/목업_1203_주간이야기): 대표 사진 + 신호 한 줄 + 하신 이야기. 숫자는 맨 아래 */}
+      <section className={`fam-card wk-letter ${r.level}`}>
+        {r.letter.photo ? (
+          <div className="wk-lphoto"><img src={r.letter.photo.url} alt="" /><span>가장 오래 이야기하신 사진</span></div>
+        ) : (
+          <div className="wk-lphoto sim"><Sim face={r.level === 'calm' ? 'joy' : 'ask'} size={96} /></div>
+        )}
+        <div className="wk-lbody">
+          {r.letter.signal && (
+            <p className={`wk-sig ${r.level}`}>
+              <b>{r.letter.signal.line}</b>
+              {r.letter.signal.sub && <small>{r.letter.signal.sub}</small>}
+            </p>
+          )}
+          {!r.letter.signal && <h2 className="wk-head">{r.headline}</h2>}
+          {r.story && <p className="wk-sum">{r.story}</p>}
         </div>
-        {/* 12/2 사용자: '지켜봐요' 꼬리표·심심이 말('~여쭤볼게요')은 AI 티 → 카드 왼쪽 띠 색(wk-hero.calm·watch·care)만 */}
-        <h2 className="wk-head">{r.headline}</h2>
-        {r.story && <p className="wk-sum">{r.story}</p>}
       </section>
 
-      <h2 className="wk-h">{latest ? '이번 주' : '그 주'} 변화</h2>
-      <Changes rows={r.rows} items={items} now={latest ? '이번 주' : '그 주'} />
-
-      {r.results.length > 0 ? (
-        <>
-          <h2 className="wk-h">지난주에 한 일</h2>
-          <Results results={r.results} />
-        </>
-      ) : latest && data.prev_week_start === null && (
-        <>
-          <h2 className="wk-h">지난주에 한 일</h2>
-          <p className="fam-card wk-empty">다음 주부터 보여 드려요.</p>
-        </>
+      <h2 className="wk-h">{latest ? '이번 주' : '그 주'} 이야기{cards.length > 0 && <small>{cards.length}개</small>}</h2>
+      {cards.length ? (
+        <div className="wk-rail" tabIndex={0} aria-label={`${latest ? '이번 주' : '그 주'} 이야기`}>
+          {cards.map((c) => (
+            <article key={c.session_id + c.question} className="fam-card wk-story">
+              {c.photo_url && <img src={c.photo_url} alt="" />}
+              <div>
+                <small>{day(c.date)}</small>
+                <q>{c.question}</q>
+                <b>{c.answer}</b>
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <p className="fam-card wk-empty">{latest ? '이번 주' : '그 주'}엔 나눈 이야기가 없어요.</p>
       )}
 
-      {/* 지난 주는 그 주에 세운 할 일 기록 — '다음 대화' 꼬리표 없이 (12/3) */}
+      {recs.length > 0 && <Recs recs={recs} roomId={roomId} weekStart={data.week_start} reload={reload} />}
+
       <h2 className="wk-h">{latest ? '심심이가 할 일' : '그 주 심심이 할 일'}</h2>
-      <section className="fam-card wk-plan">
-        {r.plan.map((p) => <PlanRow key={p.id} id={p.id} text={p.text} when={latest ? p.when : ''} why={p.why} />)}
+      <section className="fam-card wk-sim">
+        {r.plan.map((p) => <p key={p.id}><i aria-hidden="true">→</i><span>{p.text}</span></p>)}
+        {r.results.map((x, k) => (
+          <p key={'r' + k}><i aria-hidden="true">✓</i><span>{x.text}</span><small>{x.after}</small></p>
+        ))}
       </section>
-      {/* 채팅은 '더 해 줘'(사진 주제)만 받는다 — 빼 달라는 부탁은 거절이라 '바꾸고 싶으면'이라고 쓰지 않는다 (12/3) */}
       {latest && <p className="wk-tnote">더 보고 싶은 사진은 심심이에게 말해 주세요.</p>}
 
-      {recs.length > 0 && <Recs recs={recs} roomId={roomId} weekStart={data.week_start} reload={reload} />}
-      <p className="wk-foot">의료적 평가가 아니에요.</p>
+      <h2 className="wk-h">평소와 달라요</h2>
+      <Diff rows={r.rows} />
+      <p className="wk-foot">평소 = 앞 2주. 의료 진단이 아니에요.</p>
 
       <div className="wk-askbar">
         <button type="button" onClick={() => setChat(true)}>
@@ -267,17 +270,6 @@ function Chat({ roomId, weekStart, hon, lines, setLines, reload, onClose }: {
   )
 }
 
-/** 표 상태 칸 (12/2) — '평소·지켜봄·살펴봄' 대신 숫자가 어떻게 바뀌었는지만. 색(state)은 그대로.
- *  평소 값이 없거나 숫자가 같은데 걸린 줄은 빈칸·'같아요' 대신 상태 이름 (12/3) */
-function moved(x: WeeklyRow): string {
-  const flag = x.state === 'care' ? '살펴봄' : x.state === 'watch' ? '지켜봄' : ''
-  if (x.base === null) return flag
-  const word = typeof x.base !== 'number' || typeof x.now !== 'number'
-    ? (x.base === x.now ? '같아요' : '달라졌어요')
-    : x.now > x.base ? '늘었어요' : x.now < x.base ? '줄었어요' : '같아요'
-  return word === '같아요' && flag ? flag : word // 숫자는 같아도 걸린 줄(일주일 내내 대화 없음)에 '같아요'를 쓰지 않는다
-}
-
 /** 숫자 + 단위 — 0 은 '없음', 소수는 '6단어쯤' (시안) */
 function show(v: number | string | null, unit: string): string {
   if (v === null) return '—'
@@ -287,129 +279,39 @@ function show(v: number | string | null, unit: string): string {
   return Number.isInteger(v) ? `${v}${unit}` : `${Math.round(v)}${unit}쯤`
 }
 
-/** 이번 주 변화 — 평소와 다른 줄만 먼저, 첫 다른 줄은 펼쳐 둔다 */
-function Changes({ rows, items, now }: { rows: WeeklyRow[]; items: Record<string, { who: 's' | 'f'; text: string }>; now: string }) {
+/** 평소와 달라요 (12/3) — 다른 줄만 문장으로 + 6주 작은 막대. 12줄 전부는 '전체 12개 보기' 안 */
+function Diff({ rows }: { rows: WeeklyRow[] }) {
   const [all, setAll] = useState(false)
-  const [open, setOpen] = useState(() => rows.find((x) => x.state !== 'same')?.key ?? null)
-  const same = rows.filter((x) => x.state === 'same').length
-  const shown = rows.filter((x) => all || x.state !== 'same')
-  const tone = (s: WeeklyState) => (s === 'watch' ? ' watchr' : s === 'care' ? ' carer' : '')
+  const moved = rows.filter((x) => x.state !== 'same')
   return (
-    <>
-      <section className="fam-card wk-tbwrap">
-        <table className="wk-tb">
-          <colgroup><col style={{ width: '40%' }} /><col style={{ width: '18%' }} /><col style={{ width: '20%' }} /><col style={{ width: '22%' }} /></colgroup>
-          <thead><tr><th scope="col">항목</th><th scope="col">평소</th><th scope="col">{now}</th><th scope="col">상태</th></tr></thead>
+    <section className="fam-card wk-diff">
+      {moved.length ? moved.map((x) => {
+        const trend = (x.trend ?? []).map((t) => t.value ?? 0)
+        const top = Math.max(1, ...trend)
+        return (
+          <div key={x.key} className={`wk-dr ${x.state}`}>
+            <div><b>{x.name}</b><span>{x.say ?? `${show(x.now, x.unit)} · 평소 ${show(x.base, x.unit)}`}</span></div>
+            {trend.length > 1 && (
+              <span className="wk-spark" role="img" aria-label={`${x.name} 6주 흐름 ${trend.join(', ')}`}>
+                {trend.map((v, i) => <i key={i} style={{ height: `${Math.max((v / top) * 100, 7)}%` }} />)}
+              </span>
+            )}
+          </div>
+        )
+      }) : <div className="wk-dr"><div><b>평소와 비슷했어요</b><span>대화·일기·마음 모두</span></div></div>}
+      <button type="button" className="wk-tmore" aria-expanded={all} onClick={() => setAll((v) => !v)}>
+        {all ? '접기' : `전체 ${rows.length}개 보기`}
+      </button>
+      {all && (
+        <table className="wk-all">
           <tbody>
-            {GROUPS.map((g) => {
-              const list = shown.filter((x) => x.group === g)
-              if (!list.length) return null
-              return [
-                <tr key={g} className="grp"><th colSpan={4} scope="rowgroup">{g}</th></tr>,
-                ...list.flatMap((x) => {
-                  const on = open === x.key
-                  // 줄 전체를 누르면 펼친다. 키보드는 첫 칸 버튼(누르면 줄까지 올라온다)
-                  const row = (
-                    <tr key={x.key} className={`ir${tone(x.state)}${on ? ' on' : ''}`} onClick={() => setOpen(on ? null : x.key)}>
-                      <td><button type="button" aria-expanded={on}>{x.name}</button></td>
-                      <td>{show(x.base, x.unit)}</td>
-                      <td className="now">{show(x.now, x.unit)}</td>
-                      <td>{moved(x) && <span className={`wk-vd ${x.state}`}>{moved(x)}</span>}</td>
-                    </tr>
-                  )
-                  if (!on) return [row]
-                  return [row, (
-                    <tr key={x.key + ':det'} className={`det${tone(x.state)}`}>
-                      <td colSpan={4}>
-                        <p className="wk-say">{x.say ?? '평소와 비슷해요.'}</p>
-                        {x.trend && x.trend.length > 1 && <Bars row={x} now={now} />}
-                        <p className="wk-crit">기준: {x.rule}</p>
-                        {x.links.length > 0 && (
-                          <div className="wk-tolist">
-                            {x.links.filter((id) => items[id]).map((id) => (
-                              <button key={id} type="button" className="wk-toi" onClick={() => goTo(id)}>
-                                <span className={`who ${items[id].who}`}>{items[id].who === 's' ? '심심이' : '추천'}</span>
-                                <span>{items[id].text}</span>
-                                <FamIcon name="chevRight" />
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  )]
-                }),
-              ]
-            })}
+            {rows.map((x) => (
+              <tr key={x.key}><td>{x.name}</td><td>{show(x.now, x.unit)}</td></tr>
+            ))}
           </tbody>
         </table>
-        {same > 0 && (
-          <button type="button" className="wk-tmore" aria-expanded={all} onClick={() => setAll((v) => !v)}>
-            {all ? '접기' : `변화 없는 항목 ${same}개`}
-          </button>
-        )}
-      </section>
-      <p className="wk-tnote">{rows.every((x) => x.base === null) ? '평소 값은 2주 뒤부터 보여 드려요' : '평소 = 지난 2주 평균'}</p>
-    </>
-  )
-}
-
-const BAR_COLOR: Record<WeeklyState, string> = { same: '#9B8A77', good: '#2F6B2A', watch: '#B87C00', care: '#A61B13' }
-
-/** 6주 막대 — 마지막이 보는 주(상태 색), 점선은 평소 */
-function Bars({ row, now }: { row: WeeklyRow; now: string }) {
-  const trend = row.trend ?? []
-  const n = trend.length
-  const base = typeof row.base === 'number' ? row.base : null
-  const top = Math.max(1, base ?? 0, ...trend.map((t) => t.value ?? 0))
-  const h = (v: number) => Math.max((v / top) * 56, 2)
-  const ago = (i: number) => (i === n - 1 ? now : i === n - 2 && now === '이번 주' ? '지난주' : `${n - 1 - i}주 전`)
-  const said = trend.map((t, i) => `${ago(i)} ${t.value ?? '기록 없음'}`).join(', ')
-  return (
-    <div className="wk-bars" role="img" aria-label={`${row.name} 6주 흐름: ${said}`} style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
-      {base !== null && <span className="base" style={{ bottom: 24 + (base / top) * 56 }}><em>평소 {show(base, row.unit)}</em></span>}
-      {trend.map((t, i) => (
-        <div key={t.week_start}>
-          <b>{t.value === null ? '–' : Math.round(t.value * 10) / 10}</b>
-          <i style={{ height: h(t.value ?? 0), background: i === n - 1 ? BAR_COLOR[row.state] : '#DCCFBD' }} />
-          <span>{ago(i)}</span>
-        </div>
-      ))}
-    </div>
-  )
-}
-
-function Results({ results }: { results: WeeklyResult[] }) {
-  return (
-    <section className="fam-card wk-tbwrap">
-      <table className="wk-tb rt">
-        <colgroup><col style={{ width: '40%' }} /><col style={{ width: '38%' }} /><col style={{ width: '22%' }} /></colgroup>
-        <thead><tr><th scope="col">한 일</th><th scope="col">전 → 후</th><th scope="col">결과</th></tr></thead>
-        <tbody>
-          {results.map((x, i) => (
-            <tr key={i}>
-              <td><b>{x.text}</b><small>{x.who}</small></td>
-              <td className="ba"><s>{x.before}</s> → <b>{x.after}</b></td>
-              <td><span className={`wk-vd ${x.state}`}>{STATE[x.state]}</span></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      )}
     </section>
-  )
-}
-
-/** 심심이가 할 일 한 줄 — 문장을 누르면 까닭 */
-function PlanRow({ id, text, when, why }: { id: string; text: string; when: string; why: string }) {
-  const [on, setOn] = useState(false)
-  return (
-    <div id={'wk-' + id} className={on ? 'wk-prow open' : 'wk-prow'}>
-      <button type="button" aria-expanded={on} onClick={() => setOn((v) => !v)}>
-        <b>{text}</b>{when && <small>{when}</small>}
-        <FamIcon name="chevDown" />
-      </button>
-      {on && <p>{why}</p>}
-    </div>
   )
 }
 
@@ -431,26 +333,29 @@ function Recs({ recs, roomId, weekStart, reload }: { recs: WeeklyRec[]; roomId: 
     setBusy(false)
   }
 
-  const inner = (x: WeeklyRec): ReactNode => (
-    <>
-      <span className="ic"><FamIcon name={REC_ICON[x.kind]} /></span>
-      <span className="tx"><b>{x.title}</b><span>{x.why}</span>{x.note && <small>{x.note}</small>}</span>
-      <FamIcon name="chevRight" />
-    </>
+  // 12/3 시안: 바로 하는 일 하나(버튼) + 작은 줄 하나까지만
+  const [main, small] = recs
+  const go = (x: WeeklyRec, body: ReactNode, cls: string) =>
+    x.kind === 'PHOTO' ? <Link className={cls} to="/upload">{body}</Link>
+      : x.kind === 'NEWS' ? <Link className={cls} to="/fdiary">{body}</Link>
+        : x.kind === 'ASK' ? <button type="button" className={cls} disabled={busy} onClick={() => ask(x.question!)}>{body}</button>
+          // 번호 없이 전화 앱만 연다 (D57)
+          : <a className={cls} href="tel:">{body}</a>
+  const text = (x: WeeklyRec) => (
+    <span className="tx"><b>{x.title}</b><span>{x.why}</span>{x.note && <small>{x.note}</small>}</span>
   )
   return (
-    <section className="fam-card wk-rec">
-      <h2>심심이의 추천</h2>
-      {recs.map((x) => (
-        <div key={x.id} id={'wk-' + x.id}>
-          {x.kind === 'PHOTO' ? <Link className="wk-rrow" to="/upload">{inner(x)}</Link>
-            : x.kind === 'NEWS' ? <Link className="wk-rrow" to="/fdiary">{inner(x)}</Link>
-              : x.kind === 'ASK' ? <button type="button" className="wk-rrow" disabled={busy} onClick={() => ask(x.question!)}>{inner(x)}</button>
-                // 번호 없이 전화 앱만 연다 (D57)
-                : <a className="wk-rrow" href="tel:">{inner(x)}</a>}
+    <>
+      <h2 className="wk-h">심심이의 추천</h2>
+      <section className="fam-card wk-rec">
+        <div className="wk-rrow">
+          <span className="ic"><FamIcon name={REC_ICON[main.kind]} /></span>
+          {text(main)}
+          {go(main, BTN[main.kind], 'wk-go')}
         </div>
-      ))}
-      {msg && <p className="fam-error" role="alert">{msg}</p>}
-    </section>
+        {small && go(small, <><span className="ic"><FamIcon name={REC_ICON[small.kind]} /></span>{text(small)}<FamIcon name="chevRight" /></>, 'wk-rrow small')}
+        {msg && <p className="fam-error" role="alert">{msg}</p>}
+      </section>
+    </>
   )
 }
