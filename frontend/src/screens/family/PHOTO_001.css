@@ -5,14 +5,14 @@
 .ph-pad { display:flex; flex-direction:column; gap:12px; padding:12px var(--gut) 0; }
 .ph-mini { font-size:13px; color:var(--ink3); }
 
-/* 위 — 연도(내리면 숨음) + 달 탭 + 칩. 틀의 스크롤 칸(.fam-body) 위에 붙어 있다 */
-.ph-top { position:sticky; top:0; z-index:1; background:var(--bg); box-shadow:0 1px 0 var(--line); }
-.ph-year { height:40px; display:grid; place-items:center; overflow:hidden; transition:height .18s, opacity .18s; }
+/* 위 — 연도(내리면 같이 올라감) + 달 탭·칩(틀의 스크롤 칸 .fam-body 위에 붙어 있음).
+   z-index 3: 표지 글자(.ph-ttl 1·.ph-memo 2)보다 위, 사진 보기(.ph-view 4)보다 아래 (12/3 표지 글자가 비침) */
+.ph-top { position:sticky; top:0; z-index:3; background:var(--bg); box-shadow:0 1px 0 var(--line); }
+.ph-year { height:40px; display:grid; place-items:center; }
 /* 연도 — 달 탭(16px)보다 크게, 누르면 연도 고르기 판 (11/30 갤럭시 실사용 ②) */
 .ph-year-btn { display:inline-flex; align-items:center; gap:4px; height:40px; padding:0 10px 0 14px; border:0; border-radius:999px; background:none; color:var(--ink); font-size:21px; font-weight:800; letter-spacing:-.02em; cursor:pointer; }
 .ph-year-btn:active { background:var(--bg2); }
 .ph-year-btn .fam-ic { width:20px; height:20px; color:var(--ink3); }
-.ph-top.mini .ph-year { height:0; opacity:0; }
 .ph-months { display:flex; align-items:stretch; }
 .ph-grid-btn { flex:none; width:48px; height:44px; border:0; background:none; display:grid; place-items:center; color:var(--ink2); cursor:pointer; }
 .ph-grid-btn .fam-ic { width:22px; height:22px; }
@@ -142,5 +142,5 @@ button.ph-next { cursor:pointer; }
 
 @media (prefers-reduced-motion:reduce) {
   .ph-page.in-l, .ph-page.in-r, .ph-view, .ph-all { animation:none; }
-  .ph-year, .ph-cell > img { transition:none; }
+  .ph-cell > img { transition:none; }
 }
