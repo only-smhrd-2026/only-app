@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { api } from '../api/client'
+import { ApiError, api } from '../api/client'
 import type { ElderHomeOut, SessionGetOut, SessionOut, TurnOut } from '../api/types'
 import { setVoice } from '../lib/audio'
 import { setElderFont } from '../lib/elderFont'
@@ -75,7 +75,11 @@ export function useElderSession(sessionId: string) {
         setElderFont(h.settings.font_size) // 글자 크기 단계도 (가족이 그사이 바꿨을 수 있다)
         setHome(h)
       })
-      .catch(() => live.current && nav('/elder', { replace: true }))
+      .catch((e) => {
+        // 없는 대화(지워짐·다른 기기)는 '이어서'에서도 뺀다 — 안 빼면 홈 [오늘 사진]이 30분 동안 여기로만 온다 (12/3)
+        if (e instanceof ApiError && e.status === 404) clearPaused(sessionId)
+        if (live.current) nav('/elder', { replace: true })
+      })
   }, [sessionId, session, home, nav, live])
 
   return { session, home, photoUrl, history, back }
