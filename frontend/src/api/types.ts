@@ -95,6 +95,16 @@ export type ElderHomeOut = {
   mood_due: boolean // 11/23 마음 체크 할 차례(= GET /elder/mood-check/due) — '내 마음' 칸 ! 표시
 }
 // 11/23 어르신 설정 화면·처음 연결 글자 단계: PATCH /api/elder/settings (어르신 기기 쿠키). 보낸 칸만 바뀐다
+/** GET /api/elder/weekly-note — 심심이가 본 이번 주 (12/3, D139). 문장은 서버가 정한 틀, 첫 주는 state 만 */
+export type WeeklyNoteOut = {
+  week_start: string
+  week_end: string
+  face: 'smile' | 'ask' | 'hello'
+  state: string
+  plan: string | null // 다음 주 약속 — 상태와 함께 말풍선에
+  rows: { kind: 'chat' | 'talk' | 'redo'; text: string }[]
+  recs: { kind: 'MEMGAME' | 'NEWS' | 'CHAT' | 'TODAY' | 'DIARY'; label: string; to: string; why: string }[] // 준비한 도움 하나 (첫 주는 빈 목록)
+}
 export type ElderSettingsOut = ElderHomeOut['settings']
 export type ElderSettingsIn = Partial<Pick<ElderSettingsOut, 'font_size' | 'tts_speed' | 'tts_voice'>>
 
@@ -369,10 +379,16 @@ export type MoodOtherOut = { kind: 'UCLA3' | 'GAD7' | 'SMCQ' | 'MEMGAME'; check_
 export type MoodCheckDueOut = { due: boolean } // 어르신 홈 마음 체크 초대 (D56)
 // 11/23 내 마음: 종류 5가지 + 기억력 놀이. 칸 수·값 — PHQ8 8칸 0~3 · PHQ9 9칸 0~3 · UCLA3 3칸 0~2 · GAD7 7칸 0~3 · SMCQ 14칸 0~1 · MEMGAME 1칸 0~3(맞힌 수)
 export type MoodKind = 'PHQ8' | 'PHQ9' | 'UCLA3' | 'GAD7' | 'SMCQ' | 'MEMGAME'
-export type MoodCheckIn = { kind?: MoodKind; answers: number[] } // kind 없으면 PHQ8
+export type MemGame = 'WORDS' | 'PAIRS' | 'MISSING' | 'ORDER'
+// kind 없으면 PHQ8. game·game_level 은 기억력 놀이만 (12/3, D139 — 난이도는 화면에 보이지 않는다)
+export type MoodCheckIn = { kind?: MoodKind; answers: number[]; game?: MemGame; game_level?: number }
+export type MemGameOut = { game: MemGame; levels: Record<MemGame, number> } // GET /api/elder/memory-game 권할 놀이·놀이마다 난이도
 // 마음 체크 저장 응답. say = 어르신께 드리는 끝 인사 한마디('잠이 편치 않은 날이 많으셨군요. …') — null 이면 평소 인사
 export type MoodCheckSavedOut = { ok: boolean; say: string | null; face: string; title: string; sub: string; help_call: boolean } // 11/23 결과는 점수 없이 얼굴·말. help_call = 9번 '있었다' → [109 전화] (11/25)
-export type MoodHistoryOut = { items: { check_date: string; kind: MoodKind; level: 'USUAL' | 'DOWN' | 'HARD'; face: string; title: string }[] } // GET /api/elder/mood-history 최근 10개
+// GET /api/elder/mood-history 종류마다 최근 5개(12/3 — 놀이가 많아도 기분 결과가 밀려나지 않게)
+export type MoodHistoryOut = { items: { check_date: string; kind: MoodKind; level: 'USUAL' | 'DOWN' | 'HARD'; face: string; title: string }[] }
+// GET /api/elder/mood-history/day?day= 지난 결과 하루씩 (12/3 B안). day 없으면 가장 최근 기록 날, 기록이 없으면 day=null
+export type MoodHistoryDayOut = { day: string | null; items: MoodHistoryOut['items']; prev_day: string | null; next_day: string | null }
 // 가족 홈 돌봄 일지 (backend/app/schemas/care.py, 11/19 돌봄 루프). 문장은 서버가 만든다 — 어르신 말 원문·점수 없음
 export type CareDayOut = {
   date: string

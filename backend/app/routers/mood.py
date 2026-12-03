@@ -6,14 +6,15 @@
 어르신께는 결과를 점수 없이 얼굴·말로(NFR-DE-003), 가족 홈에는 PHQ8·PHQ9 만 보인다.
 """
 
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 
 from fastapi import APIRouter
-from sqlalchemy import func, select, update
+from sqlalchemy import case, func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from app.config import (
+    MEMGAME_LEVEL_MAX,
     MOOD_CHECK_DOWN_MIN,
     MOOD_CHECK_EVERY_DAYS,
     MOOD_CHECK_HARD_MIN,
@@ -28,12 +29,14 @@ from app.deps import DB, CurrentDevice, CurrentUser, require_member
 from app.models import ELDER_SPOKE, Diary, FamilyRoom, MoodCheck, TalkSession, UrgentAlert
 from app.routers.devices import notify_family
 from app.schemas.mood import (
+    MemGameOut,
     MoodAlertOut,
     MoodCheckDueOut,
     MoodCheckIn,
     MoodCheckOut,
     MoodCheckSavedOut,
     MoodDayOut,
+    MoodHistoryDayOut,
     MoodHistoryItem,
     MoodHistoryOut,
     MoodOtherOut,
@@ -248,8 +251,17 @@ def save_mood_check(body: MoodCheckIn, device: CurrentDevice, db: DB):
     level = check_level(total, kind)
     saved = db.execute(
         pg_insert(MoodCheck)
-        .values(room_id=device.room_id, check_date=today_kst(), kind=kind, answers=answers, total=total, level=level)
-        .on_conflict_do_nothing(constraint="uq_mood_checks_room_id_check_date_kind")
+        .values(
+            room_id=device.room_id,
+            check_date=today_kst(),
+            kind=kind,
+            answers=answers,
+            total=total,
+            level=level,
+            game=body.game,
+            game_level=body.game_level,
+        )
+        .on_conflict_do_nothing(constraint="uq_mood_checks_room_id_check_date_kind_game")
         .returning(MoodCheck.check_id)
     ).scalar_one_or_none()
     room = db.get(FamilyRoom, device.room_id)
@@ -284,17 +296,92 @@ def save_mood_check(body: MoodCheckIn, device: CurrentDevice, db: DB):
     return MoodCheckSavedOut(say=say, face=face, title=title, sub=sub, help_call=item9(kind, answers))
 
 
-@router.get("/elder/mood-history", response_model=MoodHistoryOut)
-def mood_history(device: CurrentDevice, db: DB):
-    """어르신 '내 마음'의 지난 결과 — 최근 MOOD_HISTORY_LIMIT 개, 점수 없이 얼굴·말 (11/23)."""
+MEM_GAMES = ("WORDS", "PAIRS", "MISSING", "ORDER")  # schemas/mood.MemGame 과 같은 순서
+
+
+def next_level(recent: list[MoodCheck]) -> int:
+    """같은 놀이의 최근 기록(새것 먼저)으로 다음 난이도 — 수행 결과에 따른 적응형 난이도(규칙, AI 아님, D139).
+
+    다 맞힘(3)이 지금 단계에서 두 번 연속 → 한 단계 위, 마지막에 1개 이하 → 한 단계 아래, 1~MEMGAME_LEVEL_MAX."""
+    if not recent:
+        return 1
+    now = recent[0].game_level or 1
+    if recent[0].total <= 1:
+        return max(1, now - 1)
+    if len(recent) >= 2 and all(r.total == 3 and (r.game_level or 1) == now for r in recent[:2]):
+        return min(MEMGAME_LEVEL_MAX, now + 1)
+    return now
+
+
+def memory_game(db: Session, room_id: int) -> tuple[str, dict[str, int]]:
+    """오늘 권할 놀이(안 해 본 것·가장 오래 안 하신 것 먼저)와 놀이마다 난이도. 놀이 이름 없는 옛 줄은 안 본다."""
     rows = db.scalars(
         select(MoodCheck)
-        .where(MoodCheck.room_id == device.room_id)
+        .where(MoodCheck.room_id == room_id, MoodCheck.kind == "MEMGAME", MoodCheck.game.is_not(None))
         .order_by(MoodCheck.check_date.desc(), MoodCheck.check_id.desc())
-        .limit(MOOD_HISTORY_LIMIT)
+    ).all()
+    mine = {g: [r for r in rows if r.game == g] for g in MEM_GAMES}
+    last = {g: mine[g][0].check_date if mine[g] else date.min for g in MEM_GAMES}
+    game = min(MEM_GAMES, key=lambda g: (last[g], MEM_GAMES.index(g)))
+    return game, {g: next_level(mine[g][:2]) for g in MEM_GAMES}
+
+
+@router.get("/elder/memory-game", response_model=MemGameOut)
+def memory_game_next(device: CurrentDevice, db: DB):
+    """기억력 놀이 시작 — 권할 놀이·난이도 (12/3). 어르신 화면에는 놀이 이름만 보인다."""
+    game, levels = memory_game(db, device.room_id)
+    return MemGameOut(game=game, levels=levels)
+
+
+@router.get("/elder/mood-history", response_model=MoodHistoryOut)
+def mood_history(device: CurrentDevice, db: DB):
+    """어르신 '내 마음'의 지난 결과 — 종류마다 최근 MOOD_HISTORY_LIMIT 개, 점수 없이 얼굴·말 (11/23).
+
+    12/3: 전체 최근 10개였을 때 놀이를 여러 번 하시면 기분 결과가 밀려나 '요즘 마음' 카드가 사라졌다 → 종류마다."""
+    group = case((MoodCheck.kind.in_(PHQ), "PHQ"), else_=MoodCheck.kind)
+    newest = (MoodCheck.check_date.desc(), MoodCheck.check_id.desc())
+    ranked = (
+        select(MoodCheck.check_id, func.row_number().over(partition_by=group, order_by=newest).label("n"))
+        .where(MoodCheck.room_id == device.room_id)
+        .subquery()
+    )
+    rows = db.scalars(
+        select(MoodCheck)
+        .join(ranked, ranked.c.check_id == MoodCheck.check_id)
+        .where(ranked.c.n <= MOOD_HISTORY_LIMIT)
+        .order_by(*newest)
     ).all()
     items = []
     for row in rows:
         face, title, _ = result(row.kind, row.answers)
         items.append(MoodHistoryItem(check_date=row.check_date, kind=row.kind, level=row.level, face=face, title=title))
     return MoodHistoryOut(items=items)
+
+
+ORDER_KINDS = ("PHQ8", "PHQ9", "UCLA3", "GAD7", "SMCQ", "MEMGAME")  # 해 볼 것 순서 (기분 먼저)
+
+
+@router.get("/elder/mood-history/day", response_model=MoodHistoryDayOut)
+def mood_history_day(device: CurrentDevice, db: DB, day: date | None = None):
+    """지난 결과 하루씩 (12/3 B안 '감정 기록형') — 그날 결과(점수 없이 얼굴·말)와 기록이 있는 앞뒤 날.
+
+    날짜를 안 주거나 기록이 없는 날이면 가장 최근 기록 날. 기록이 하나도 없으면 day=None·빈 목록."""
+    mine = MoodCheck.room_id == device.room_id
+    if day is None or not db.scalar(select(MoodCheck.check_id).where(mine, MoodCheck.check_date == day).limit(1)):
+        day = db.scalar(select(func.max(MoodCheck.check_date)).where(mine))
+    if day is None:
+        return MoodHistoryDayOut(day=None, items=[])
+    rows = sorted(
+        db.scalars(select(MoodCheck).where(mine, MoodCheck.check_date == day)),
+        key=lambda r: (ORDER_KINDS.index(r.kind), r.check_id),
+    )
+    items = []
+    for row in rows:
+        face, title, _ = result(row.kind, row.answers)
+        items.append(MoodHistoryItem(check_date=row.check_date, kind=row.kind, level=row.level, face=face, title=title))
+    return MoodHistoryDayOut(
+        day=day,
+        items=items,
+        prev_day=db.scalar(select(func.max(MoodCheck.check_date)).where(mine, MoodCheck.check_date < day)),
+        next_day=db.scalar(select(func.min(MoodCheck.check_date)).where(mine, MoodCheck.check_date > day)),
+    )

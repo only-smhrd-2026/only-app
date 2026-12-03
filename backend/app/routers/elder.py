@@ -48,10 +48,11 @@ from app.schemas.elder import (
     PickListenedIn,
     PickSkipIn,
     TodayPickOut,
+    WeeklyNoteOut,
 )
 from app.schemas.photos import PhotoOut
 from app.security import speech_allowed
-from app.services import picks, storage, weather
+from app.services import elder_note, picks, storage, weather
 
 log = logging.getLogger("app.elder")
 router = APIRouter(prefix="/elder", tags=["elder"])
@@ -204,6 +205,12 @@ def home(device: CurrentDevice, db: DB):
         diary_today=diary_today is not None,
         mood_due=check_due(db, room.room_id),
     )
+
+
+@router.get("/weekly-note", response_model=WeeklyNoteOut)
+def weekly_note(device: CurrentDevice, db: DB):
+    """내 마음 맨 위 '심심이가 본 이번 주' (12/3, D139) — 가족 주간 이야기와 같은 주·재료를 어르신 말투 틀로."""
+    return elder_note.note(db, device.room_id)
 
 
 def _settings(room: FamilyRoom) -> ElderSettingsOut:

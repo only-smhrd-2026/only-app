@@ -221,7 +221,8 @@ MOOD_CHECK_DOWN_MIN = 5  # PHQ-8·PHQ-9 답 합이 이 이상이면 DOWN '조금
 MOOD_CHECK_HARD_MIN = (
     10  # PHQ-8·PHQ-9 답 합이 이 이상이면 HARD '많이 힘드신 것 같아요' (공식 '중간' 10점부터). DOWN 미만은 USUAL
 )
-MOOD_HISTORY_LIMIT = 10  # 어르신 '내 마음' 지난 결과 수, 최신 순 (11/23)
+MOOD_HISTORY_LIMIT = 5  # 어르신 '내 마음' 지난 결과 수 — 종류마다(기분은 PHQ8·9 합쳐), 최신 순 (12/3)
+MEMGAME_LEVEL_MAX = 3  # 기억력 놀이 난이도 1~이만큼 — 다 맞힘 두 번 연속 위로, 1개 이하 아래로 (D139)
 # 힘든 말씀(마음 위급) 뒤 위로 대화 (D94 바꿈, 11/23): 대화를 끝내지 않고 이만큼 더 위로한 뒤 마무리한다.
 # 위로 턴은 질문 수(MAX_TURNS)·5분 상한과 따로 센다 — 위로 도중에 시간이 다 됐다고 끊지 않게. 돈은 이 수로 막는다
 COMFORT_TURNS = 3

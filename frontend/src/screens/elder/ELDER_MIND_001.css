@@ -1,32 +1,38 @@
 /* ELDER_MIND_001 내 마음 — elder.css 변수만 쓴다 (11/23 시안 .mindnow·.mhist·.key.wide .tl) */
-.mind-now {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 16px 18px;
-  border: 0;
-  border-radius: var(--elder-radius);
-  background: var(--elder-card);
-  box-shadow: var(--elder-sh1);
-  color: var(--elder-fg);
-  text-align: left;
-  cursor: pointer;
-}
-.mind-now:active { background: var(--elder-bg2); }
-.mind-face { font-size: 64px; }
-.mind-now b { display: block; font-size: var(--elder-font-size-lg); font-weight: 800; letter-spacing: -.03em; line-height: 1.24; }
-.mind-now small, .mind-tl small { display: block; font-size: var(--elder-font-size-s); font-weight: 700; color: var(--elder-ink2); }
-.mind-hist { display: flex; justify-content: space-between; gap: 6px; padding: 10px 12px; border-radius: 18px; background: var(--elder-bg2); }
-.mind-hist span { display: flex; flex-direction: column; align-items: center; font-size: var(--elder-font-size-s); font-weight: 700; color: var(--elder-ink2); }
-.mind-hist i { font-style: normal; font-size: 30px; }
+.mind-tl small { display: block; font-size: var(--elder-font-size-s); font-weight: 700; color: var(--elder-ink2); }
 .mind-tl { display: flex; flex-direction: column; line-height: 1.2; }
 /* 위 [← 뒤로](D97) 줄에 제목을 같이 — 버튼 줄을 따로 두면 360×740 에서 한 화면을 넘는다 */
 .elder-backed > .mind-page { padding-top: 10px; }
 .mind-page > h1 { min-height: 48px; padding-left: 96px; display: flex; align-items: center; }
 /* 칸마다 다른 그림 (11/25 사용자: 하트 하나 → 눈에 익은 그림) */
 .mind-emoji { font-size: 28px; line-height: 1; }
-/* 지난 결과 (11/25) — 목록이라 스크롤 허용 */
-.mind-results { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.mind-results button { width: 100%; display: flex; align-items: center; gap: 14px; padding: 12px 16px; border: 0; border-radius: var(--elder-radius); background: var(--elder-card); box-shadow: var(--elder-sh1); color: var(--elder-fg); font-size: var(--elder-font-size); font-weight: 800; text-align: left; }
-.mind-results button:active { background: var(--elder-bg2); }
-.mind-rface { font-size: 40px; }
+/* 지난 결과 (12/3 B안 감정 기록형) — 날짜 한 줄 + 흰 판 안에 종류마다 한 줄(얼굴·이름·결과·소리), 아래 이전·다음 */
+.mind-day { font-size: var(--elder-font-size-lg); font-weight: 800; letter-spacing: -.03em; }
+.mind-rec { margin: 0; padding: 4px 16px; list-style: none; border-radius: var(--elder-radius); background: var(--elder-card); box-shadow: var(--elder-sh1); }
+.mind-rec li + li { border-top: 1px solid var(--elder-line); }
+.mind-rec button { width: 100%; display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 12px; padding: 14px 0; border: 0; background: none; color: var(--elder-fg); text-align: left; }
+.mind-rec .elder-face { font-size: 44px; }
+.mind-rec b { font-size: var(--elder-font-size); font-weight: 800; white-space: nowrap; }
+.mind-rec-say { padding-left: 12px; border-left: 1px solid var(--elder-line); font-size: var(--elder-font-size-long); font-weight: 700; line-height: 1.35; word-break: keep-all; }
+.mind-rec-spk { color: var(--elder-ink2); }
+.mind-rec-spk .elder-ic { width: 26px; height: 26px; }
+/* 12/3 시안: 심심이가 본 이번 주 (MindNote) — 크림 바탕 위 흰 판 하나. 줄 사이 얇은 선(공책 줄), 그림은 .elder-lead 그대로 */
+.mnote { display: flex; flex-direction: column; gap: 14px; padding: 16px 16px 18px; border-radius: var(--elder-radius); background: var(--elder-card); box-shadow: var(--elder-sh1); }
+.mnote-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: -4px; }
+.mnote-title { display: flex; flex-direction: column; gap: 2px; }
+.mnote-head h2 { font-size: var(--elder-font-size); font-weight: 800; letter-spacing: -.03em; }
+.mnote .elder-bub--up::before { left: auto; right: 34px; }
+.mnote .elder-bub { background: var(--elder-soft); box-shadow: none; }
+.mnote-state { font-size: var(--elder-font-size); font-weight: 700; line-height: 1.4; text-align: left; }
+.mnote-rows { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.mnote-rows li { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-top: 1px solid var(--elder-line); font-size: var(--elder-font-size-long); line-height: 1.42; word-break: keep-all; }
+.mnote-rows li:last-child { padding-bottom: 0; }
+.mnote-rows .elder-lead { width: 40px; height: 40px; }
+.mnote-rows .elder-lead .elder-ic { width: 22px; height: 22px; }
+.mnote-rows b { font-weight: 800; }
+/* 심심이가 준비한 도움 하나 (D139) — 으뜸 버튼 + 까닭 한 줄 */
+.mnote-help { margin-top: -4px; }
+.mnote-help .elder-go { color: var(--elder-primary-fg); }
+/* 12/3 사용자: 그림 뒤 노란 동그라미 뺌 — 그림만 */
+.mind-emoji { background: none; font-size: 34px; }
+.mind-grow { flex: 1; }

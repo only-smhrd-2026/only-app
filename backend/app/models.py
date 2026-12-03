@@ -295,7 +295,17 @@ class MoodCheck(Base):
     """마음 체크 결과 (D56, 11/23 종류 늘림). 끝까지 답했을 때만 1줄, 가족방·날짜·종류마다 1줄."""
 
     __tablename__ = "mood_checks"
-    __table_args__ = (UniqueConstraint("room_id", "check_date", "kind", name="uq_mood_checks_room_id_check_date_kind"),)
+    # 같은 날 같은 종류(놀이는 같은 놀이)는 1줄 — game 이 비어도 같은 값으로 본다 (12/3, D139)
+    __table_args__ = (
+        UniqueConstraint(
+            "room_id",
+            "check_date",
+            "kind",
+            "game",
+            name="uq_mood_checks_room_id_check_date_kind_game",
+            postgresql_nulls_not_distinct=True,
+        ),
+    )
     check_id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     room_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("family_rooms.room_id"))
     check_date: Mapped[date] = mapped_column(Date)
@@ -304,6 +314,8 @@ class MoodCheck(Base):
     total: Mapped[int] = mapped_column(SmallInteger)  # 공식 채점 합 0~27. 화면에 점수를 보이지 않는다 (NFR-DE-003)
     level: Mapped[str] = mapped_column(String(5))  # USUAL | DOWN | HARD
     created_at: Mapped[datetime] = mapped_column(TS, server_default=NOW)
+    game: Mapped[str | None] = mapped_column(String(8))  # MEMGAME 만: WORDS | PAIRS | MISSING | ORDER (12/3)
+    game_level: Mapped[int | None] = mapped_column(SmallInteger)  # MEMGAME 만: 난이도 1~3 — 어르신께 말하지 않는다
 
 
 class PushSubscription(Base):

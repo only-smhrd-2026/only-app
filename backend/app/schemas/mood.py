@@ -5,9 +5,11 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
+from app.config import MEMGAME_LEVEL_MAX
 from app.schemas.diaries import Mood
 
 MoodKind = Literal["PHQ8", "PHQ9", "UCLA3", "GAD7", "SMCQ", "MEMGAME"]
+MemGame = Literal["WORDS", "PAIRS", "MISSING", "ORDER"]  # 기억력 놀이 4가지 — lib/moodCheck MEM_GAMES 와 같은 순서
 Level = Literal["USUAL", "DOWN", "HARD"]
 # 종류별 (칸 수, 화면 값 최댓값) — 각 척도의 원래 보기 칸 수 (11/23). 화면 값은 0부터
 # PHQ8·PHQ9·GAD7: 없었어요·며칠·절반 넘게·거의 매일(0~3) · UCLA3: 거의 없어요·가끔·자주(0~2, 공식 점수는 값+1)
@@ -74,13 +76,25 @@ class MoodCheckIn(BaseModel):
     kind: MoodKind = "PHQ8"  # 없으면 마음 체크(PHQ8) — 11/23 전 화면 그대로
     # 문항 순서대로 화면 값. 칸 수·범위는 종류마다 MOOD_SHAPE
     answers: list[Annotated[int, Field(ge=0)]] = Field(min_length=1, max_length=14)
+    # 12/3 기억력 놀이만 — 어느 놀이를 몇 단계로 했는지 (D139). 옛 화면은 보내지 않는다
+    game: MemGame | None = None
+    game_level: Annotated[int, Field(ge=1, le=MEMGAME_LEVEL_MAX)] | None = None
 
     @model_validator(mode="after")
     def _shape(self):
         size, top = MOOD_SHAPE[self.kind]
         if len(self.answers) != size or any(a > top for a in self.answers):
             raise ValueError(f"{self.kind} 는 {size}칸, 값은 0~{top}")
+        if self.kind != "MEMGAME" and (self.game or self.game_level):
+            raise ValueError("game 은 기억력 놀이에만")
         return self
+
+
+class MemGameOut(BaseModel):
+    """GET /api/elder/memory-game — 오늘 권할 놀이와 놀이마다 난이도 (12/3, 규칙). 난이도는 화면에 보이지 않는다."""
+
+    game: MemGame
+    levels: dict[MemGame, int]
 
 
 class MoodCheckSavedOut(BaseModel):
@@ -103,4 +117,13 @@ class MoodHistoryItem(BaseModel):
 
 
 class MoodHistoryOut(BaseModel):
-    items: list[MoodHistoryItem]  # 최신 먼저, 최대 MOOD_HISTORY_LIMIT. 점수 없음
+    items: list[MoodHistoryItem]  # 최신 먼저, 종류마다 최대 MOOD_HISTORY_LIMIT. 점수 없음
+
+
+class MoodHistoryDayOut(BaseModel):
+    """지난 결과 하루 (12/3 B안) — 그날 결과와 기록이 있는 앞뒤 날. 기록이 없으면 day=None."""
+
+    day: datetime.date | None
+    items: list[MoodHistoryItem]  # 해 볼 것 순서(기분 먼저). 점수 없음
+    prev_day: datetime.date | None = None
+    next_day: datetime.date | None = None

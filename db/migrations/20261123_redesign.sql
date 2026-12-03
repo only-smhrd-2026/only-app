@@ -37,7 +37,13 @@ ALTER TABLE mood_checks DROP CONSTRAINT IF EXISTS mood_checks_total_check;
 ALTER TABLE mood_checks ADD CONSTRAINT mood_checks_total_check CHECK (total BETWEEN 0 AND 27);
 ALTER TABLE mood_checks DROP CONSTRAINT IF EXISTS uq_mood_checks_room_id_check_date;
 ALTER TABLE mood_checks DROP CONSTRAINT IF EXISTS uq_mood_checks_room_id_check_date_kind;
-ALTER TABLE mood_checks ADD CONSTRAINT uq_mood_checks_room_id_check_date_kind UNIQUE (room_id, check_date, kind);
+-- 12/3 뒤로는 20261203_memgame_level.sql 의 놀이까지 본 규칙이 대신한다 — 이미 있으면 옛 규칙을 다시 걸지 않는다
+-- (같은 날 다른 놀이 두 줄이 있으면 옛 규칙이 걸리지 않아 이 파일을 다시 돌릴 수 없게 되므로)
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_mood_checks_room_id_check_date_kind_game') THEN
+        ALTER TABLE mood_checks ADD CONSTRAINT uq_mood_checks_room_id_check_date_kind UNIQUE (room_id, check_date, kind);
+    END IF;
+END $$;
 
 -- 5. photos: 찍은 날(EXIF)이 없는 사진에 가족이 고른 연도 (11/23 사용자 — 스캔·카톡 사진이 '올린 달'로 묶이지 않게)
 ALTER TABLE photos ADD COLUMN IF NOT EXISTS taken_year SMALLINT CHECK (taken_year BETWEEN 1900 AND 2100);

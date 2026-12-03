@@ -11,7 +11,7 @@
  * MOOD_PROMPT 는 lib/audio.ts 의 PROMPT 에 펼쳐져 mp3(assets/audio/<키>.mp3)와 이어진다 — 한 줄에 '  키: '문장',' 모양을 지킨다.
  * 문장을 바꾸면 mp3 를 다시 만든다(audio.ts 의 명령). 서버는 답을 종류(kind)별로 저장한다(routers/mood.py).
  */
-import type { MoodKind } from '../api/types'
+import type { MemGame, MoodKind } from '../api/types'
 export const MOOD_PROMPT = {
   moodInvite: '요즘 마음이 어떠세요? 여덟 가지만 여쭤볼게요. 2~3분이면 돼요. 잠이나 입맛처럼 불편하신 점은 가족에게 쉬운 말로 알려요.',
   mood1: '지난 2주 동안 일이나 여가 활동에 흥미나 즐거움을 못 느낀 날이 얼마나 있었어요?',
@@ -58,7 +58,7 @@ export const CHECKS: Record<CheckKind, Check> = {
   PHQ9: { name: '기분', emoji: '😊', info: '아홉 가지 물음 · 3분', items: [...MOOD_ITEMS, MOOD9], answers: MOOD_ANSWERS },
   UCLA3: {
     name: '외로움',
-    emoji: '🤝',
+    emoji: '🤗',
     info: '세 가지 물음 · 1분',
     items: [
       '요즘 곁에 함께할 사람이 없다고 느끼실 때가 얼마나 있어요?',
@@ -69,7 +69,7 @@ export const CHECKS: Record<CheckKind, Check> = {
   },
   GAD7: {
     name: '걱정',
-    emoji: '☁️',
+    emoji: '😟',
     info: '일곱 가지 물음 · 2분',
     items: [
       '지난 2주 동안 초조하거나 불안하거나 조마조마했던 날이 얼마나 있었어요?',
@@ -140,13 +140,30 @@ export function memSetFor(now = Date.now()): MemSet {
 }
 
 /*
- * 12/2 팀원 실사용 '기억력 놀이가 한 가지뿐' — 놀이 4가지를 날마다 돌아가며(사용자 결정, 버튼은 하나 그대로).
- * 어느 놀이든 점수는 0~3 으로 맞춰 MEMGAME 한 줄로 남긴다(DB 그대로, 어느 놀이였는지는 남기지 않는다).
- *   WORDS 낱말 셋 외우기(11/23) · PAIRS 짝 맞추기 카드 · MISSING 사라진 그림 찾기 · ORDER 순서 기억하기
+ * 12/2 팀원 실사용 '기억력 놀이가 한 가지뿐' — 놀이 4가지. 12/3(D139) 서버가 권할 놀이·난이도를 정한다
+ * (GET /api/elder/memory-game, 수행 결과에 따른 적응형 추천·난이도 규칙). 받지 못하면 날마다 돌아가며·1단계.
+ * 어느 놀이·단계든 점수는 0~3 으로 맞춰 MEMGAME 한 줄로 남기고(3 = 다 맞힘), 놀이 종류·단계를 함께 보낸다.
+ *   WORDS 낱말 외우기(11/23) · PAIRS 짝 맞추기 카드 · MISSING 사라진 그림 찾기 · ORDER 순서 기억하기
+ * 단계마다 개수만 늘린다(1단계 = 12/2 그대로): 낱말·짝·순서 3/4/5개, 사라진 그림 볼 그림 4/5/6개.
  */
-export type MemGame = 'WORDS' | 'PAIRS' | 'MISSING' | 'ORDER'
+export type { MemGame }
 export const MEM_GAMES: readonly MemGame[] = ['WORDS', 'PAIRS', 'MISSING', 'ORDER']
 export const memGameFor = (now = Date.now()): MemGame => MEM_GAMES[dayNo(now) % MEM_GAMES.length]
+/** 단계(1~3)마다 외울 개수 — 낱말·짝·순서 */
+export const memCount = (level: number) => 2 + Math.min(Math.max(level, 1), 3)
+/** 맞힌 수를 0~3 으로 — 다 맞혀야 3 */
+export const memScore = (ok: number, n: number) => Math.round((ok * 3) / n)
+const KN = ['', '한', '두', '세', '네', '다섯', '여섯']
+/** '세 개'·'다섯 개' */
+export const kCount = (n: number) => `${KN[n] ?? n} 개`
+/** 단계에 맞춘 낱말 벌 — 1단계는 오늘의 벌 그대로, 위 단계는 낱말과 보기를 더한다(보기는 8개까지) */
+export function memSetAt(level: number, now = Date.now()): MemSet {
+  const set = memSetFor(now)
+  const add = memCount(level) - 3
+  if (!add) return set
+  const more = pickPics(Math.max(add, 8 - set.choices.length), set.choices) // 더할 낱말 + 남는 칸은 헷갈리는 보기
+  return { words: [...set.words, ...more.slice(0, add)], choices: shuffled([...set.choices, ...more]) }
+}
 /** 그림 놀이에 쓰는 그림 — 낱말 벌의 보기 전부(같은 이름은 하나만) */
 export const MEM_PICS: readonly Word[] = [...new Map(MEM_SETS.flatMap((s) => s.choices).map((w) => [w[1], w])).values()]
 /** 섞은 새 배열 (Fisher–Yates) */
@@ -161,5 +178,8 @@ export function shuffled<T>(xs: readonly T[]): T[] {
 /** 그림 n 개를 겹치지 않게 고른다 (skip 은 빼고) */
 export const pickPics = (n: number, skip: readonly Word[] = []): Word[] =>
   shuffled(MEM_PICS.filter((w) => !skip.some((s) => s[1] === w[1]))).slice(0, n)
-/** 짝 맞추기 점수 — 뒤집은 횟수(두 장 = 1번)가 적을수록 높다. 셋을 바로 맞히면 3번 */
-export const pairsScore = (tries: number) => (tries <= 4 ? 3 : tries <= 6 ? 2 : tries <= 8 ? 1 : 0)
+/** 짝 맞추기 점수 — 뒤집은 횟수(두 장 = 1번)가 적을수록 높다. 짝 n 개를 바로 맞히면 n 번, 짝이 많을수록 여유를 더 준다 */
+export function pairsScore(tries: number, n = 3) {
+  const extra = tries - n - (n - 2)
+  return extra <= 0 ? 3 : extra <= 2 ? 2 : extra <= 4 ? 1 : 0
+}

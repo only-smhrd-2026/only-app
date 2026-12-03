@@ -317,7 +317,12 @@ CREATE TABLE mood_checks (
     -- 합 구간은 config 상수(마음 체크 API 때). 단계를 저장해 기준이 바뀌어도 옛 결과의 뜻이 남는다
     level VARCHAR(5) NOT NULL CHECK (level IN ('USUAL', 'DOWN', 'HARD')),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    CONSTRAINT uq_mood_checks_room_id_check_date_kind UNIQUE (room_id, check_date, kind)   -- 같은 날 같은 종류를 두 번 보내도 1줄
+    -- 12/3 기억력 놀이 적응형 추천·난이도(규칙, D139): MEMGAME 만 채운다. 예전 줄·다른 종류는 비어 있다.
+    -- 난이도는 어르신께 말하지 않는다. level(결과 단계)과 헷갈리지 않게 game_level
+    game VARCHAR(8) CHECK (game IN ('WORDS', 'PAIRS', 'MISSING', 'ORDER')),
+    game_level SMALLINT CHECK (game_level BETWEEN 1 AND 3),
+    -- 같은 날 같은 종류(놀이는 같은 놀이)를 두 번 보내도 1줄. 놀이가 다르면 같은 날 따로 남는다 (12/3)
+    CONSTRAINT uq_mood_checks_room_id_check_date_kind_game UNIQUE NULLS NOT DISTINCT (room_id, check_date, kind, game)
 );
 
 -- 14. 웹 푸시 구독 (11/19, FR-NT-002·003). 한 줄 = 알림을 받는 브라우저 하나.
