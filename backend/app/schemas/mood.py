@@ -91,6 +91,8 @@ class MoodCheckSavedOut(BaseModel):
     face: str
     title: str
     sub: str
+    activity: Literal["CHAT", "FEELINGS", "MEMORIES", "ALBUM"] | None = None
+    activity_offer: int | None = None
     help_call: bool = False  # PHQ-9 9번에 '있었다' — 화면이 [109 전화] 버튼을 보인다 (11/25)
 
 

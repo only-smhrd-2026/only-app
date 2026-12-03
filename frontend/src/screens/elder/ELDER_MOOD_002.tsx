@@ -25,6 +25,12 @@ import './ELDER_MOOD_002.css'
 const READY_MS = 800 // 문항이 뜬 뒤 이만큼은 답이 안 눌린다
 const PICKED_MS = 700 // 고른 답을 보여 주는 시간
 const THANKS = '말씀해 주셔서 고마워요.'
+const ACTIVITY_LABELS = {
+  CHAT: '심심이랑 수다 떨기',
+  FEELINGS: '심심이랑 마음 이야기',
+  MEMORIES: '편안한 추억 이야기',
+  ALBUM: '사진 보며 이야기',
+}
 const SURE = '그런 생각이 드신 날이 정말 있으셨어요?'
 // 결과 얼굴 — 서버가 준 이모지를 심심이 그림으로 (12/2 팀원 실사용: 110px 이모지가 갤럭시에서 흐림). 평소 웃음·조금 편안·힘듦 걱정
 const SIM_OF: Record<string, SimFace> = { '😊': 'joy', '😐': 'smile' }
@@ -97,7 +103,9 @@ export default function ELDER_MOOD_002() {
 
   useEffect(() => {
     if (step !== 'done' || !result) return
-    void say(result.say ?? `${THANKS} ${result.title}. ${result.sub}`.trim(), speed)
+    const comfort = result.say ?? `${THANKS} ${result.title}. ${result.sub}`.trim()
+    const activity = !result.help_call && result.activity
+    void say(activity ? `${comfort} 원하시면 ${ACTIVITY_LABELS[activity]} 버튼을 눌러 주세요.` : comfort, speed)
     return () => stopSpeaking()
   }, [step, result, speed])
 
@@ -139,9 +147,10 @@ export default function ELDER_MOOD_002() {
   const toMind = () => nav('/elder/mind', { replace: true, state: { home } })
   const toHome = () => nav('/elder', { replace: true })
 
-  if (step === 'done' && result)
+  if (step === 'done' && result) {
+    const activity = result.help_call ? null : result.activity
     return (
-      <main className="elder elder--fit">
+      <main className={`elder elder--fit${activity ? " mood-with-activity" : ""}`}>
         <div className="elder-grow elder-center">
           <Sim face={simOf(result.face)} size={150} className="elder-sim mood-face" />
           <h1>{result.title}</h1>
@@ -155,10 +164,19 @@ export default function ELDER_MOOD_002() {
             <span className="elder-dot">{IC.phone}</span>109 에 전화하기
           </a>
         )}
-        <button type="button" className={`elder-btn${result.help_call ? ' elder-btn--secondary' : ''}`} onClick={toMind}>내 마음으로</button>
-        <button type="button" className="elder-btn elder-btn--secondary" onClick={toHome}>홈으로</button>
+        {activity && result.activity_offer && (
+          <button type="button" className="elder-btn" onClick={() => {
+            stopSpeaking()
+            nav(activity === 'ALBUM' ? '/elder/album' : '/elder/chat', {
+              state: { home, activityOffer: result.activity_offer },
+            })
+          }}>{ACTIVITY_LABELS[activity]}</button>
+        )}
+        <button type="button" className={`elder-btn${(result.help_call || activity) ? ' elder-btn--secondary' : ''}${activity ? ' mood-return' : ''}`} onClick={toMind}>내 마음으로</button>
+        <button type="button" className={`elder-btn elder-btn--secondary${activity ? ' mood-return' : ''}`} onClick={toHome}>홈으로</button>
       </main>
     )
+  }
 
   if (step === 'sure')
     return (

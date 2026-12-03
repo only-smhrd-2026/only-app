@@ -33,7 +33,7 @@ from app.config import (
     TZ,
     today_kst,
 )
-from app.models import ELDER_SPOKE, CareDay, Diary, MoodCheck, TalkSession
+from app.models import ELDER_SPOKE, CareDay, Diary, MoodCheck, Photo, TalkSession, UrgentAlert
 
 # 기운 없는 말(AI 신호 LOW)에서 안부 주제를 고르는 조각 — 띄어쓰기를 뺀 말에서 찾는다.
 # '잠깐'에 걸리지 않게 '잠' 한 글자는 안 쓴다
@@ -41,6 +41,7 @@ TOPIC_WORDS = {
     "SLEEP": ("잠이", "잠을", "잠도", "잠못", "못자", "못잤", "설쳤"),
     "APPETITE": ("입맛", "밥맛", "못먹", "안먹", "먹기싫"),
     "LONELY": ("외로", "쓸쓸", "적적", "심심", "혼자"),
+    "MOOD": ("걱정", "불안"),
     "ENERGY": ("기운", "힘이없", "힘없", "귀찮", "피곤"),
 }
 # 마음 체크 문항 자리(0부터) → 안부 주제. 자책·집중·느려짐 문항(5~7)은 첫인사로 묻기에 무거워 쓰지 않는다
@@ -53,7 +54,7 @@ FACTS = {
     ("TALK", "APPETITE"): "입맛이 없다고 하셨어요.",
     ("TALK", "LONELY"): "쓸쓸하실 때가 있다고 하셨어요.",
     ("TALK", "ENERGY"): "기운이 없다고 하셨어요.",
-    ("TALK", "MOOD"): "마음이 좀 가라앉는다고 하셨어요.",
+    ("TALK", "MOOD"): "마음이 편치 않다고 하셨어요.",
     ("CHECK", "SLEEP"): "마음 체크에서 잠이 편치 않은 날이 많다고 하셨어요.",
     ("CHECK", "APPETITE"): "마음 체크에서 입맛이 없는 날이 많다고 하셨어요.",
     ("CHECK", "ENERGY"): "마음 체크에서 기운이 없는 날이 많다고 하셨어요.",
@@ -224,7 +225,7 @@ def _topic(db: Session, room_id: int, today: date, yday: dict[str, Any], past: l
     if again and again.topic not in closed and free(again.topic):
         return again.source, again.topic, again.heard_on
     check = db.execute(
-        select(MoodCheck.check_date, MoodCheck.answers)
+        select(MoodCheck.check_date, MoodCheck.answers, MoodCheck.kind)
         .where(
             MoodCheck.room_id == room_id,
             MoodCheck.kind.in_(
@@ -235,16 +236,16 @@ def _topic(db: Session, room_id: int, today: date, yday: dict[str, Any], past: l
         .order_by(MoodCheck.check_date.desc())
         .limit(1)
     ).first()
-    if check:
+    if check and not (check.kind == "PHQ9" and len(check.answers) == 9 and check.answers[8]):
         # 이 마음 체크 뒤에 이미 여쭌 주제는 다시 꺼내지 않는다 — 문항 하나에 한 번
-        told = {p.topic for p in past if p.source == "CHECK" and p.asked_at and p.care_date > check.check_date}
+        told = {p.topic for p in past if p.source == "CHECK" and p.asked_at and p.care_date >= check.check_date}
         for topic in check_topics(check.answers):
             if topic not in told and topic not in closed and free(topic):
                 return "CHECK", topic, check.check_date
     return None
 
 
-def plan(db: Session, room_id: int, today: date | None = None) -> CareDay:
+def plan(db: Session, room_id: int, today: date | None = None, *, prune: bool = True) -> CareDay:
     """오늘 줄을 돌려준다. 없으면 전날까지의 기록으로 만든다(같은 날 두 번 불러도 한 줄)."""
     today = today or today_kst()
     row = db.scalar(select(CareDay).where(CareDay.room_id == room_id, CareDay.care_date == today))
@@ -277,6 +278,13 @@ def plan(db: Session, room_id: int, today: date | None = None) -> CareDay:
     signal_days = sum(1 for d in dates[-3:] if _signal(days[d]))  # 최근 3일 가운데 마음이 가라앉은 날
     level = "CARE" if signal_days >= 2 or same >= 2 else "WATCH" if reasons or picked else "USUAL"
     source, topic, heard_on = picked or (None, None, None)
+    if source == "CHECK" and picked:
+        continued = next(
+            (p for p in reversed(past) if p.topic == topic and p.heard_on == heard_on and private_check(p)),
+            None,
+        )
+        if continued:
+            numbers["check_kind"] = continued.numbers["check_kind"]
     db.execute(
         pg_insert(CareDay)
         .values(
@@ -291,28 +299,194 @@ def plan(db: Session, room_id: int, today: date | None = None) -> CareDay:
         )
         .on_conflict_do_nothing(constraint="uq_care_days_room_id_care_date")
     )
-    db.execute(delete(CareDay).where(CareDay.care_date < today - timedelta(days=CARE_KEEP_DAYS)))
+    if prune:
+        db.execute(delete(CareDay).where(CareDay.care_date < today - timedelta(days=CARE_KEEP_DAYS)))
     db.flush()
     return db.scalar(select(CareDay).where(CareDay.room_id == room_id, CareDay.care_date == today))
 
 
-def pick(db: Session, room_id: int) -> CareDay | None:
+def pick(db: Session, room_id: int, *, include_new_checks: bool = True) -> CareDay | None:
     """오늘 첫 회상 대화에서 여쭐 안부. 없거나 이미 여쭸으면 None."""
-    row = plan(db, room_id)
-    return row if row.topic and row.asked_at is None else None
+    row = lock_day(db, room_id, today_kst())
+    if include_new_checks and urgent_today(db, room_id, row.care_date):
+        return None
+    if include_new_checks:
+        refresh_check(db, row)
+    return row if row.topic and row.asked_at is None and (include_new_checks or not private_check(row)) else None
+
+
+def lock_day(db: Session, room_id: int, day: date) -> CareDay:
+    row = plan(db, room_id, day, prune=False)
+    return db.scalar(
+        select(CareDay)
+        .where(CareDay.care_id == row.care_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+
+
+def check_topic(check: MoodCheck) -> str | None:
+    if check.kind == "PHQ9" and len(check.answers) == 9 and check.answers[8]:
+        return None
+    if check.kind in ("PHQ8", "PHQ9"):
+        return next(iter(check_topics(check.answers)), "MOOD" if check.level in ("DOWN", "HARD") else None)
+    if check.level not in ("DOWN", "HARD"):
+        return None
+    return {"UCLA3": "LONELY", "GAD7": "MOOD", "SMCQ": "MOOD"}.get(check.kind)
+
+
+def refresh_check(db: Session, row: CareDay) -> None:
+    if row.asked_at is not None or row.reaction is not None or row.source in ("TALK", "DIARY"):
+        return
+    today = row.care_date
+    checks = db.scalars(
+        select(MoodCheck)
+        .where(
+            MoodCheck.room_id == row.room_id,
+            MoodCheck.check_date.between(today - timedelta(days=CARE_BASE_DAYS), today),
+            MoodCheck.kind.in_(("PHQ8", "PHQ9", "UCLA3", "GAD7", "SMCQ")),
+        )
+        .order_by(MoodCheck.check_date.desc(), MoodCheck.check_id.desc())
+    ).all()
+    latest = {}
+    for check in checks:
+        latest.setdefault("PHQ" if check.kind in ("PHQ8", "PHQ9") else check.kind, check)
+    past = db.scalars(
+        select(CareDay).where(
+            CareDay.room_id == row.room_id,
+            CareDay.care_date >= today - timedelta(days=CARE_BASE_DAYS),
+            CareDay.care_date < today,
+            CareDay.asked_at.is_not(None),
+        )
+    ).all()
+    for check in latest.values():
+        topic = check_topic(check)
+        if topic is None or (row.heard_on and check.check_date < row.heard_on):
+            continue
+        asked = [p for p in past if p.topic == topic]
+        if len(asked) >= CARE_ASK_MAX or any(
+            p.care_date > today - timedelta(days=CARE_ASK_GAP_DAYS)
+            or (p.source == "CHECK" and p.care_date >= check.check_date)
+            or (p.reaction in ("OK", "DENY") and p.asked_at.astimezone(TZ).date() >= check.check_date)
+            for p in asked
+        ):
+            continue
+        if row.topic and not private_check(row) and check.check_date == row.heard_on and check.kind in ("PHQ8", "PHQ9"):
+            return
+        row.source, row.topic, row.heard_on = "CHECK", topic, check.check_date
+        row.numbers = {**row.numbers, "check_kind": check.kind}
+        row.reasons = list(dict.fromkeys([*row.reasons, "CHECK_ITEM"]))
+        if row.level == "USUAL":
+            row.level = "WATCH"
+        return
+    if private_check(row) and not any(p.topic == row.topic and p.reaction == "SAME" for p in past):
+        row.source, row.topic, row.heard_on = None, None, None
+        row.numbers = {key: value for key, value in row.numbers.items() if key != "check_kind"}
+        row.reasons = [reason for reason in row.reasons if reason != "CHECK_ITEM"]
+        if row.level == "WATCH" and not row.reasons:
+            row.level = "USUAL"
+
+
+def urgent_today(db: Session, room_id: int, day: date) -> bool:
+    return (
+        db.scalar(
+            select(UrgentAlert.alert_id)
+            .where(
+                UrgentAlert.room_id == room_id,
+                UrgentAlert.created_at >= _start(day),
+                UrgentAlert.created_at < _start(day + timedelta(days=1)),
+            )
+            .limit(1)
+        )
+        is not None
+    )
+
+
+def offer_for_check(db: Session, check: MoodCheck) -> str | None:
+    if urgent_today(db, check.room_id, check.check_date):
+        return None
+    row = lock_day(db, check.room_id, check.check_date)
+    refresh_check(db, row)
+    if not check_topic(check) or check.level not in ("DOWN", "HARD"):
+        return None
+    offers = dict(row.numbers.get("activity_offers", {}))
+    key = str(check.check_id)
+    if key not in offers:
+        photos = check.kind == "SMCQ" and db.scalar(
+            select(Photo.photo_id)
+            .where(Photo.room_id == check.room_id, Photo.status == "ACTIVE", Photo.usable.is_not(False))
+            .limit(1)
+        )
+        album_today = photos and db.scalar(
+            select(TalkSession.session_id)
+            .where(
+                TalkSession.room_id == check.room_id,
+                TalkSession.kind == "ALBUM",
+                TalkSession.started_at >= _start(check.check_date),
+            )
+            .limit(1)
+        )
+        offers[key] = {
+            "SMCQ": "ALBUM" if photos and not album_today else "MEMORIES",
+            "PHQ8": "MEMORIES",
+            "PHQ9": "MEMORIES",
+            "GAD7": "FEELINGS",
+            "UCLA3": "CHAT",
+        }[check.kind]
+        row.numbers = {**row.numbers, "activity_offers": offers}
+    return offers[key]
+
+
+def activity_for_session(db: Session, room_id: int, offer_id: int | None, kind: str) -> str | None:
+    if offer_id is None or urgent_today(db, room_id, today_kst()):
+        return None
+    row = db.scalar(select(CareDay).where(CareDay.room_id == room_id, CareDay.care_date == today_kst()))
+    activity = row.numbers.get("activity_offers", {}).get(str(offer_id)) if row else None
+    return activity if activity and kind == ("ALBUM" if activity == "ALBUM" else "CHAT") else None
+
+
+def private_check(row: CareDay) -> bool:
+    return row.source == "CHECK" and bool(row.numbers.get("check_kind"))
+
+
+def hide_conversation(db: Session, room_id: int, care_id: int) -> None:
+    row = db.scalar(select(CareDay).where(CareDay.room_id == room_id, CareDay.care_id == care_id).with_for_update())
+    if row:
+        row.numbers = {**row.numbers, "private_conversation": True}
+
+
+def shareable(row: CareDay) -> bool:
+    return not private_check(row) and not row.numbers.get("private_conversation")
 
 
 def fact(row: CareDay) -> str:
     """첫인사 AI 에 주는 '들은 말' — 어디서 들었는지('마음 체크에서'·'일기에')는 뗀다.
     붙여 주면 "어제 일기에 쓸쓸하다고 쓰셨다고 하셨죠"처럼 말이 겹친다 (11/19 실호출 평가)."""
+    if private_check(row):
+        phq_prompt = {
+            "SLEEP": "요즘 잠은 편히 주무시는지 물어봐요.",
+            "APPETITE": "요즘 식사는 어떠신지 물어봐요.",
+            "ENERGY": "요즘 기운은 어떠신지 물어봐요.",
+            "INTEREST": "요즘 무엇을 하실 때 조금 편안하신지 물어봐요.",
+        }.get(row.topic, "요즘 어떻게 지내시는지 가볍게 안부를 여쭤 봐요.")
+        return {
+            "UCLA3": "혼자라고 느끼실 때가 있는지 가볍게 안부를 여쭤 봐요.",
+            "GAD7": "요즘 마음에 걸리는 일이 있는지 가볍게 안부를 여쭤 봐요.",
+            "SMCQ": "부담 없이 편안하게 지내시는지 가볍게 안부를 여쭤 봐요.",
+        }.get(row.numbers.get("check_kind"), phq_prompt)
     return FACTS[(row.source, row.topic)].removeprefix("마음 체크에서 ").removeprefix("일기에 ")
 
 
-def react(db: Session, room_id: int, signal: str) -> None:
+def react(db: Session, room_id: int, signal: str, *, care_id: int | None = None, reaction: str | None = None) -> None:
     """오늘의 안부에 하신 답 — AI 가 그 말에서 본 신호를 반응으로 적는다. 그만하자는 말(STOP)은 답으로 치지 않는다."""
-    row = db.scalar(select(CareDay).where(CareDay.room_id == room_id, CareDay.care_date == today_kst()))
+    target = CareDay.care_id == care_id if care_id is not None else CareDay.care_date == today_kst()
+    row = db.scalar(select(CareDay).where(CareDay.room_id == room_id, target).with_for_update())
     # 거친 말(RUDE, D112)도 답으로 치지 않는다 — '아직 편치 않다고'로 잘못 적히지 않게
     if row is None or row.asked_at is None or row.reaction is not None or signal in ("STOP", "RUDE"):
+        return
+    if care_id is not None:
+        if signal in ("NONE", "LOW", "DENY") and reaction in REACTIONS:
+            row.reaction = reaction
         return
     row.reaction = "DENY" if signal == "DENY" else "OK" if signal == "NONE" else "SAME"
 
@@ -333,6 +507,8 @@ def journal(db: Session, room_id: int, days: int = 7) -> list[dict[str, Any]]:
     ).all()
     out = []
     for row in rows:
+        if not shareable(row):
+            continue
         did = None
         if row.topic:
             name = ASK_NAMES[row.topic]

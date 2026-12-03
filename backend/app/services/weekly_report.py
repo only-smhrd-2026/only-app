@@ -41,7 +41,7 @@ from app.models import (
 )
 from app.routers.diaries import _member_names
 from app.routers.mood import LEVELS, RESULTS
-from app.services.care import ASK_NAMES
+from app.services.care import ASK_NAMES, private_check, shareable
 
 TREND_WEEKS = 6  # 6주 흐름 (말 길이·좋았던 날)
 MOOD_CARE_DAYS = 3  # 속상·쓸쓸한 날이 이만큼이면 '살펴봐요' (WEEKLY_MOOD_LOW_DAYS 2일은 '지켜봐요')
@@ -463,15 +463,76 @@ def _waiting(db, room_id: int, names: dict[int, str]) -> dict[str, str] | None:
     return {"question": ask.question, "who": names.get(ask.user_id, "가족")} if ask else None
 
 
+def activities(db, room_id: int, week: date) -> list[tuple[datetime, str, str]]:
+    """제안, 선택, 실제 참여를 기존 안부 행과 연결된 대화 턴으로 확인한다."""
+    start, end = bounds(week)
+    events = {}
+    for row in db.scalars(
+        select(CareDay).where(
+            CareDay.room_id == room_id,
+            CareDay.care_date.between(week, week + timedelta(days=6)),
+        )
+    ):
+        for key, activity in row.numbers.get("activity_offers", {}).items():
+            events[(key, "OFFER")] = (_start_activity(row.care_date), activity, "OFFER")
+    for session in db.scalars(
+        select(TalkSession)
+        .where(
+            TalkSession.room_id == room_id,
+            TalkSession.started_at >= start - timedelta(days=1),
+            TalkSession.started_at < end,
+            TalkSession.private_flag.is_(False),
+            TalkSession.turns[0].has_key("activity_offer"),
+        )
+        .order_by(TalkSession.started_at)
+    ):
+        first = session.turns[0]
+        key = str(first["activity_offer"])
+        activity = first["activity"]
+        events.setdefault((key, "SELECT"), (session.started_at, activity, "SELECT"))
+        for turn in session.turns:
+            if turn.get("activity_participated"):
+                at = datetime.fromisoformat(turn["created_at"])
+                previous = events.get((key, "DONE"))
+                if previous is None or at < previous[0]:
+                    events[(key, "DONE")] = (at, activity, "DONE")
+                break
+    return [event for event in events.values() if start <= event[0] < end]
+
+
+def _start_activity(day: date) -> datetime:
+    return datetime.combine(day, time.min, tzinfo=TZ)
+
+
 def _did(db, room_id: int, week: date, names: dict[int, str], latest: bool) -> list[dict[str, Any]]:
     """이번 주 심심이가 한 일 — 여쭌 안부와 답, 가족께 간 알림, 부탁받은 질문. 가장 최근 주면 할 일(예정)도."""
     start, end = bounds(week)
     out: list[tuple[datetime, str, bool]] = []
+    care_events = {}
     for c in db.scalars(
         select(CareDay).where(CareDay.room_id == room_id, CareDay.asked_at >= start, CareDay.asked_at < end)
     ):
+        if not shareable(c):
+            if private_check(c) and not c.numbers.get("private_conversation"):
+                line = (c.asked_at, "수다에서 안부를 여쭸어요", False)
+                out.append(line)
+                if c.numbers.get("chat_checkin"):
+                    care_events[line] = "CHECK_IN"
+            continue
         said = f" · {SAID[c.reaction]}" if c.reaction in SAID else ""
-        out.append((c.asked_at, f"{ASK_NAMES[c.topic]} 안부를 여쭸어요{said}", False))
+        line = (c.asked_at, f"{ASK_NAMES[c.topic]} 안부를 여쭸어요{said}", False)
+        out.append(line)
+        if c.numbers.get("chat_checkin"):
+            care_events[line] = "CHECK_IN"
+    activity_lines = {
+        "OFFER": "함께 할 활동을 제안했어요",
+        "SELECT": "어르신이 활동을 선택하셨어요",
+        "DONE": "어르신이 선택한 활동에 함께하셨어요",
+    }
+    for at, _, state in activities(db, room_id, week):
+        line = (at, activity_lines[state], False)
+        out.append(line)
+        care_events[line] = state
     for at in db.scalars(
         select(UrgentAlert.created_at).where(
             UrgentAlert.room_id == room_id, UrgentAlert.created_at >= start, UrgentAlert.created_at < end
@@ -507,12 +568,18 @@ def _did(db, room_id: int, week: date, names: dict[int, str], latest: bool) -> l
                 CareDay.asked_at.is_(None),
             )
         )
-        if plan:
+        if plan and shareable(plan):
             out.append((later, f"{ASK_NAMES[plan.topic]} 안부를 이어서 여쭐게요", True))
         if (waiting := _waiting(db, room_id, names)) is not None:
             out.append((later, f"{waiting['who']}님 질문을 다음 대화에서 여쭐게요", True))
     out.sort(key=lambda x: x[0])
     # 예정은 요일 대신 '곧' — 보는 주가 끝난 뒤의 날이라 그 주 요일과 섞이지 않게
     return [
-        {"day": "곧" if nxt else DAYS[at.astimezone(TZ).weekday()], "text": text, "next": nxt} for at, text, nxt in out
+        {
+            "day": "곧" if nxt else DAYS[at.astimezone(TZ).weekday()],
+            "text": text,
+            "next": nxt,
+            **({"care_event": care_events[(at, text, nxt)]} if (at, text, nxt) in care_events else {}),
+        }
+        for at, text, nxt in out
     ]

@@ -56,7 +56,7 @@ const fullName = (key: string) => `${yearOf(key)}년 ${monthName(key)}`
 
 export default function ELDER_ALBUM_001() {
   const nav = useNavigate()
-  const { home } = (useLocation().state ?? {}) as ElderNavState
+  const { home, activityOffer } = (useLocation().state ?? {}) as ElderNavState & { activityOffer?: number }
   const speed = Number(home?.settings.tts_speed) || 0.9
   const { data, error, loading, reload } = useFetch<AlbumOut>('/api/elder/album')
   const live = useLive()
@@ -187,7 +187,7 @@ export default function ELDER_ALBUM_001() {
       const sessionId = sessionIds.current.get(p.photo_id) ?? crypto.randomUUID()
       sessionIds.current.set(p.photo_id, sessionId)
       const session = await api<SessionOut>('/api/elder/sessions', {
-        body: { session_id: sessionId, kind: 'ALBUM', photo_id: p.photo_id },
+        body: { session_id: sessionId, kind: 'ALBUM', photo_id: p.photo_id, activity_offer: activityOffer },
       })
       if (!live.current) return // 기다리는 중 뒤로 가기로 떠났으면 다시 끌고 가지 않는다
       nav(`/elder/memory/${sessionId}`, { state: { session, photoUrl: p.url, home } })

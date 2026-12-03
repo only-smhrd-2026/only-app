@@ -170,7 +170,22 @@ def _mock_chat(data: dict[str, Any]) -> dict[str, Any]:
         return base | {"text": "오늘 이야기 즐거웠어요. 또 심심하시면 언제든 불러 주세요."}
     if not said:
         hon = data.get("elder_honorific", "어르신")
-        return base | {"face": "hello", "text": f"{hon}, 반가워요! 오늘은 뭐 하셨어요?"}
+        if data.get("care_opening"):
+            prompt = data["care_opening"]
+            questions = {
+                "잠": "요즘 잠은 좀 편히 주무셨어요?",
+                "입맛": "요즘 식사는 어떠셨어요?",
+                "혼자": "요즘 혼자 계실 때는 어떠세요?",
+                "쓸쓸": "요즘 지내시는 건 어떠세요?",
+                "걸리는": "요즘 마음에 걸리는 일이 있으세요?",
+            }
+            question = next((q for word, q in questions.items() if word in prompt), "요즘 마음은 좀 어떠세요?")
+            return base | {"face": "hello", "text": f"{hon}, 반가워요! {question}", "care_asked": True}
+        question = {
+            "FEELINGS": "오늘 마음은 어떠세요?",
+            "MEMORIES": "편안하게 떠오르는 옛날 이야기가 있으세요?",
+        }.get(data.get("activity"), "오늘은 뭐 하셨어요?")
+        return base | {"face": "hello", "text": f"{hon}, 반가워요! {question}"}
     if any(w in said for w in ("가자", "보여", "열어", "할래", "쓰자")):
         for word, go in _MOCK_GO:
             if word in said:

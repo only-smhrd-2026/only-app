@@ -150,6 +150,12 @@ function Week({ data, roomId, onWeek, reload }: { data: WeeklyOut; roomId: numbe
       <h2 className="wk-h">{latest ? '심심이가 할 일' : '그 주 심심이 할 일'}</h2>
       <section className="fam-card wk-sim">
         {r.plan.map((p) => <p key={p.id}><i aria-hidden="true">→</i><span>{p.text}</span></p>)}
+        {r.log?.filter((item) => item.care_event).map((item, i) => (
+          <p key={'care' + i}>
+            <i aria-hidden="true">{item.care_event === 'OFFER' || item.care_event === 'SELECT' ? '→' : '✓'}</i>
+            <span>{item.text}</span><small>{item.day}</small>
+          </p>
+        ))}
         {r.results.map((x, k) => (
           <p key={'r' + k}><i aria-hidden="true">✓</i><span>{x.text}</span><small>{x.after}</small></p>
         ))}

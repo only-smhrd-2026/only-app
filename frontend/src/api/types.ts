@@ -148,7 +148,7 @@ export type WeeklyReport = {
   story: string | null
   keywords: string[] // 자주 나온 이야기 (지난 주·AI 실패면 [])
   asks: string[] // 이렇게 여쭤보세요 (지난 주·AI 실패면 [])
-  log: { day: string; text: string; next: boolean }[] // 이번 주 심심이가 한 일 (next = 예정)
+  log: { day: string; text: string; next: boolean; care_event?: "CHECK_IN" | "OFFER" | "SELECT" | "DONE" }[] // 이번 주 심심이가 한 일 (next = 예정)
   pending_ask: { question: string; who: string } | null // 아직 여쭙지 않은 부탁 질문 (가장 최근 주만)
   talk: {
     sessions: number
@@ -371,7 +371,8 @@ export type MoodCheckDueOut = { due: boolean } // 어르신 홈 마음 체크 �
 export type MoodKind = 'PHQ8' | 'PHQ9' | 'UCLA3' | 'GAD7' | 'SMCQ' | 'MEMGAME'
 export type MoodCheckIn = { kind?: MoodKind; answers: number[] } // kind 없으면 PHQ8
 // 마음 체크 저장 응답. say = 어르신께 드리는 끝 인사 한마디('잠이 편치 않은 날이 많으셨군요. …') — null 이면 평소 인사
-export type MoodCheckSavedOut = { ok: boolean; say: string | null; face: string; title: string; sub: string; help_call: boolean } // 11/23 결과는 점수 없이 얼굴·말. help_call = 9번 '있었다' → [109 전화] (11/25)
+export type CareActivity = "CHAT" | "FEELINGS" | "MEMORIES" | "ALBUM"
+export type MoodCheckSavedOut = { activity?: CareActivity | null; activity_offer?: number | null; ok: boolean; say: string | null; face: string; title: string; sub: string; help_call: boolean } // 11/23 결과는 점수 없이 얼굴·말. help_call = 9번 '있었다' → [109 전화] (11/25)
 export type MoodHistoryOut = { items: { check_date: string; kind: MoodKind; level: 'USUAL' | 'DOWN' | 'HARD'; face: string; title: string }[] } // GET /api/elder/mood-history 최근 10개
 // 가족 홈 돌봄 일지 (backend/app/schemas/care.py, 11/19 돌봄 루프). 문장은 서버가 만든다 — 어르신 말 원문·점수 없음
 export type CareDayOut = {

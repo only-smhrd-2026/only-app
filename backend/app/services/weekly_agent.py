@@ -46,7 +46,7 @@ from app.models import (
     UrgentAlert,
 )
 from app.services import picks
-from app.services.care import ASK_NAMES
+from app.services.care import ASK_NAMES, shareable
 from app.services.weekly_report import (
     DAYS,
     MOOD_CARE_DAYS,
@@ -56,6 +56,7 @@ from app.services.weekly_report import (
     _diaries,
     _moods,
     _waiting,
+    activities,
     bounds,
 )
 
@@ -134,6 +135,7 @@ def _measure(db, room_id: int, week: date, talk: dict[str, Any], photos: list[Ph
         .where(CareDay.room_id == room_id, CareDay.care_date >= week, CareDay.care_date <= week + timedelta(days=6))
         .order_by(CareDay.care_date)
     ).all()
+    cares = [c for c in cares if shareable(c)]
     worry = Counter(c.topic for c in cares if c.topic).most_common(1)
     sessions = db.scalars(
         select(TalkSession).where(
@@ -150,7 +152,7 @@ def _measure(db, room_id: int, week: date, talk: dict[str, Any], photos: list[Ph
     said = Counter(
         word
         for s in sessions
-        if not s.private_flag
+        if not s.private_flag and not (s.turns[0].get("activity_offer") or s.turns[0].get("care_id"))
         for t in s.turns
         if t.get("speaker") == "ELDER"
         for word in kin_words(str(t.get("text", "")))
@@ -439,6 +441,28 @@ def _recs(
             else rows["news"]["say"]
         )
         out.append({"kind": "NEWS", "title": "소식 하나 남기기", "why": why, "rows": ["heard", "news"]})
+    if latest_activity := next(
+        (activity for _, activity, state in sorted(activities(db, room_id, week), reverse=True) if state == "DONE"),
+        None,
+    ):
+        if latest_activity in ("ALBUM", "MEMORIES") and not any(r["kind"] == "PHOTO" for r in out):
+            out.append(
+                {
+                    "kind": "PHOTO",
+                    "title": "추억 사진 올리기",
+                    "why": "이번 주 사진이나 추억 이야기 활동에 함께하셨어요.",
+                    "rows": [],
+                }
+            )
+        elif latest_activity in ("CHAT", "FEELINGS") and not any(r["kind"] == "CALL" for r in out):
+            out.append(
+                {
+                    "kind": "CALL",
+                    "title": "안부 전화 드리기",
+                    "why": "이번 주 이야기 활동에 함께하셨어요.",
+                    "rows": [],
+                }
+            )
     for q in extra["asks"]:
         out.append(
             {
@@ -490,7 +514,7 @@ def _results(
             }
         )
     for r in recs:
-        if r["kind"] == "PHOTO":
+        if r["kind"] == "PHOTO" and r["rows"]:
             word = r["title"].removesuffix(" 사진 올리기")
             found = db.scalar(
                 select(Photo.photo_id)

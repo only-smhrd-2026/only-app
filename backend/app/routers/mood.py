@@ -241,7 +241,7 @@ def mood_check_due(device: CurrentDevice, db: DB):
     return MoodCheckDueOut(due=check_due(db, device.room_id))
 
 
-@router.post("/elder/mood-check", response_model=MoodCheckSavedOut)
+@router.post("/elder/mood-check", response_model=MoodCheckSavedOut, response_model_exclude_unset=True)
 def save_mood_check(body: MoodCheckIn, device: CurrentDevice, db: DB):
     kind, answers = body.kind, body.answers
     total = score(kind, answers)
@@ -272,6 +272,17 @@ def save_mood_check(body: MoodCheckIn, device: CurrentDevice, db: DB):
             .where(FamilyRoom.room_id == device.room_id, FamilyRoom.mood_check_consent_at.is_(None))
             .values(mood_check_consent_at=now_kst())
         )
+    activity = None
+    check_id = saved
+    if not item9(kind, answers) and kind != "MEMGAME":
+        if check_id is None:
+            check_id = db.scalar(
+                select(MoodCheck.check_id).where(
+                    MoodCheck.room_id == room.room_id, MoodCheck.check_date == today_kst(), MoodCheck.kind == kind
+                )
+            )
+        if check_id is not None:
+            activity = care.offer_for_check(db, db.get(MoodCheck, check_id))
     db.commit()
     face, title, sub = result(kind, answers)
     if item9(kind, answers):
@@ -281,7 +292,15 @@ def save_mood_check(body: MoodCheckIn, device: CurrentDevice, db: DB):
         say = care.check_say(answers[:8], hard=level == "HARD")
     else:
         say = None  # 화면이 제목·덧붙임을 읽는다
-    return MoodCheckSavedOut(say=say, face=face, title=title, sub=sub, help_call=item9(kind, answers))
+    return MoodCheckSavedOut(
+        ok=True,
+        say=say,
+        face=face,
+        title=title,
+        sub=sub,
+        help_call=item9(kind, answers),
+        **({"activity": activity, "activity_offer": check_id} if activity and level in ("DOWN", "HARD") else {}),
+    )
 
 
 @router.get("/elder/mood-history", response_model=MoodHistoryOut)

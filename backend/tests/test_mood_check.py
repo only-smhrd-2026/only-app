@@ -100,7 +100,10 @@ def test_save_keeps_first_answers_and_consent(client):
     response = client.post("/api/elder/mood-check", json={"answers": answers})
     assert response.status_code == 200
     # 높게 답한 문항이 없으면 끝 인사 한마디는 없다 (11/19). 결과는 점수 없이 얼굴·말 (11/23)
-    assert response.json() == {
+    body = response.json()
+    assert body.pop("activity") == "MEMORIES"
+    assert body.pop("activity_offer") > 0
+    assert body == {
         "ok": True,
         "say": None,
         "face": "😐",
