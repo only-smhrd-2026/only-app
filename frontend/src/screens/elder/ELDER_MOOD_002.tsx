@@ -38,7 +38,11 @@ const simOf = (face: string): SimFace => SIM_OF[face] ?? 'ask'
 // 기억력(SMCQ)은 [네]가 위 (12/2 팀원 실사용). 보내는 값(아니요 0·네 1)은 그대로, 보이는 순서만
 const SHOW_ORDER: Partial<Record<string, number[]>> = { SMCQ: [1, 0] }
 
-type MoodNavState = ElderNavState & { kind?: MoodKind; q?: number }
+// 끝낸 체크의 run — 끝 화면에서 수다 떨기 등으로 갔다가 뒤로 키로 돌아오면 1번 문항부터 다시 뜨지 않게 내 마음으로 (12/4)
+const DONE_KEY = 'mood-check-done'
+
+// run = 이번 체크 한 번의 표, start = 첫 문항 기록의 history idx (나갈 때 문항 기록을 한꺼번에 되돌리려고)
+type MoodNavState = ElderNavState & { kind?: MoodKind; q?: number; run?: string; start?: number }
 
 export default function ELDER_MOOD_002() {
   const nav = useNavigate()
@@ -52,6 +56,8 @@ export default function ELDER_MOOD_002() {
   const speed = Number(home?.settings.tts_speed) || 0.9
   const live = useLive()
   const q = st.q ?? 0 // 지금 문항 번호 — 방문 기록에 있어서 뒤로 키가 줄인다
+  const [run] = useState(() => st.run ?? String(Date.now()))
+  const [start] = useState(() => st.start ?? (window.history.state?.idx ?? 0) - q)
   const [answers, setAnswers] = useState<number[]>([])
   const k = Math.min(q, answers.length, n - 1) // 새로고침으로 답이 비었으면 앞에서부터
   const [picked, setPicked] = useState<{ k: number; v: number }>()
@@ -63,9 +69,29 @@ export default function ELDER_MOOD_002() {
   const endQ = useRef(-1) // 다 답했을 때의 q — 그 뒤 뒤로 키가 오면 홈으로
   const item = check.items[k]
 
-  // 새로고침으로 답을 잃었는데 기록이 중간 문항이면 첫 문항 기록으로 바꿔 둔다(뒤로 키가 엉뚱한 문항으로 가지 않게)
+  /**
+   * 체크에서 나가기 — 문항마다 쌓은 기록을 한꺼번에 되돌린다 (12/4 사용자: 끝나고 뒤로 키가 1번 문항으로 돌아가 안 넘어감).
+   * 내 마음 = 체크를 연 화면(첫 문항 바로 앞 기록), 홈 = 기록 맨 처음(어르신 앱은 홈에서 열린다).
+   * 돌아간 곳이 그 화면이 아니면(바로 열었음·알림) 그 자리를 바꿔 끼운다.
+   */
+  function leave(to: '/elder' | '/elder/mind') {
+    stopSpeaking()
+    const idx = window.history.state?.idx ?? 0
+    const steps = to === '/elder' ? idx : idx - start + 1
+    if (steps < 1 || steps > idx) return nav(to, { replace: true, state: { home } })
+    const fix = () => window.location.pathname !== to && nav(to, { replace: true, state: { home } })
+    window.addEventListener('popstate', fix, { once: true })
+    nav(-steps)
+  }
+
   useEffect(() => {
-    if (q > 0 && answers.length === 0) nav(loc.pathname + loc.search, { replace: true, state: { ...st, q: 0 } })
+    // 끝낸 체크 기록으로 뒤로 키가 돌아왔으면(끝 화면 → 수다 떨기 → 뒤로) 다시 시작하지 않고 내 마음으로
+    if (sessionStorage.getItem(DONE_KEY) === run) {
+      leave('/elder/mind')
+      return
+    }
+    // 첫 기록에 run·start 를 적어 둔다. 새로고침으로 답을 잃었는데 기록이 중간 문항이면 첫 문항으로(뒤로 키가 엉뚱한 문항으로 가지 않게)
+    if (!st.run || (q > 0 && answers.length === 0)) nav(loc.pathname + loc.search, { replace: true, state: { ...st, run, start, q: 0 } })
     // 처음 한 번만
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -87,8 +113,9 @@ export default function ELDER_MOOD_002() {
     window.clearTimeout(pickTimer.current)
     setPicked(undefined)
     if (step === 'sure') return // 9번 다시 여쭙는 중 — 아직 다 답한 게 아니다
-    if (step !== 'asking' && endQ.current !== q) nav('/elder', { replace: true })
-  }, [q, step, nav])
+    if (step !== 'asking' && endQ.current !== q) leave('/elder')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q, step])
 
   // 다시 여쭙는 중에 뒤로 키 — 앞 문항으로
   useEffect(() => setStep((s) => (s === 'sure' ? 'asking' : s)), [q])
@@ -115,6 +142,7 @@ export default function ELDER_MOOD_002() {
     try {
       const body: MoodCheckIn = { kind, answers: all }
       const saved = await api<MoodCheckSavedOut>('/api/elder/mood-check', { body })
+      sessionStorage.setItem(DONE_KEY, run)
       if (!live.current) return
       setResult(saved)
       setStep('done')
@@ -140,12 +168,12 @@ export default function ELDER_MOOD_002() {
       else if (next.length === n) {
         endQ.current = q
         void save(next)
-      } else nav(loc.pathname + loc.search, { state: { ...st, q: k + 1 } })
+      } else nav(loc.pathname + loc.search, { state: { ...st, run, start, q: k + 1 } })
     }, PICKED_MS)
   }
 
-  const toMind = () => nav('/elder/mind', { replace: true, state: { home } })
-  const toHome = () => nav('/elder', { replace: true })
+  const toMind = () => leave('/elder/mind')
+  const toHome = () => leave('/elder')
 
   if (step === 'done' && result) {
     const activity = result.help_call ? null : result.activity

@@ -64,13 +64,24 @@ export default function ELDER_MIND_001() {
 
   const last = (k: CheckKind) => (k === 'PHQ9' ? now : items?.find((i) => i.kind === k)) // 기분은 예전 PHQ8 결과도
   const start = (kind: CheckKind) => nav('/elder/mood-check', { state: { home, kind } })
-  const [results, setResults] = useState(false) // [지난 결과 보기] (11/25 실사용: 결과를 다시 볼 곳이 안 보였다)
+  // [지난 결과 보기] (11/25 실사용: 결과를 다시 볼 곳이 안 보였다). 방문 기록으로 열어서 뒤로 키·위 [뒤로]가 이 판만 닫는다 (12/4)
+  const results = !!(loc.state as { results?: boolean } | null)?.results
+  const showResults = () => nav(loc.pathname, { state: { ...(loc.state ?? {}), home, results: true } })
 
   const [day, setDay] = useState<MoodHistoryDayOut | null>() // 지난 결과 하루 (12/3 B안). null = 못 받음
 
+  useEffect(() => {
+    if (results) void openDay()
+    else {
+      stopSpeaking()
+      setDay(undefined)
+    }
+    // 판을 열고 닫을 때만
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [results])
+
   async function openDay(to?: string) {
     stopSpeaking()
-    setResults(true)
     const got = await api<MoodHistoryDayOut>(`/api/elder/mood-history/day${to ? `?day=${to}` : ''}`).catch(() => null)
     if (!live.current) return
     setDay(got)
@@ -108,7 +119,7 @@ export default function ELDER_MIND_001() {
         ) : (
           <p className="elder-text">{day === null ? '지난 결과를 불러오지 못했어요.' : day === undefined ? '' : '아직 해 본 것이 없어요.'}</p>
         )}
-        <button type="button" className="elder-btn elder-btn--secondary" onClick={() => { stopSpeaking(); setResults(false); setDay(undefined) }}>닫기</button>
+        <button type="button" className="elder-btn elder-btn--secondary" onClick={() => nav(-1)}>닫기</button>
       </main>
     )
 
@@ -117,7 +128,7 @@ export default function ELDER_MIND_001() {
       <h1>내 마음</h1>
       {note && <MindNote note={note} speed={speed} />}
       {!!items?.length && (
-        <button type="button" className="elder-btn elder-btn--secondary elder-btn--sm" onClick={() => void openDay()}>
+        <button type="button" className="elder-btn elder-btn--secondary elder-btn--sm" onClick={showResults}>
           지난 결과 보기
         </button>
       )}
