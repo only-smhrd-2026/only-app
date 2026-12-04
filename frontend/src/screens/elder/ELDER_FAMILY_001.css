@@ -8,7 +8,7 @@
 }
 .family-reading .family-paper { flex: 0 1 auto; min-height: 0; overflow: hidden; font-size: var(--elder-font-size-long); }
 .family-paper > .family-paper-window { position: relative; display: block; flex: 1; min-width: 0; overflow: hidden; }
-.family-paper-scroll { display: block; height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+.family-paper-scroll { display: block; height: 100%; max-height: 5.6em; overflow-y: auto; overscroll-behavior: contain; } /* 4줄까지 보이고 나머지는 밀어서 — 사진에 자리를 더 준다 */
 .family-paper > .elder-spk-dot { flex: none; }
 
 /* 사진과 글이 자리를 나누고, 오류가 나도 아래 받침은 계속 보인다. */
