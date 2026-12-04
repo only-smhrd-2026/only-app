@@ -80,7 +80,8 @@ export default function ELDER_MIND_002() {
     setResult(undefined)
   }
 
-  const toMind = () => nav('/elder/mind', { replace: true, state: { home } })
+  // 내 마음에서 왔으면 한 칸 뒤로 — 바꿔 끼우면 기록이 [내 마음, 내 마음]이 되어 뒤로 키가 안 넘어간다 (12/4)
+  const toMind = () => ((window.history.state?.idx ?? 0) > 0 ? nav(-1) : nav('/elder/mind', { replace: true, state: { home } }))
 
   if (!plan) return <main className="elder elder--fit" aria-busy="true" />
   if (result) return <Result {...result} speed={speed} onOther={other} onMind={toMind} />
