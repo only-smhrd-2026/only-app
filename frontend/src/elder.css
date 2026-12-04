@@ -222,6 +222,8 @@ html[data-font='XXL'] .elder-dot { width: 36px; height: 36px; }
 .elder-spk { flex: none; width: 30px; height: 30px; margin-bottom: 2px; color: var(--elder-acc); }
 .elder-saying { box-shadow: 0 0 0 3px var(--elder-primary), var(--elder-sh1); }
 .elder-paper > span { flex: 1; min-width: 0; align-self: stretch; overflow: hidden; overflow-wrap: anywhere; }
+/* 긴 글 상자 아래쪽 흐림 + 안내 — 끝까지 내리면 사라진다 (가족 소식·일기 상자 안 스크롤) */
+.elder-paper-more { position: absolute; left: 0; right: 0; bottom: 0; padding-top: 1.4em; text-align: center; font-size: 18px; font-weight: 700; color: var(--elder-acc); background: linear-gradient(to bottom, rgba(255, 255, 255, 0), var(--elder-ai) 55%); pointer-events: none; }
 /* 심심이 + 말풍선 한 줄 */
 .elder-greet { display: flex; align-items: flex-end; gap: 10px; }
 .elder-greet > .elder-sim { width: 84px; height: auto; }

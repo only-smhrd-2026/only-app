@@ -16,27 +16,24 @@ import { useLive, type ElderNavState } from '../../hooks/useElderSession'
 import { playBase64, say, speak, stopSpeaking } from '../../lib/audio'
 import './ELDER_DIARY_003.css'
 
-// 긴 일기는 글자 크기를 유지하고 가로 쪽으로 나눈다. 지난 일기 상세도 같은 읽기 영역을 쓴다.
+// 긴 일기는 글자 크기를 유지하고, 글 상자 안에서만 위아래로 밀어 읽는다. 지난 일기 상세도 같은 읽기 영역을 쓴다.
 export function DiaryPaper({ body, onRead, saying = false }: { body: string; onRead: () => void; saying?: boolean }) {
   const text = useRef<HTMLSpanElement>(null)
-  const [page, setPage] = useState(0)
-  const [count, setCount] = useState(1)
+  const [more, setMore] = useState(false) // 아래에 글이 더 남았는지 — 흐림·'밀어서 더 보기' 표시
 
   useEffect(() => {
     const element = text.current
     if (!element) return
-    const measure = () => {
-      if (!element.clientWidth) return
-      const pages = Math.max(1, Math.round(element.scrollWidth / element.clientWidth))
-      setCount(pages)
-      setPage((current) => Math.min(current, pages - 1))
-    }
+    element.scrollTop = 0
+    const measure = () => setMore(element.scrollHeight - element.scrollTop - element.clientHeight > 4)
+    element.addEventListener('scroll', measure, { passive: true })
     const size = new ResizeObserver(measure)
     size.observe(element)
     const font = new MutationObserver(measure)
     font.observe(document.documentElement, { attributes: true, attributeFilter: ['data-font'] })
     void document.fonts.ready.then(measure)
     return () => {
+      element.removeEventListener('scroll', measure)
       size.disconnect()
       font.disconnect()
     }
@@ -46,17 +43,11 @@ export function DiaryPaper({ body, onRead, saying = false }: { body: string; onR
     <div className="diary-reading">
       <button type="button" className={`elder-paper diary-paper${saying ? ' elder-saying' : ''}`} onClick={onRead}>
         <span className="diary-paper-window">
-          <span ref={text} className="diary-paper-pages" style={{ transform: `translateX(-${page * 100}%)` }}>{body}</span>
+          <span ref={text} className="diary-paper-scroll">{body}</span>
+          {more && <span className="elder-paper-more" aria-hidden="true">▼ 밀어서 더 보기</span>}
         </span>
         <span className="elder-spk-dot" aria-hidden="true">{IC.spk}</span>
       </button>
-      {count > 1 && (
-        <div className="diary-pages" aria-label="일기 글 넘기기">
-          <button type="button" className="elder-chip" disabled={page === 0} onClick={() => setPage((current) => current - 1)}>이전 글</button>
-          <span role="status" aria-label={`전체 ${count}쪽 중 ${page + 1}쪽`}>{page + 1} / {count}</span>
-          <button type="button" className="elder-chip" disabled={page === count - 1} onClick={() => setPage((current) => current + 1)}>다음 글</button>
-        </div>
-      )}
     </div>
   )
 }

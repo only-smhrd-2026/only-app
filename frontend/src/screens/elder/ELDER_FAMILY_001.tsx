@@ -82,27 +82,24 @@ function reactLine(card: DiaryReacts, w: Who) {
   return `${subject} ‘${w.reply}’${josa(tail, '이래요', '래요')}.`
 }
 
-/** 긴 가족 일기도 글자 크기를 유지하며 한 화면 안에서 쪽을 넘겨 읽는다 */
+/** 긴 가족 일기도 글자 크기를 유지하며, 글 상자 안에서만 위아래로 밀어 읽는다 (화면 전체는 그대로) */
 function FamilyPaper({ body, saying, onRead }: { body: string; saying: boolean; onRead: () => void }) {
   const text = useRef<HTMLSpanElement>(null)
-  const [page, setPage] = useState(0)
-  const [count, setCount] = useState(1)
+  const [more, setMore] = useState(false) // 아래에 글이 더 남았는지 — 흐림·'밀어서 더 보기' 표시
 
   useEffect(() => {
     const element = text.current
     if (!element) return
-    const measure = () => {
-      if (!element.clientWidth) return
-      const pages = Math.max(1, Math.round(element.scrollWidth / element.clientWidth))
-      setCount(pages)
-      setPage((current) => Math.min(current, pages - 1))
-    }
+    element.scrollTop = 0
+    const measure = () => setMore(element.scrollHeight - element.scrollTop - element.clientHeight > 4)
+    element.addEventListener('scroll', measure, { passive: true })
     const size = new ResizeObserver(measure)
     size.observe(element)
     const font = new MutationObserver(measure)
     font.observe(document.documentElement, { attributes: true, attributeFilter: ['data-font'] })
     void document.fonts.ready.then(measure)
     return () => {
+      element.removeEventListener('scroll', measure)
       size.disconnect()
       font.disconnect()
     }
@@ -112,17 +109,11 @@ function FamilyPaper({ body, saying, onRead }: { body: string; saying: boolean; 
     <div className="family-reading">
       <button type="button" className={`elder-paper family-paper${saying ? ' elder-saying' : ''}`} onClick={onRead}>
         <span className="family-paper-window">
-          <span ref={text} className="family-paper-pages" style={{ transform: `translateX(-${page * 100}%)` }}>{body}</span>
+          <span ref={text} className="family-paper-scroll">{body}</span>
+          {more && <span className="elder-paper-more" aria-hidden="true">▼ 밀어서 더 보기</span>}
         </span>
         <span className="elder-spk-dot" aria-hidden="true">{IC.spk}</span>
       </button>
-      {count > 1 && (
-        <div className="family-pages" aria-label="가족 소식 글 넘기기">
-          <button type="button" className="elder-chip" disabled={page === 0} onClick={() => setPage((current) => current - 1)}>이전 글</button>
-          <span role="status" aria-label={`전체 ${count}쪽 중 ${page + 1}쪽`}>{page + 1} / {count}</span>
-          <button type="button" className="elder-chip" disabled={page === count - 1} onClick={() => setPage((current) => current + 1)}>다음 글</button>
-        </div>
-      )}
     </div>
   )
 }
