@@ -143,9 +143,10 @@ function Story({ title, line, speed, photo, note, children }: { title: string; l
 /** 002 — 지난 회상 한 주 */
 function Past() {
   const nav = useNavigate()
-  const { home } = (useLocation().state ?? {}) as RecallState
+  // 고른 주는 이 화면의 기록(state)에 둔다 — 날을 눌러 보고 [뒤로] 오면 이번 주가 아니라 보던 주로 (12/4 사용자)
+  const { home, week } = (useLocation().state ?? {}) as RecallState & { week?: string } // 그 주 월요일. 없으면 이번 주
   const speed = Number(home?.settings.tts_speed) || 0.9
-  const [week, setWeek] = useState<string>() // 그 주 월요일. 없으면 이번 주
+  const setWeek = (to: string) => nav('/elder/recall/past', { replace: true, state: { home, week: to } })
   const { data, error, reload } = useFetch<RecallWeekOut>(`/api/elder/recalls${week ? `?week=${week}` : ''}`)
   const shown = data && (!week || data.week === week) ? data : undefined // 주를 바꾸는 사이 옛 주는 쓰지 않는다
   const guide = shown && (shown.recalls.length || shown.prev_week)
