@@ -286,8 +286,9 @@ html[data-font='XXL'] .vs-dot { width: 36px; height: 36px; }
  * 말풍선은 ChatGPT 처럼 위에서 아래로 — 지금 심심이 말(.vs-bub--now)은 누르면 다시 듣는다. */
 .vs--chat { padding-top: 4px; }
 .vs-stage { flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; transition: gap 0.3s var(--elder-ease); }
+/* 그림은 칸에 딱 맞춤(absolute) — grid 안 height:100% 는 칸 높이를 못 따라가 세로로 긴 그림(겨울 179px)이 아래 상태 글자를 덮었다 (12/4 갤럭시) */
 .vs-stage-sim { position: relative; display: grid; place-items: center; width: 170px; height: 156px; transition: width 0.3s var(--elder-ease), height 0.3s var(--elder-ease); }
-.vs-stage-sim img { position: relative; z-index: 1; width: 100%; height: 100%; object-fit: contain; transform-origin: 50% 92%; filter: drop-shadow(0 10px 8px rgba(60, 35, 0, 0.16)); animation: vs-pop 0.3s var(--elder-ease); }
+.vs-stage-sim img { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: contain; transform-origin: 50% 92%; filter: drop-shadow(0 10px 8px rgba(60, 35, 0, 0.16)); animation: vs-pop 0.3s var(--elder-ease); }
 .vs-halo { position: absolute; inset: 4%; border-radius: 50%; background: radial-gradient(closest-side, var(--vs-soft), transparent); }
 .vs-halo::before, .vs-halo::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 3px solid var(--vs-brand); opacity: 0; }
 .vs-stage--small { flex-direction: row; justify-content: center; gap: 12px; }
