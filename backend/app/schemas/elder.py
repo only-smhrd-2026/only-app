@@ -33,6 +33,7 @@ class ElderSettingsOut(BaseModel):
     tts_speed: Decimal
     input_mode: str
     tts_voice: str = "FEMALE"  # FEMALE | MALE — 화면 고정 안내 mp3 도 이 목소리로 (D74)
+    demo: bool = False  # 시연 방(DEMO_ROOM_IDS) — 설정 화면에 [오늘 사진 다시] (12/8)
 
 
 class ElderSettingsIn(BaseModel):

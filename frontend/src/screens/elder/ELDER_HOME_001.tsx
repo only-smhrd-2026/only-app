@@ -149,7 +149,7 @@ const previewHome: ElderHomeOut = {
   elder_honorific: '어르신',
   today_pick: { pick_id: 1, photo_id: 1, photo_url: todayPreview, status: 'PENDING' },
   unread_family_news: 2,
-  settings: { font_size: 'XL', tts_speed: 0.9, input_mode: 'VOICE', tts_voice: 'FEMALE' },
+  settings: { font_size: 'XL', tts_speed: 0.9, input_mode: 'VOICE', tts_voice: 'FEMALE', demo: false },
   diary_today: false,
   mood_due: false,
 }

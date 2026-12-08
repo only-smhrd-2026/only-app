@@ -57,6 +57,7 @@ def test_elder_home_reflects_settings(client):
         "tts_speed": "1.00",
         "input_mode": "BUTTON",
         "tts_voice": "FEMALE",
+        "demo": False,
     }
 
 
