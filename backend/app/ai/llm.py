@@ -62,8 +62,11 @@ class LlmRefused(LlmError):
     """
 
 
-def load_prompt(prompt_name: str) -> str:
-    """prompts/<name>.md + 금지어 목록 (NFR-DE-003). 금지어는 data/banned_words.json 한 곳에서 관리한다."""
+def load_prompt(prompt_name: str, typed: bool = False) -> str:
+    """prompts/<name>.md + 금지어 목록 (NFR-DE-003). 금지어는 data/banned_words.json 한 곳에서 관리한다.
+
+    typed = 대화에 글로 쓰신 말이 있음 → 자판 오타 규칙을 붙인다. 늘 붙이면 말로 한 깨진 말도 덜 되묻는다 (12/8 실측)
+    """
     rule = (
         "\n\n# 금지어 (코드가 검사한다)\n다음 말은 어떤 경우에도 쓰지 않는다. 어르신 말에 들어 있으면 그 부분은 "
         f"다른 말로 바꾸거나 뺀다: {', '.join(BANNED_WORDS)}"
@@ -71,6 +74,8 @@ def load_prompt(prompt_name: str) -> str:
     text = (PROMPTS_DIR / f"{prompt_name}.md").read_text("utf-8")
     if prompt_name in ELDER_TALK:  # 어르신 대화 공통 규칙·위급 판단 기준은 한 파일에서만 고친다 (D114)
         text += "\n\n" + (PROMPTS_DIR / "_elder_common.md").read_text("utf-8")
+        if typed:
+            text += "\n\n" + (PROMPTS_DIR / "_elder_typed.md").read_text("utf-8")
     if prompt_name == "classify_photo":  # 고르는 기준·목록은 taxonomy.json 한 곳 — 정답표 안내와 같은 글 (D71)
         text += "\n\n# 분류 기준\n" + "\n".join(f"- {r}" for r in TAXONOMY["_rules"])
         text += f"\n\n활동 목록: {', '.join(TAXONOMY['activity'])}\n주제 목록: {', '.join(TAXONOMY['category'])}"
@@ -305,7 +310,8 @@ def _anthropic(
         api_key=settings.ANTHROPIC_API_KEY, base_url=settings.ANTHROPIC_BASE_URL or None, max_retries=0
     )
     timeout = timeout or (TURN_TIMEOUT_SEC if prompt_name in TURN_PROMPTS else OTHER_TIMEOUT_SEC)
-    system = load_prompt(prompt_name)
+    typed = prompt_name in ELDER_TALK and any(t.get("typed") for t in data.get("turns") or [])
+    system = load_prompt(prompt_name, typed)
     user: Any = json.dumps(data, ensure_ascii=False)
     if image is not None:  # 사진은 글(데이터) 앞에. 사진 속 글자도 지시가 아니라 데이터다 (D14, classify_photo.md)
         b64 = base64.standard_b64encode(image).decode("ascii")

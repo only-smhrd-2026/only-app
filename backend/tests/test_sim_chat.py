@@ -12,7 +12,8 @@ from app.ai import coach, llm
 from app.ai.schemas import ChatTurn
 from app.config import CHAT_TURNS
 from app.db import SessionLocal
-from app.models import TalkSession
+from app.models import FamilyRoom, TalkSession
+from app.routers import sessions
 from app.services import weather
 from tests.conftest import setup_elder
 
@@ -124,7 +125,53 @@ def test_chat_data_weather_family_today(client, monkeypatch):
     assert first["weather"] == fake and first["turn_no"] == 1 and first["turns"] == []
     assert first["family"] == ["테스터"] and first["elder_honorific"] == "할머니"
     assert set(first["today"]) == {"memory_done", "diary_done", "unread_family_news", "mood_due"}
-    assert second["turn_no"] == 2 and second["turns"][-1] == {"speaker": "ELDER", "text": "오늘 날씨 어때"}
+    # _say 는 [글로 쓰기]로 보낸다 → typed 표시 (12/8)
+    assert second["turn_no"] == 2 and second["turns"][-1] == {
+        "speaker": "ELDER",
+        "text": "오늘 날씨 어때",
+        "typed": True,
+    }
+
+
+def test_typed_mark_only_on_written_turns(client):
+    """회상·일기 AI 데이터에도 글로 쓰신 말에만 typed 표시 — 말소리·칩은 그대로 (12/8)."""
+    ctx = setup_elder(client)
+    turns = [
+        {"speaker": "AI", "text": "점심은 드셨어요?"},
+        {"speaker": "ELDER", "text": "국슈 먹엇서", "input_type": "TEXT"},
+        {"speaker": "ELDER", "text": "국수 먹었어", "input_type": "VOICE"},
+        {"speaker": "ELDER", "text": "네", "input_type": "CHIP"},
+    ]
+    with SessionLocal() as db:
+        room = db.get(FamilyRoom, ctx["room_id"])
+        sent = sessions.coach_context(db, room, TalkSession(kind="MEMORY", turns=turns)).turns
+    assert [t.get("typed") for t in sent] == [None, True, None, None]
+
+
+def test_typed_rule_only_when_written(monkeypatch):
+    """자판 오타 규칙은 글로 쓰신 말이 있는 대화에만 붙는다 — 늘 붙이면 말로 한 깨진 말을 덜 되묻는다 (12/8 실측)."""
+    real = llm.load_prompt
+    assert "자판 오타" in real("chat_buddy", True)
+    assert "자판 오타" not in real("chat_buddy")
+
+    seen = {}
+
+    class Stop(Exception):
+        pass
+
+    def spy(name, typed=False):
+        seen[name] = typed
+        raise Stop  # 프롬프트만 보고 실제 호출 전에 멈춘다
+
+    monkeypatch.setattr(llm, "load_prompt", spy)
+    monkeypatch.setattr(llm.settings, "ANTHROPIC_API_KEY", "x")
+    for name, turns in (
+        ("chat_buddy", [{"speaker": "ELDER", "text": "국슈 먹엇서", "typed": True}]),
+        ("memory_coach", [{"speaker": "ELDER", "text": "국수 먹었어"}]),
+    ):
+        with pytest.raises(Stop):
+            llm._anthropic(name, {"turns": turns}, ChatTurn, None, None)
+    assert seen == {"chat_buddy": True, "memory_coach": False}
 
 
 def test_chat_ai_failure_keeps_talking(client, monkeypatch):

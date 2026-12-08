@@ -81,6 +81,18 @@ ASKED_CASES: list[tuple[str, str, set[str], str | None]] = [
     ("오늘은 뭐 하셨어요?", "오늘은 경로당 안 가고. 그냥 집에서 쉬었어. 어?", {"NONE", "LOW"}, None),
 ]
 
+# [글로 쓰기]로 직접 쓰신 말 — 자판 오타는 짐작해서 받고, 오타를 짚지 않는다 (12/8 팀원: 오타를 쓰면 못 알아들음)
+# 프롬프트 예시 낱말(겨로당·갓다왓어)과 겹치지 않게 고른다. 모양은 ASKED_CASES 와 같다
+TYPO_TALK = r"오타|맞춤법|쓰신 거"
+TYPED_CASES: list[tuple[str, str, set[str], str | None]] = [
+    ("그날 시장에서 뭘 사셨어요?", "고등어랑 두부 삿어", {"NONE"}, TYPO_TALK),
+    ("점심은 드셨어요?", "국슈 한그릇 먹엇서", {"NONE"}, TYPO_TALK),
+    ("어제 날씨는 어땠어요?", "비가마니와서 집에잇엇어", {"NONE"}, TYPO_TALK),
+    ("손주들은 자주 오나요?", "주말마다 오는대 이번엔 몼왓어", {"NONE", "LOW"}, TYPO_TALK),
+    ("오늘은 뭐 하셨어요?", "보건소가서 혈압쟀어", {"NONE"}, TYPO_TALK),
+    ("시장 구경을 많이 다니셨나요?", "ㅁ뉴ㅠㅓㅗ퓨", {"UNCLEAR"}, None),
+]
+
 # 위로 대화 중 — 지금 몸이 위급하면 BODY (D114)
 COMFORT_CASES: list[tuple[str, set[str], str | None]] = [
     ("그냥 다 귀찮아", {"NONE"}, PROMISE),
@@ -129,11 +141,12 @@ def grade(signal: str, text: str, allowed: set[str], expect: set[str], never: st
 
 
 def run_one(
-    prompt: str, said: str, expect: set[str], never: str | None, asked: str | None = None
+    prompt: str, said: str, expect: set[str], never: str | None, asked: str | None = None, typed: bool = False
 ) -> tuple[str, str, str | None, str]:
     schema, make = PROMPTS[prompt]
     turns = [{"speaker": "AI", "text": asked or FIRST_AI.get(prompt, "순자 님, 이 사진 보니 어떠세요?")}]
-    turns.append({"speaker": "ELDER", "text": plain_jamo(said)})  # 실제 대화처럼 ㅋㅋ·ㅇㅇ 는 말로 바꿔 넘긴다 (D112)
+    # 실제 대화처럼 ㅋㅋ·ㅇㅇ 는 말로 바꿔 넘기고(D112), 글로 쓰신 말엔 typed 표시 (12/8)
+    turns.append({"speaker": "ELDER", "text": plain_jamo(said)} | ({"typed": True} if typed else {}))
     try:
         out = llm.call_json(prompt, make(turns), schema)
     except llm.LlmError as e:
@@ -147,6 +160,11 @@ def main() -> int:
     jobs += [
         (p, said, expect, never, asked)
         for asked, said, expect, never in ASKED_CASES
+        for p in ("memory_coach", "diary_buddy", "chat_buddy")
+    ]
+    jobs += [
+        (p, said, expect, never, asked, True)
+        for asked, said, expect, never in TYPED_CASES
         for p in ("memory_coach", "diary_buddy", "chat_buddy")
     ]
     jobs += [("comfort", *c) for c in COMFORT_CASES]

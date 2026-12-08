@@ -140,6 +140,8 @@ def coach_context(db, room: FamilyRoom, session: TalkSession) -> coach.CoachCont
             | ({"rude": True} if t.get("rude") else {})
             # [수정하기]로 다시 연 자리 (12/2) — 그 뒤 어르신 말은 앞 이야기를 바로잡는 말이다
             | ({"fix": True} if t.get("fix") else {})
+            # [글로 쓰기]로 직접 쓰신 말 (12/8) — 소리가 아니라 자판 오타로 짐작하게
+            | ({"typed": True} if t.get("input_type") == "TEXT" else {})
             for t in session.turns
         ],
         # 일기 대화에는 지난 이야기·좋아하시는 것을 곁들인다 (11/26 — 회상은 사진에 집중하게 첫 질문에만)
