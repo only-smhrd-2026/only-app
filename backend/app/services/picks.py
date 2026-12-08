@@ -13,7 +13,7 @@ from collections import Counter, defaultdict
 from datetime import date, datetime, time, timedelta
 from statistics import mean
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -153,3 +153,36 @@ def select_pick(db: Session, room_id: int, today: date) -> DailyPick | None:
     db.execute(stmt)
     db.commit()
     return today_pick(db, room_id, today)
+
+
+def demo_next(db: Session, room_id: int, today: date, photo_id: int | None = None) -> DailyPick | None:
+    """시연 방 오늘 사진을 새로 고른다 (12/16 발표 시연, 12/8 사용자) — 오늘 사진 대화를 처음부터 다시 보여 주기.
+
+    오늘 사진 기록만 지우고 select_pick 으로 다시 고른다. 오늘 이야기한 사진은 뺀다. photo_id 를 주면 그 사진으로.
+    나눈 대화는 남는다(지난 회상은 대화로 찾는다) — 대화의 pick_id 만 비운다.
+    """
+    old = today_pick(db, room_id, today)
+    if old:
+        db.execute(update(TalkSession).where(TalkSession.pick_id == old.pick_id).values(pick_id=None))
+        db.delete(old)
+        db.flush()
+    if photo_id is not None:
+        db.add(DailyPick(room_id=room_id, pick_date=today, photo_id=photo_id, status="PENDING"))
+        db.commit()
+        return today_pick(db, room_id, today)
+    talked = set(
+        db.scalars(
+            select(TalkSession.photo_id).where(
+                TalkSession.room_id == room_id,
+                TalkSession.kind == "MEMORY",
+                TalkSession.started_at >= datetime.combine(today, time.min, tzinfo=TZ),
+            )
+        )
+    )
+    # ponytail: 무작위 고르기를 다시 돌림 — 오늘 이야기 안 한 사진이 남아 있으면 거의 늘 거기서 나온다
+    for _ in range(20):
+        pick = select_pick(db, room_id, today)  # 안에서 commit
+        if pick is None or pick.photo_id not in talked:
+            return pick
+        db.execute(delete(DailyPick).where(DailyPick.pick_id == pick.pick_id))
+    return select_pick(db, room_id, today)  # 오늘 이야기한 사진뿐이면 그중에서

@@ -16,6 +16,7 @@ from starlette.requests import ClientDisconnect
 
 from app.ai import tts
 from app.config import (
+    DEMO_ROOM_IDS,
     PHOTO_LIST_LIMIT,
     PICK_SKIP_ALERT,
     TZ,
@@ -215,8 +216,21 @@ def weekly_note(device: CurrentDevice, db: DB):
 
 def _settings(room: FamilyRoom) -> ElderSettingsOut:
     return ElderSettingsOut(
-        font_size=room.font_size, tts_speed=room.tts_speed, input_mode=room.device_input_mode, tts_voice=room.tts_voice
+        font_size=room.font_size,
+        tts_speed=room.tts_speed,
+        input_mode=room.device_input_mode,
+        tts_voice=room.tts_voice,
+        demo=room.room_id in DEMO_ROOM_IDS,
     )
+
+
+@router.post("/demo/next-pick", response_model=OkOut)
+def demo_next_pick(device: CurrentDevice, db: DB):
+    """설정 화면 [오늘 사진 다시] — 시연 방만 오늘 사진을 새로 고른다 (12/16 시연). 다른 방은 없는 것처럼 404."""
+    if device.room_id not in DEMO_ROOM_IDS:
+        raise ApiError(404, "NOT_FOUND", "찾을 수 없어요")
+    picks.demo_next(db, device.room_id, today_kst())
+    return OkOut()
 
 
 @router.patch("/settings", response_model=ElderSettingsOut)

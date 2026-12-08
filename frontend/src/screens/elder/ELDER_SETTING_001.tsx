@@ -4,7 +4,7 @@
  * 누르는 순간 화면·목소리에 먼저 반영하고, 저장이 실패하면 되돌린 뒤 소리로 알린다.
  */
 import { useEffect, useRef, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { api, ApiError } from '../../api/client'
 import type { ElderHomeOut, ElderSettingsIn, ElderSettingsOut } from '../../api/types'
 import { IC } from '../../components/ElderUi'
@@ -35,6 +35,19 @@ export default function ELDER_SETTING_001() {
     return () => stopSpeaking()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 들어올 때 한 번만
   }, [])
+
+  // 시연 방만 (12/8): 오늘 사진을 새로 고르고 홈으로 — 홈이 다시 읽어 새 사진이 뜬다
+  const nav = useNavigate()
+  async function nextPick() {
+    try {
+      await api('/api/elder/demo/next-pick', { method: 'POST' })
+      nav('/elder', { replace: true })
+    } catch (e) {
+      const message = e instanceof ApiError ? e.message : '바꾸지 못했어요. 다시 눌러 주세요.'
+      setError(message)
+      void speak(message, speed)
+    }
+  }
 
   const latest = useRef(0)
   function apply(s: ElderSettingsOut) {
@@ -100,6 +113,11 @@ export default function ELDER_SETTING_001() {
       </section>
       {error && <p className="elder-text" role="alert">{error}</p>}
       <p className="elder-sub">누르면 바로 바뀌어요. 가족도 가족방 설정에서 바꿀 수 있어요.</p>
+      {set?.demo && (
+        <button type="button" className="elder-btn elder-btn--secondary" onClick={() => void nextPick()}>
+          오늘 사진 다시
+        </button>
+      )}
     </main>
   )
 }

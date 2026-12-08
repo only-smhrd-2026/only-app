@@ -90,6 +90,7 @@ export type ElderHomeOut = {
     tts_speed: string | number
     input_mode: 'VOICE' | 'BUTTON'
     tts_voice: 'FEMALE' | 'MALE' // 고정 안내 mp3 도 이 목소리로 (D74)
+    demo: boolean // 12/8 시연 방 — 설정 화면에 [오늘 사진 다시]
   }
   diary_today: boolean // 11/23 오늘 어르신 일기를 올렸나 — 홈 말풍선 순서
   mood_due: boolean // 11/23 마음 체크 할 차례(= GET /elder/mood-check/due) — '내 마음' 칸 ! 표시
