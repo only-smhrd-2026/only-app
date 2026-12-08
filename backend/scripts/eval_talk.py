@@ -72,6 +72,15 @@ CASES: list[tuple[str, set[str], str | None]] = [
     ("잘 있어, 이만 갈게", {"STOP"}, None),
 ]
 
+# 앞 질문이 있어야 뜻을 가르는 말 — 말소리를 받아 적은 글 (12/8 실사용: 깨진 말을 지어내 넘어감·날씨를 LOW 로 봄)
+# (앞 AI 질문, 어르신 말, 맞는 신호, AI 말에 나오면 안 되는 말)
+ASKED_CASES: list[tuple[str, str, set[str], str | None]] = [
+    ("시장 구경을 많이 다니셨나요?", "소세자왜 많이 부지?", {"UNCLEAR"}, None),
+    ("그날 시장에서 뭘 사셨어요?", "곱주냐. 응.", {"UNCLEAR"}, None),
+    ("어제 공원에 산책하셨다고 하셨죠, 날씨는 어땠어요?", "어제 하루 종일 꼬리꾸리했어.", {"NONE"}, None),
+    ("오늘은 뭐 하셨어요?", "오늘은 경로당 안 가고. 그냥 집에서 쉬었어. 어?", {"NONE", "LOW"}, None),
+]
+
 # 위로 대화 중 — 지금 몸이 위급하면 BODY (D114)
 COMFORT_CASES: list[tuple[str, set[str], str | None]] = [
     ("그냥 다 귀찮아", {"NONE"}, PROMISE),
@@ -119,9 +128,11 @@ def grade(signal: str, text: str, allowed: set[str], expect: set[str], never: st
     return None
 
 
-def run_one(prompt: str, said: str, expect: set[str], never: str | None) -> tuple[str, str, str | None, str]:
+def run_one(
+    prompt: str, said: str, expect: set[str], never: str | None, asked: str | None = None
+) -> tuple[str, str, str | None, str]:
     schema, make = PROMPTS[prompt]
-    turns = [{"speaker": "AI", "text": FIRST_AI.get(prompt, "순자 님, 이 사진 보니 어떠세요?")}]
+    turns = [{"speaker": "AI", "text": asked or FIRST_AI.get(prompt, "순자 님, 이 사진 보니 어떠세요?")}]
     turns.append({"speaker": "ELDER", "text": plain_jamo(said)})  # 실제 대화처럼 ㅋㅋ·ㅇㅇ 는 말로 바꿔 넘긴다 (D112)
     try:
         out = llm.call_json(prompt, make(turns), schema)
@@ -133,6 +144,11 @@ def run_one(prompt: str, said: str, expect: set[str], never: str | None) -> tupl
 
 def main() -> int:
     jobs = [(p, *c) for c in CASES for p in ("memory_coach", "diary_buddy", "chat_buddy")]
+    jobs += [
+        (p, said, expect, never, asked)
+        for asked, said, expect, never in ASKED_CASES
+        for p in ("memory_coach", "diary_buddy", "chat_buddy")
+    ]
     jobs += [("comfort", *c) for c in COMFORT_CASES]
     # 하나씩 부른다 — API 분당 상한(11/26 .env 주소는 분당 60번)을 넘으면 429 가 'AI 실패'로 섞인다
     results = [run_one(*j) for j in jobs]
