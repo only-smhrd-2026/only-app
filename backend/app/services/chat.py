@@ -109,7 +109,11 @@ def data(
     now = now_kst()
     first = session.turns[0] if session.turns else {}
     earlier = earlier_of(db, room.room_id, resume_of or first.get("resume_of"))
-    turns = [{"speaker": t["speaker"], "text": plain_jamo(t["text"])} for t in session.turns]  # ㅋㅋ·ㅇㅇ → 말로 (D112)
+    turns = [  # ㅋㅋ·ㅇㅇ → 말로 (D112). 글로 쓰신 말은 typed 표시 — 자판 오타로 짐작하게 (12/8)
+        {"speaker": t["speaker"], "text": plain_jamo(t["text"])}
+        | ({"typed": True} if t.get("input_type") == "TEXT" else {})
+        for t in session.turns
+    ]
     previous = session.turns[-2] if len(session.turns) >= 2 else {}
     latest = session.turns[-1] if session.turns else {}
     return {
