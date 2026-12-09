@@ -387,3 +387,24 @@ CREATE TABLE family_asks (
     answered_at TIMESTAMPTZ
 );
 CREATE UNIQUE INDEX uq_family_asks_room_waiting ON family_asks(room_id) WHERE session_id IS NULL;
+
+-- 12/9 출시 전 점검 9번: 인덱스가 없던 외래키 18개. 방 삭제·탈퇴(마지막 가족)·일기·대화 찾기 때 표 전체를 훑지 않게.
+-- 배포 서버는 db/migrations/20261209_fk_index.sql 로 (두 번 돌려도 같음)
+CREATE INDEX IF NOT EXISTS ix_daily_picks_completed_session_id ON daily_picks(completed_session_id);
+CREATE INDEX IF NOT EXISTS ix_daily_picks_photo_id ON daily_picks(photo_id);
+CREATE INDEX IF NOT EXISTS ix_diaries_author_user_id ON diaries(author_user_id);
+CREATE INDEX IF NOT EXISTS ix_diaries_photo_id ON diaries(photo_id);
+CREATE INDEX IF NOT EXISTS ix_diaries_session_id ON diaries(session_id);
+CREATE INDEX IF NOT EXISTS ix_family_asks_session_id ON family_asks(session_id);
+CREATE INDEX IF NOT EXISTS ix_family_asks_user_id ON family_asks(user_id);
+CREATE INDEX IF NOT EXISTS ix_family_rooms_owner_user_id ON family_rooms(owner_user_id);
+CREATE INDEX IF NOT EXISTS ix_notifications_room_id ON notifications(room_id);
+CREATE INDEX IF NOT EXISTS ix_notifications_target_user_id ON notifications(target_user_id);
+CREATE INDEX IF NOT EXISTS ix_photos_uploaded_by ON photos(uploaded_by);
+CREATE INDEX IF NOT EXISTS ix_push_subscriptions_room_id ON push_subscriptions(room_id);
+CREATE INDEX IF NOT EXISTS ix_push_subscriptions_user_id ON push_subscriptions(user_id);
+CREATE INDEX IF NOT EXISTS ix_sessions_photo_id ON sessions(photo_id);
+CREATE INDEX IF NOT EXISTS ix_story_facts_session_id ON story_facts(session_id);
+CREATE INDEX IF NOT EXISTS ix_urgent_alerts_acked_by ON urgent_alerts(acked_by);
+CREATE INDEX IF NOT EXISTS ix_urgent_alerts_missed_by ON urgent_alerts(missed_by);
+CREATE INDEX IF NOT EXISTS ix_urgent_alerts_session_id ON urgent_alerts(session_id);
