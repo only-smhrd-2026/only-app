@@ -20,6 +20,7 @@ import ElderWeek, { weekDays, weekName } from '../../components/ElderWeek'
 import ElderPhoto from '../../components/ElderPhoto'
 import { Bars, Bub, Dots, ElderCoverBack, ElderStop, IC, openCover } from '../../components/ElderUi'
 import Sim from '../../components/Sim'
+import { useBackClose } from '../../hooks/useBackClose'
 import { useLive, type ElderNavState } from '../../hooks/useElderSession'
 import { useFetch } from '../../hooks/useFetch'
 import { cue, micBlockedTip, playVoice, speak, startRecording, stopSpeaking, type Recorder } from '../../lib/audio'
@@ -123,6 +124,7 @@ type ReplyStep = 'ready' | 'listen' | 'think' | 'check' | 'fail'
 /** [말로 답하기] 판: 안내를 읽은 뒤 녹음 → [다 말했어요] → STT → 한 줄 초안 → [보내기]/[다시 말할게요] · 아래 [안 보낼래요] */
 function ReplySheet({ diary, to, speed, onSent, onClose }: { diary: DiaryOut; to: string; speed: number; onSent: (text: string) => void; onClose: () => void }) {
   const live = useLive()
+  useBackClose(true, onClose) // 열려 있는 동안 폰 뒤로 키 → 소식에서 나가지 않고 답장 판만 닫기 (12/9 점검 3번)
   const [step, setStep] = useState<ReplyStep>('ready')
   const [heard, setHeard] = useState('')
   const [line, setLine] = useState('')
