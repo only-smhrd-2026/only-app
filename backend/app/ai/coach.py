@@ -682,6 +682,8 @@ def comfort(ctx: CoachContext, n: int) -> ComfortTurn:
 
     signal BODY = 위로 중 지금 몸이 위급하다는 말 — 호출자가 119 와 함께 끝낸다 (D114)."""
     data = _data(ctx, n, max_turns=COMFORT_TURNS)
+    # 글로 쓰신 표시(typed)는 빼고 보낸다 — 있으면 "그만 살고 싶어"를 몸 위급(BODY)으로 받았다 (12/9 실측 4/8→0/8)
+    data["turns"] = [{k: v for k, v in t.items() if k != "typed"} for t in data["turns"]]
     try:
         out = _call("comfort", data, ComfortTurn, ctx.room_id)
     except (llm.LlmError, NotImplementedError):
