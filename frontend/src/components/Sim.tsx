@@ -17,5 +17,17 @@ const SRC = { ask, curious, hello, joy, smile, thumbs, hot, raincoat, snow, umbr
 export type SimFace = keyof typeof SRC
 
 export default function Sim({ face, size, className }: { face: SimFace; size: number; className?: string }) {
-  return <img className={className} src={SRC[face]} width={size} height={Math.round(size * 0.914)} alt="" aria-hidden="true" draggable={false} />
+  // 그림마다 가로세로 비율이 달라(0.78~1.06) 칸(0.914)에 늘려 그리지 않고 칸 안에 맞춘다 (12/9 점검 10번)
+  return (
+    <img
+      className={className}
+      src={SRC[face]}
+      width={size}
+      height={Math.round(size * 0.914)}
+      style={{ objectFit: 'contain' }}
+      alt=""
+      aria-hidden="true"
+      draggable={false}
+    />
+  )
 }
