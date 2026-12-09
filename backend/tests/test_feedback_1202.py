@@ -60,4 +60,16 @@ def test_chat_asks_again_when_same_opening(client, monkeypatch):
     assert _say(client, sid, "시장 갔다 왔어")["ai"]["text"].startswith("시장에")
     n = len(calls)
     r = _say(client, sid, "사과 샀어")
-    assert r["ai"]["text"] == "사과를 사셨군요! 맛있었어요?" and len(calls) == n + 2  # 같은 첫마디 → 한 번 더
+    # 같은 첫마디 → 한 번 더. 앞 말이 '다녀오셨군요'라 이번 '군요'는 '네요'로 (12/9 점검 7번)
+    assert r["ai"]["text"] == "사과를 사셨네요! 맛있었어요?" and len(calls) == n + 2
+
+
+def test_gunyo_does_not_repeat():
+    """'~군요'가 이어지지 않게 (12/9 점검 7번): 앞 말에 있으면 이번 말은 전부 '네요', 없으면 두 번째부터"""
+    from app.ai.coach import vary_gunyo
+
+    prev = [{"speaker": "AI", "text": "영감님이랑 가셨군요. 뭐 드셨어요?"}, {"speaker": "ELDER", "text": "엿"}]
+    assert vary_gunyo("엿을 좋아하셨군요. 또 뭐가 있었어요?", prev) == "엿을 좋아하셨네요. 또 뭐가 있었어요?"
+    assert vary_gunyo("장터 가시는군요.", prev) == "장터 가시네요."
+    assert vary_gunyo("무릎이 불편하시군요. 바다 사진이군요.", []) == "무릎이 불편하시군요. 바다 사진이네요."
+    assert vary_gunyo("그렇군요. 어디셨어요?", []) == "그렇군요. 어디셨어요?"
