@@ -335,7 +335,10 @@ def _anthropic(
             response = client.messages.create(
                 model=settings.LLM_MODEL,
                 max_tokens=1024,  # 일기 초안(3~5문장 JSON)도 잘리지 않게. 과금은 실제로 쓴 만큼만
-                system=system,
+                # 지시문(프롬프트 .md, 약 1만 토큰)은 매번 같다 → 캐시해 두고 다시 읽는다 (12/9 점검 6번, D144).
+                # 5분 안에 같은 지시문이 오면(대화 다음 턴·다른 방) 그 부분 값이 약 1/10, 답도 빨라진다.
+                # 데이터(user)는 캐시 밖
+                system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
                 messages=[{"role": "user", "content": user}],
                 output_config={
                     "effort": "low",
@@ -354,6 +357,9 @@ def _anthropic(
             )
             raise LlmError(type(e).__name__) from e
         tokens += response.usage.input_tokens + response.usage.output_tokens
+        cached = getattr(response.usage, "cache_read_input_tokens", None) or 0
+        if cached:
+            log.info("llm cache prompt=%s read=%d", prompt_name, cached)
         if response.stop_reason == "refusal":
             log.warning("llm refusal prompt=%s attempt=%d", prompt_name, attempt)
             raise LlmRefused("refusal")

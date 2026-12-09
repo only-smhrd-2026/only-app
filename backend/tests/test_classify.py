@@ -184,7 +184,8 @@ def test_vision_request_and_own_daily_cap(monkeypatch):
     picture, data = kw["messages"][0]["content"]
     assert picture["type"] == "image" and picture["source"]["media_type"] == "image/jpeg"
     assert base64.b64decode(picture["source"]["data"]) == image and data == {"type": "text", "text": "{}"}
-    assert "# 분류 기준" in kw["system"] and "활동 목록: 김장" in kw["system"]  # taxonomy.json 한 곳의 기준
+    system = kw["system"][0]["text"]  # 지시문은 캐시 표시가 붙은 블록 하나 (D144)
+    assert "# 분류 기준" in system and "활동 목록: 김장" in system  # taxonomy.json 한 곳의 기준
     assert kw["timeout"] == CLASSIFY_SYNC_SEC
     assert "none" in kw["output_config"]["format"]["schema"]["properties"]["activity"]["enum"]
     # 분류는 대화와 따로 센다 (D71)

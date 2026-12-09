@@ -128,7 +128,7 @@ def test_family_words_go_as_json_data_not_instructions(client, claude):
     assert _ask(client, room_id, INJECTION).json() == {"question": coach.FAMILY_QUESTION}
     assert len(fake.calls) == 2  # 검증 실패 1회 재시도 (D14)
     for call in fake.calls:
-        assert INJECTION not in call["system"]
+        assert INJECTION not in call["system"][0]["text"]
         assert json.loads(call["messages"][0]["content"]) == {"text": INJECTION}
 
 
