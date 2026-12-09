@@ -257,8 +257,8 @@ function SummaryCard({ room, week }: { room: RoomOut; week: MoodWeekOut }) {
             {low ? ` · 기운 없어 보인 날 ${low}일` : ''}
           </span>
         </div>
-        {/* 번호 없이 전화 앱만 연다 — 어르신 번호는 저장하지 않는다(D57) */}
-        <a className="home-call" href="tel:" aria-label={`${who}께 전화 걸기`}>
+        {/* 어르신 번호가 있으면 바로 걸고, 없으면 전화 앱만 연다 (D142) */}
+        <a className="home-call" href={`tel:${room.elder_phone ?? ''}`} aria-label={`${who}께 전화 걸기`}>
           <FamIcon name="phone" />
         </a>
       </div>
@@ -914,7 +914,7 @@ function RoomHome({ room, me, reloadRooms }: { room: RoomOut; me: UserOut; reloa
   const anything = base.diaries.length > 0 || mems.length > 0
   return (
     <main className="fam-stack" ref={setMain}>
-      <UrgentCard roomId={room.room_id} who={`${room.elder_name} ${room.elder_honorific}`} />
+      <UrgentCard roomId={room.room_id} who={`${room.elder_name} ${room.elder_honorific}`} phone={room.elder_phone} />
       <SetupCard hon={room.elder_honorific} />
       <SummaryCard room={room} week={mood.data} />
       {anything && (

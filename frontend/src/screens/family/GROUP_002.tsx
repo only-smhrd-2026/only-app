@@ -30,11 +30,13 @@ import './GROUP_002.css'
 
 // ── 할머니 화면 설정 (목업 ⑥ 설정 판, D74). 일기 시간은 11/13 에 뺐다가 11/24 실사용 피드백으로 다시 넣음.
 // 이름·부르는 말은 아래 TEXTS(글로 고치기)
-type ElderKey = 'elder_name' | 'elder_honorific'
+type ElderKey = 'elder_name' | 'elder_honorific' | 'elder_phone'
 type SetKey = Exclude<keyof RoomSettingsIn, ElderKey>
 type SetDef = { key: SetKey; name: string; help: (hon: string) => string; opts: [value: string, label: string, px?: number][] }
 
 const hourLabel = (h: number) => (h === 0 ? '밤 12시' : h < 12 ? `오전 ${h}시` : h === 12 ? '낮 12시' : `오후 ${h - 12}시`)
+/** '01012345678' → '010-1234-5678', '0212345678' → '02-1234-5678' (D142) */
+const telLabel = (d: string) => d.replace(d.startsWith('02') ? /^(02)(\d{3,4})(\d{4})$/ : /^(\d{3})(\d{3,4})(\d{4})$/, '$1-$2-$3')
 const HOURS: SetDef['opts'] = Array.from({ length: 24 }, (_, h) => [`${String(h).padStart(2, '0')}:00`, hourLabel(h)]) // 정각만 (D44)
 const SETS: SetDef[] = [
   {
@@ -108,6 +110,8 @@ const TEXTS: Record<'nickname' | ElderKey, { name: string; max: number; help: (h
   nickname: { name: '호칭', max: 12, help: (hon) => `${hon}께서 이분을 부르는 말이에요 (예: 큰딸) · 비우면 이름으로 불러요` },
   elder_name: { name: '어르신 이름', max: 10, help: () => '위 막대와 가족 홈에 보이는 이름이에요' },
   elder_honorific: { name: '부르는 말', max: 20, help: () => 'AI 와 가족 화면이 어르신을 부르는 말이에요 (예: 할머니)' },
+  // D142 — 급한 알림의 [전화하기]가 이 번호로 바로 건다. 비우면 전화 앱만 연다
+  elder_phone: { name: '전화번호', max: 13, help: (hon) => `급한 알림이 오면 [전화하기]가 ${hon}께 바로 걸어요 · 비우면 지워요` },
 }
 
 const RELATION: Record<RelationTag, string> = { CHILD: '자녀', GRANDCHILD: '손주', OTHER: '기타' }
@@ -240,7 +244,7 @@ function RoomTab() {
   async function saveText(r: RoomOut, s: TextSheet) {
     if (busy) return
     const value = text.trim()
-    const before = s.k === 'nickname' ? (s.m.nickname ?? '') : r[s.k]
+    const before = s.k === 'nickname' ? (s.m.nickname ?? '') : (r[s.k] ?? '')
     if (value === before) return close() // 같은 값 — 보내지 않고 판만 닫는다(saveSetting 과 같음)
     setBusy(true)
     setError(undefined)
@@ -258,7 +262,7 @@ function RoomTab() {
       }
       setSheet(undefined)
       const who = s.k === 'nickname' ? `${s.m.name}님 ` : ''
-      setNote(value ? `바꿨어요 · ${who}${TEXTS[s.k].name} ${value}` : `${who}호칭을 지웠어요`)
+      setNote(value ? `바꿨어요 · ${who}${TEXTS[s.k].name} ${value}` : `${who}${TEXTS[s.k].name}${s.k === 'nickname' ? '을' : '를'} 지웠어요`)
     } catch (e) {
       setError(msgOf(e))
     }
@@ -581,10 +585,10 @@ function RoomTab() {
             onDone={(jpeg) => void elderPhoto(jpeg)}
           />
         )}
-        {(['elder_name', 'elder_honorific'] as const).map((k) => (
-          <button key={k} type="button" className="gr-setrow gr-set" disabled={!owner} onClick={() => openText({ t: 'text', k }, room[k])}>
+        {(['elder_name', 'elder_honorific', 'elder_phone'] as const).map((k) => (
+          <button key={k} type="button" className="gr-setrow gr-set" disabled={!owner} onClick={() => openText({ t: 'text', k }, room[k] ?? '')}>
             <span>{TEXTS[k].name}</span>
-            <b>{room[k]}</b>
+            <b>{k === 'elder_phone' ? (room.elder_phone ? telLabel(room.elder_phone) : '넣기') : room[k]}</b>
             {owner && <FamIcon name="chevRight" className="gr-chev" />}
           </button>
         ))}
@@ -904,13 +908,14 @@ function RoomTab() {
                   onChange={(e) => setText(e.target.value)}
                   maxLength={TEXTS[sheet.k].max}
                   aria-label={TEXTS[sheet.k].name}
-                  placeholder={`${TEXTS[sheet.k].max}자까지`}
+                  placeholder={sheet.k === 'elder_phone' ? '010-1234-5678' : `${TEXTS[sheet.k].max}자까지`}
+                  {...(sheet.k === 'elder_phone' && { type: 'tel', inputMode: 'tel', autoComplete: 'tel' })}
                 />
                 <div className="gr-cta">
                   <button
                     type="submit"
                     className="fam-btn fam-btn--primary fam-btn--block"
-                    disabled={busy || (sheet.k !== 'nickname' && !text.trim())} // 이름·부르는 말은 빈 칸 안 됨(서버 1자 이상)
+                    disabled={busy || ((sheet.k === 'elder_name' || sheet.k === 'elder_honorific') && !text.trim())} // 이름·부르는 말은 빈 칸 안 됨(서버 1자 이상)
                   >
                     {busy ? '저장하는 중…' : '저장'}
                   </button>

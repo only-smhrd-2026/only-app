@@ -323,6 +323,7 @@ function Diff({ rows }: { rows: WeeklyRow[] }) {
 
 /** 심심이의 추천 — 카드를 누르면 바로 한다(전화 앱·사진 올리기·소식 쓰기·심심이에게 맡기기) */
 function Recs({ recs, roomId, weekStart, reload }: { recs: WeeklyRec[]; roomId: number; weekStart: string; reload: () => void }) {
+  const { room } = useFamily()
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
 
@@ -345,8 +346,8 @@ function Recs({ recs, roomId, weekStart, reload }: { recs: WeeklyRec[]; roomId: 
     x.kind === 'PHOTO' ? <Link className={cls} to="/upload">{body}</Link>
       : x.kind === 'NEWS' ? <Link className={cls} to="/fdiary">{body}</Link>
         : x.kind === 'ASK' ? <button type="button" className={cls} disabled={busy} onClick={() => ask(x.question!)}>{body}</button>
-          // 번호 없이 전화 앱만 연다 (D57)
-          : <a className={cls} href="tel:">{body}</a>
+          // 어르신 번호가 있으면 바로 걸고, 없으면 전화 앱만 연다 (D142)
+          : <a className={cls} href={`tel:${room?.elder_phone ?? ''}`}>{body}</a>
   const text = (x: WeeklyRec) => (
     <span className="tx"><b>{x.title}</b><span>{x.why}</span>{x.note && <small>{x.note}</small>}</span>
   )

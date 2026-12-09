@@ -225,6 +225,8 @@ def update_settings(room_id: int, body: RoomSettingsIn, user: CurrentUser, db: D
         raise ApiError(422, "VALIDATION", "추억 시간은 정각으로 골라 주세요")
     if "tts_speed" in changed:
         changed["tts_speed"] = Decimal(changed["tts_speed"])
+    if changed.get("elder_phone") == "":  # 빈 칸으로 저장 = 번호 지우기 (D142)
+        changed["elder_phone"] = None
     for key, value in changed.items():
         setattr(room, key, value)
     db.commit()
