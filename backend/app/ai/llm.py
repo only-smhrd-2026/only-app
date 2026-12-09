@@ -15,6 +15,7 @@ import json
 import logging
 import re
 import time
+from contextvars import ContextVar
 from typing import Any, TypeVar
 
 from pydantic import BaseModel, ValidationError
@@ -26,6 +27,7 @@ from app.config import (
     LLM_FAIL_ALERT,
     LLM_FAMILY_PER_DAY,
     LLM_PER_DAY,
+    LLM_ROOM_PER_DAY,
     ROOT,
     WEEKLY_CARDS_MAX,
     settings,
@@ -33,6 +35,8 @@ from app.config import (
 from app.security import daily_allowed
 
 log = logging.getLogger("app.ai")
+# 지금 부르는 어르신 대화의 가족방 (D143) — coach._call 이 부르는 동안만 적고 되돌린다. None = 서버 전체 몫만
+ROOM: ContextVar[int | None] = ContextVar("llm_room", default=None)
 PROMPTS_DIR = ROOT / "backend" / "app" / "ai" / "prompts"
 
 # 시도당 시간 상한(초). 말하기 턴은 화면이 15초에 포기하므로 6초 × 최대 2번(검증 재시도) 안에 끝나야
@@ -108,6 +112,10 @@ def call_json(
             if prompt_name in FAMILY_PROMPTS and not daily_allowed("llm_family", LLM_FAMILY_PER_DAY):
                 log.warning("llm family share prompt=%s", prompt_name)
                 raise LlmError("가족 몫 상한")
+            room_id = ROOM.get()  # 어르신 대화면 coach._call 이 가족방을 적어 둔다 (D143)
+            if room_id is not None and not daily_allowed(f"{kind}:room{room_id}", LLM_ROOM_PER_DAY):
+                log.warning("llm room cap prompt=%s room=%s", prompt_name, room_id)
+                raise LlmError("가족방 하루 상한")
             if not daily_allowed(kind, cap):
                 log.warning("llm daily cap prompt=%s", prompt_name)
                 raise LlmError("하루 상한")  # 호출자가 고정 문장으로 이어 간다 (D14·D46)

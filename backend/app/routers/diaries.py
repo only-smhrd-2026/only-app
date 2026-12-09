@@ -533,7 +533,7 @@ def elder_reply_draft(diary_id: int, body: ElderReplyDraftIn, device: CurrentDev
         alerts.raise_alert(db, db.get(FamilyRoom, device.room_id), None, urgent)
         db.commit()
         log.info("reply urgent room=%s kind=%s", device.room_id, urgent)
-    return ElderReplyDraftOut(text=coach.elder_reply(body.transcript))
+    return ElderReplyDraftOut(text=coach.elder_reply(body.transcript, device.room_id))
 
 
 @router.post("/elder/diaries/{diary_id}/reply", response_model=DiaryOut)

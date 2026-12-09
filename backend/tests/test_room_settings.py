@@ -81,6 +81,19 @@ def test_time_validation_is_atomic(client):
     assert response.json()["diary_time"] == "20:30:00"
 
 
+def test_elder_phone_setting(client, family):
+    """어르신 전화번호 (D142): 방장만, 숫자만 남기고, 빈 칸이면 지운다. 구성원 모두 RoomOut 으로 본다"""
+    owner, _, room_id, _ = family
+    path = f"/api/rooms/{room_id}/settings"
+    assert client.patch(path, json={"elder_phone": "01012345678"}).status_code == 403
+    client.post("/api/auth/login", json={"email": owner["email"], "password": "test1234"})
+    assert client.patch(path, json={"elder_phone": "010-1234-5678"}).json()["elder_phone"] == "01012345678"
+    for invalid in ("12345", "010-1234-56789", "전화번호", "1012345678"):
+        assert client.patch(path, json={"elder_phone": invalid}).status_code == 422
+    assert client.patch(path, json={"font_size": "L"}).json()["elder_phone"] == "01012345678"  # 안 보낸 칸은 그대로
+    assert client.patch(path, json={"elder_phone": ""}).json()["elder_phone"] is None
+
+
 @pytest.mark.parametrize(
     "body", [{"font_size": "XXXL"}, {"tts_speed": "0.85"}, {"tts_voice": "CHILD"}, {"device_input_mode": "TEXT"}]
 )
