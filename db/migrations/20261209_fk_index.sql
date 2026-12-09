@@ -1,0 +1,20 @@
+-- 12/9 출시 전 점검 9번: 인덱스가 없던 외래키 18개 (schema.sql 끝과 같음). 여러 번 돌려도 같은 결과(IF NOT EXISTS).
+-- 표가 작아(12/9 서버 DB 10MB) 잠깐이면 끝난다
+CREATE INDEX IF NOT EXISTS ix_daily_picks_completed_session_id ON daily_picks(completed_session_id);
+CREATE INDEX IF NOT EXISTS ix_daily_picks_photo_id ON daily_picks(photo_id);
+CREATE INDEX IF NOT EXISTS ix_diaries_author_user_id ON diaries(author_user_id);
+CREATE INDEX IF NOT EXISTS ix_diaries_photo_id ON diaries(photo_id);
+CREATE INDEX IF NOT EXISTS ix_diaries_session_id ON diaries(session_id);
+CREATE INDEX IF NOT EXISTS ix_family_asks_session_id ON family_asks(session_id);
+CREATE INDEX IF NOT EXISTS ix_family_asks_user_id ON family_asks(user_id);
+CREATE INDEX IF NOT EXISTS ix_family_rooms_owner_user_id ON family_rooms(owner_user_id);
+CREATE INDEX IF NOT EXISTS ix_notifications_room_id ON notifications(room_id);
+CREATE INDEX IF NOT EXISTS ix_notifications_target_user_id ON notifications(target_user_id);
+CREATE INDEX IF NOT EXISTS ix_photos_uploaded_by ON photos(uploaded_by);
+CREATE INDEX IF NOT EXISTS ix_push_subscriptions_room_id ON push_subscriptions(room_id);
+CREATE INDEX IF NOT EXISTS ix_push_subscriptions_user_id ON push_subscriptions(user_id);
+CREATE INDEX IF NOT EXISTS ix_sessions_photo_id ON sessions(photo_id);
+CREATE INDEX IF NOT EXISTS ix_story_facts_session_id ON story_facts(session_id);
+CREATE INDEX IF NOT EXISTS ix_urgent_alerts_acked_by ON urgent_alerts(acked_by);
+CREATE INDEX IF NOT EXISTS ix_urgent_alerts_missed_by ON urgent_alerts(missed_by);
+CREATE INDEX IF NOT EXISTS ix_urgent_alerts_session_id ON urgent_alerts(session_id);
