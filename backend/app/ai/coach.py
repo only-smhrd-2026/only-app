@@ -296,6 +296,22 @@ def _call(prompt: str, data: dict[str, Any], schema: type, room_id: int | None) 
         llm.ROOM.reset(token)
 
 
+def vary_gunyo(text: str, turns: list[dict[str, Any]]) -> str:
+    """'~군요'가 이어지지 않게 (12/9 점검 7번, 실측 25턴 중 연달아 6번 — 프롬프트 규칙만으로는 줄지 않았다).
+    바로 앞 심심이 말에 '군요'가 있으면 이번 말의 '군요'를 전부, 없으면 두 번째부터 '네요'로
+    ('가시는군요' → '가시네요')."""
+    last = next((t["text"] for t in reversed(turns) if t["speaker"] == "AI"), "")
+    keep = 0 if "군요" in last else 1
+    parts = re.split(r"(는군요|군요)", text)
+    out, seen = [], 0
+    for p in parts:
+        if p in ("는군요", "군요"):
+            seen += 1
+            p = p if seen <= keep else "네요"
+        out.append(p)
+    return "".join(out)
+
+
 def _call_fresh(
     prompt: str, data: dict[str, Any], schema: type, turns: list[dict[str, Any]], room_id: int | None
 ) -> Any:
@@ -306,6 +322,7 @@ def _call_fresh(
             out = _call(prompt, data, schema, room_id)
         except (llm.LlmError, NotImplementedError):
             pass
+    out.text = vary_gunyo(out.text, turns)
     return out
 
 
