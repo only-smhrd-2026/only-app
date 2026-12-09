@@ -174,6 +174,21 @@ def test_typed_rule_only_when_written(monkeypatch):
     assert seen == {"chat_buddy": True, "memory_coach": False}
 
 
+def test_comfort_drops_typed_mark(monkeypatch):
+    """위로에는 글로 쓰신 표시를 보내지 않는다 — 있으면 위험한 말을 몸 위급(BODY)으로 받았다 (12/9 실측 4/8)."""
+    sent = {}
+
+    def fake(name, data, schema, **kw):
+        sent.update(data)
+        raise llm.LlmError("stop")
+
+    monkeypatch.setattr(llm, "call_json", fake)
+    turns = [{"speaker": "ELDER", "text": "이제 그만 살고 싶어", "typed": True}]
+    coach.comfort(coach.CoachContext(elder_name="김순자", elder_honorific="할머니", turns=turns), 1)
+    assert sent["turns"] == [{"speaker": "ELDER", "text": "이제 그만 살고 싶어"}]
+    assert turns[0]["typed"] is True  # 대화 기록은 그대로
+
+
 def test_chat_ai_failure_keeps_talking(client, monkeypatch):
     setup_elder(client)
     sid, _ = _start(client)
