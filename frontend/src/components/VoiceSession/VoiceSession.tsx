@@ -37,6 +37,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, ApiError } from '../../api/client'
+import { useBackClose } from '../../hooks/useBackClose'
 import type { AiOut, ChatGo, EndReason, SessionGetOut, SessionOut, SttOut, TurnIn, TurnOut, WeatherLook } from '../../api/types'
 import { cue, micBlockedTip, PROMPT, say, startRecording, stopSpeaking, type Recorder } from '../../lib/audio'
 import { clearPaused, RESUME_LEAD, savePaused } from '../../lib/pausedSession'
@@ -556,6 +557,7 @@ export default function VoiceSession(props: Props) {
     setDraft('')
     startWaiting()
   }
+  useBackClose(typing, closeTyping) // 판이 열린 채 폰 뒤로 키 → 대화에서 나가지 않고 판만 닫기 (12/9 점검 3번)
   function submitTyping(e: FormEvent) {
     e.preventDefault()
     const text = draft.trim().slice(0, MAX_TEXT)
