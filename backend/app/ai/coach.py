@@ -68,6 +68,7 @@ class CoachContext:
     likes: list[str] = field(default_factory=list)
     # 그날 첫 회상·사진첩 대화인지 (11/30, D124) — 날짜·요일은 그날 첫 대화에서만 알려 드린다 (FR-AI-003)
     first_today: bool = True
+    room_id: int | None = None  # 가족방마다 하루 AI 몫 (D143). 없으면 서버 전체 몫만
 
 
 FALLBACK_QUESTION = CoachReply(
@@ -286,12 +287,23 @@ def repeats(text: str, turns: list[dict[str, Any]]) -> bool:
     return bool(last) and _first(text) == _first(last)
 
 
-def _call_fresh(prompt: str, data: dict[str, Any], schema: type, turns: list[dict[str, Any]]) -> Any:
+def _call(prompt: str, data: dict[str, Any], schema: type, room_id: int | None) -> Any:
+    """llm.call_json + 이 가족방의 하루 몫으로 세기 (D143). 부른 뒤 방 표시를 되돌린다 — 예약 작업 스레드에 남지 않게"""
+    token = llm.ROOM.set(room_id)
+    try:
+        return llm.call_json(prompt, data, schema)
+    finally:
+        llm.ROOM.reset(token)
+
+
+def _call_fresh(
+    prompt: str, data: dict[str, Any], schema: type, turns: list[dict[str, Any]], room_id: int | None
+) -> Any:
     """AI 호출 — 바로 앞 말과 같은 첫마디면 한 번만 다시 부른다. 다시 부른 것이 실패하면 처음 답 그대로"""
-    out = llm.call_json(prompt, data, schema)
+    out = _call(prompt, data, schema, room_id)
     if repeats(out.text, turns):
         try:
-            out = llm.call_json(prompt, data, schema)
+            out = _call(prompt, data, schema, room_id)
         except (llm.LlmError, NotImplementedError):
             pass
     return out
@@ -318,7 +330,7 @@ def next_question(
     """
     try:
         data = _memory_data(ctx, turn_no, quiz=quiz, max_turns=max_turns)
-        out = _call_fresh("memory_coach", data, CoachTurn, ctx.turns)
+        out = _call_fresh("memory_coach", data, CoachTurn, ctx.turns, ctx.room_id)
     except (llm.LlmError, NotImplementedError):
         return (_quiz_reply(quiz.fallback, "", []) if quiz else memory_fallback(turn_no)), UNREAD, False
     if out.signal != "NONE" and not any(t["speaker"] == "ELDER" for t in ctx.turns):  # 어르신 말 전의 신호 → 무시
@@ -342,7 +354,8 @@ def next_question(
 def closing(ctx: CoachContext, turn_no: int, max_turns: int = MAX_TURNS) -> tuple[CoachReply, str, bool]:
     """마무리 인사와 signal·private. 마지막 답의 기운 없음·위급도 남기도록 signal 을 돌려준다 (D55)."""
     try:
-        out = llm.call_json("memory_coach", _memory_data(ctx, turn_no, closing=True, max_turns=max_turns), CoachClosing)
+        data = _memory_data(ctx, turn_no, closing=True, max_turns=max_turns)
+        out = _call("memory_coach", data, CoachClosing, ctx.room_id)
     except (llm.LlmError, NotImplementedError):
         return FALLBACK_CLOSING, UNREAD, False
     if out.signal in URGENT_CLOSINGS:
@@ -371,7 +384,7 @@ def story_question(ctx: CoachContext, fact: str, when: str, heard_on: date) -> C
         "fact": fact,
     }
     try:
-        out = llm.call_json("story_question", data, CoachTurn)
+        out = _call("story_question", data, CoachTurn, ctx.room_id)
     except (llm.LlmError, NotImplementedError):
         return None
     if question_marks(out.text) != 1 or not out.text.endswith(("?", "？")):
@@ -491,7 +504,7 @@ def diary_question(ctx: CoachContext, turn_no: int, max_turns: int = DIARY_TURNS
         # 기분 질문은 고정 문장이지만 앞 답(4번째)도 AI 가 읽는다 — 뜻 모를 말·거친 말·기운 없는 말을 놓치지 않게.
         # 모델이 쓴 말은 버리고 신호만 싣는다. AI 가 실패하면 신호 없이 기분 질문
         try:
-            out = llm.call_json("diary_buddy", data, DiaryTurn)
+            out = _call("diary_buddy", data, DiaryTurn, ctx.room_id)
         except (llm.LlmError, NotImplementedError):
             return DIARY_MOOD_QUESTION
         mood, signal = DIARY_MOOD_QUESTION.model_dump(), getattr(out, "signal", "NONE")
@@ -501,7 +514,7 @@ def diary_question(ctx: CoachContext, turn_no: int, max_turns: int = DIARY_TURNS
             mood["text"] = f"{RUDE_LEAD} {mood['text']}"
         return DiaryTurn.model_construct(**mood, signal=signal)
     try:
-        out = llm.call_json("diary_buddy", data, DiaryTurn)
+        out = _call("diary_buddy", data, DiaryTurn, ctx.room_id)
     except (llm.LlmError, NotImplementedError):
         q = DIARY_OLD_PHOTO_QUESTION if ctx.old_photo and turn_no == 1 else diary_fallback(turn_no, max_turns)
         return q.model_copy(update={"text": f"{ctx.elder_honorific}, {q.text}"}) if turn_no == 1 else q
@@ -521,7 +534,7 @@ def diary_closing(ctx: CoachContext) -> CoachReply:
     AI 가 실패하거나 질문이 섞이면 고정 문장."""
     data = _data(ctx, len(ctx.turns), closing=True, max_turns=len(ctx.turns)) | {"old_photo": ctx.old_photo}
     try:
-        out = llm.call_json("diary_buddy", data, DiaryTurn)
+        out = _call("diary_buddy", data, DiaryTurn, ctx.room_id)
     except (llm.LlmError, NotImplementedError):
         return DIARY_CLOSING
     # 마지막 답(기분)이 뜻 모를 말·거친 말이면 신호를 싣는다 — 호출자가 다시 묻거나 그 말을 일기에서 뺀다 (D112).
@@ -588,7 +601,7 @@ def diary_draft(ctx: CoachContext) -> DiaryDraft:
     picked = next((m for m in map(mood_of, reversed(answers)) if m), None)
     data = {"elder_honorific": ctx.elder_honorific, "photo": ctx.photo, "turns": turns}
     try:
-        draft = llm.call_json("diary_draft", data, DiaryDraft)
+        draft = _call("diary_draft", data, DiaryDraft, ctx.room_id)
     except (llm.LlmError, NotImplementedError):
         # LLM 이 없거나 실패: 어르신 말을 그대로 이어 붙인다(말씀에 없는 내용 없음). 사물을 모르니 그림 없음(D75).
         # 본문은 화면에 보이고 소리로 읽히므로 금지어가 든 답은 뺀다 (NFR-DE-003, confirm_question 과 같은 규칙).
@@ -653,7 +666,7 @@ def comfort(ctx: CoachContext, n: int) -> ComfortTurn:
     signal BODY = 위로 중 지금 몸이 위급하다는 말 — 호출자가 119 와 함께 끝낸다 (D114)."""
     data = _data(ctx, n, max_turns=COMFORT_TURNS)
     try:
-        out = llm.call_json("comfort", data, ComfortTurn)
+        out = _call("comfort", data, ComfortTurn, ctx.room_id)
     except (llm.LlmError, NotImplementedError):
         return ComfortTurn(text=COMFORT_LINES[(n - 1) % len(COMFORT_LINES)], suggestions=[], question_type="NONE")
     return out.model_copy(update={"suggestions": out.suggestions[:2], "question_type": "NONE"})
@@ -686,14 +699,14 @@ CHAT_UNCLEAR = _chat(f"{UNCLEAR_LEAD} 다시 한 번 말씀해 주시겠어요?"
 CHAT_RUDE_CLOSING = _chat(RUDE_CLOSING.text, "hello", "CLOSING")  # 잡담에서 거친 말 RUDE_END 번째 (D112)
 
 
-def chat_reply(data: dict[str, Any]) -> tuple[CoachReply, str, bool]:
+def chat_reply(data: dict[str, Any], room_id: int | None = None) -> tuple[CoachReply, str, bool]:
     """잡담 한 마디와 signal(NONE|LOW|RISK|BODY|STOP)·private. data = services/chat.data.
 
     위급(RISK 마음·BODY 몸)은 회상과 같은 코드 문장 — 호출자가 위로를 잇거나(RISK) 119 와 함께 끝낸다(BODY).
     STOP·closing 이면 그 말은 마무리 인사(질문 없음). AI 가 실패하면 고정 문장과 UNREAD (D14).
     """
     try:
-        out = _call_fresh("chat_buddy", data, ChatTurn, data["turns"])
+        out = _call_fresh("chat_buddy", data, ChatTurn, data["turns"], room_id)
     except (llm.LlmError, NotImplementedError):
         if data.get("care_opening") and not data["turns"]:
             return CHAT_OPEN_FALLBACK, UNREAD, False
@@ -717,10 +730,10 @@ def chat_reply(data: dict[str, Any]) -> tuple[CoachReply, str, bool]:
     return reply, signal, out.private
 
 
-def elder_reply(transcript: str) -> str:
+def elder_reply(transcript: str, room_id: int | None = None) -> str:
     """어르신이 가족 일기에 말로 하신 답 → 어르신 말투 한 줄 40자 (11/23). 실패하면 하신 말 앞 40자(금지어는 뺀다)."""
     try:
-        return llm.call_json("elder_reply", {"said": transcript}, ElderReply).text
+        return _call("elder_reply", {"said": transcript}, ElderReply, room_id).text
     except (llm.LlmError, NotImplementedError):
         said = " ".join(transcript.split())
         for word in BANNED_WORDS:

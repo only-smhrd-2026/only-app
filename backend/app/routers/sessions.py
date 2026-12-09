@@ -114,6 +114,7 @@ def coach_context(db, room: FamilyRoom, session: TalkSession) -> coach.CoachCont
     """코치에 넘길 데이터 (호칭·사진 설명·지금까지의 턴). routers/diaries.py 도 쓴다."""
     photo = db.get(Photo, session.photo_id) if session.photo_id else None
     return coach.CoachContext(
+        room_id=room.room_id,
         elder_name=room.elder_name,
         elder_honorific=room.elder_honorific,
         photo=(
@@ -327,7 +328,7 @@ def _ask(
             care_opening=care.fact(care_plan) if care_plan else None,
             activity=activity,
         )
-        reply, signal, private = coach.chat_reply(data)
+        reply, signal, private = coach.chat_reply(data, room.room_id)
     elif session.kind == "DIARY":
         if end is None:
             reply = coach.diary_question(ctx, turn_no, limit)
