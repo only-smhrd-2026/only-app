@@ -29,6 +29,7 @@ class RoomOut(BaseModel):
     tts_speed: Decimal
     tts_voice: str  # FEMALE | MALE — 어르신께 들려 드리는 목소리 (D74)
     weather_region: str | None = None  # 어르신 동네 '전남 영광군'·'서울' — 심심이 날씨 (D106·D111). None = 안 정함
+    elder_phone: str | None = None  # 어르신 전화번호 숫자만 (D142). None = [전화하기]가 전화 앱만 연다
     device_input_mode: str  # VOICE | BUTTON — 가족방 설정 화면(GROUP_003)이 지금 값을 보여 준다
     status: str
     elder_photo_key: str | None = Field(default=None, exclude=True)
@@ -140,6 +141,17 @@ class RoomSettingsIn(BaseModel):
     device_input_mode: Literal["VOICE", "BUTTON"] | None = None
     elder_name: str | None = Field(default=None, min_length=1, max_length=10)
     elder_honorific: str | None = Field(default=None, min_length=1, max_length=20)
+    elder_phone: str | None = None  # '010-1234-5678'도 받아 숫자만 남긴다. "" = 지우기 (D142)
+
+    @field_validator("elder_phone")
+    @classmethod
+    def phone_digits(cls, value):
+        if value is None:
+            return value
+        digits = "".join(c for c in value if c.isdigit())
+        if value.strip() and not (9 <= len(digits) <= 11 and digits.startswith("0")):
+            raise ValueError("전화번호를 0으로 시작하는 9~11자리 숫자로 넣어 주세요")
+        return digits
 
     @field_validator("weather_region")
     @classmethod

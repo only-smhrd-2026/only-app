@@ -1,6 +1,6 @@
 /**
  * 가족 홈 긴급 카드 (D55 마음 위급 + 11/19 몸 위급, 11/23 시안 f-home-urgent) — 위급 알림이 오면 가족 홈 맨 위에 보인다.
- * 행동 요령(연분홍 상자) → [○○께 전화하기](tel: 만 — 번호는 저장하지 않는다 D57) → 109·119 → [연락한 뒤 알려 주기].
+ * 행동 요령(연분홍 상자) → [○○께 전화하기](가족방 설정의 어르신 번호로 바로, 없으면 전화 앱만 — D142) → 109·119 → [연락한 뒤 알려 주기].
  * 알려 주기 판: [통화했어요] = 다른 가족에게 '○○님이 연락했어요'(ack) · [안 받으세요 · 다른 가족에게 알리기] = 다른 가족에게
  * 전화해 달라고 알림(missed, 카드는 그대로 남음) · [아직이에요] = 판만 닫음.
  * 30분 동안 아무도 연락 안 하면 서버가 한 번 더 알리고, 하루가 지나면 카드를 내린다 (backend/app/services/alerts.py).
@@ -36,7 +36,7 @@ function wa(w: string) {
 }
 const clock = (iso: string) => new Date(iso).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })
 
-export default function UrgentCard({ roomId, who }: { roomId: number; who: string }) {
+export default function UrgentCard({ roomId, who, phone }: { roomId: number; who: string; phone: string | null }) {
   const { data, reload } = useFetch<AlertOut | null>(`/api/rooms/${roomId}/alert`)
   const [sheet, setSheet] = useState(false)
   useBackClose(sheet, () => setSheet(false))
@@ -87,8 +87,8 @@ export default function UrgentCard({ roomId, who }: { roomId: number; who: strin
           <li key={line}>{line}</li>
         ))}
       </ul>
-      {/* 번호 없이 전화 앱만 연다 — 어르신 번호는 저장하지 않는다(D57) */}
-      <a className="fam-btn fam-btn--primary" href="tel:">
+      {/* 어르신 번호가 있으면 바로 걸고, 없으면 전화 앱만 연다 (D142) */}
+      <a className="fam-btn fam-btn--primary" href={`tel:${phone ?? ''}`}>
         <FamIcon name="phone" />
         {who}께 전화하기
       </a>
