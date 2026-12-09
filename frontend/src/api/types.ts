@@ -20,6 +20,7 @@ export type RoomOut = {
   tts_speed: string | number
   tts_voice: 'FEMALE' | 'MALE' // 어르신께 들려 드리는 목소리 (D74)
   weather_region: string | null // 어르신 동네 '서울'·'전남 영광군' — 심심이 날씨 (D106·D111). null = 안 정함
+  elder_phone: string | null // 어르신 전화번호 숫자만 (D142). null = [전화하기]가 전화 앱만 연다
   device_input_mode: 'VOICE' | 'BUTTON'
   status: string
   elder_photo_url: string | null // 어르신 얼굴 사진 (11/27, 방장이 넣음). null = 이름 첫 글자 동그라미
@@ -45,6 +46,7 @@ export type RoomSettingsIn = {
   device_input_mode?: 'VOICE' | 'BUTTON'
   elder_name?: string // 1~10자
   elder_honorific?: string // 부르는 말 1~20자 (빈 칸은 서버가 거절)
+  elder_phone?: string // 0으로 시작하는 9~11자리(하이픈 괜찮음). "" = 지우기 (D142)
 }
 
 export type RelationTag = 'CHILD' | 'GRANDCHILD' | 'OTHER'
