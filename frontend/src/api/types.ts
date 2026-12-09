@@ -297,6 +297,7 @@ export type AlertOut = {
   missed_at: string | null // 11/23 '안 받으세요' — POST /api/rooms/{id}/alerts/{alert_id}/missed → AlertOut
   missed_by_name: string | null
   from_check?: boolean // 12/3 마음 체크 9번에서 온 알림 — 무엇을 답하셨는지는 없음
+  talk_too?: boolean // 12/9 그 뒤 대화에서도 위급한 말씀 (무슨 말인지는 없음)
 }
 export type SessionGetOut = {
   session_id: string

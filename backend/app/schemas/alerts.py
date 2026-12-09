@@ -16,3 +16,4 @@ class AlertOut(BaseModel):
     missed_at: datetime | None = None  # 11/23 가족이 전화했는데 '안 받으세요'를 누른 시각 (마지막으로 누른 것)
     missed_by_name: str | None = None
     from_check: bool = False  # 12/3 마음 체크 9번에서 온 알림 — 카드 문장이 다르다(무엇을 답하셨는지는 없음)
+    talk_too: bool = False  # 12/9 마음 체크 알림 뒤 대화에서도 위급한 말씀 — 카드에 한 줄 더 (무슨 말인지는 없음)

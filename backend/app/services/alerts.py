@@ -12,11 +12,11 @@ from __future__ import annotations
 import uuid
 from datetime import timedelta
 
-from sqlalchemy import select, update
+from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session
 
 from app.config import TZ, URGENT_REMIND_MIN, URGENT_SHOW_HOURS, now_kst
-from app.models import FamilyRoom, MoodCheck, UrgentAlert
+from app.models import FamilyRoom, MoodCheck, TalkSession, UrgentAlert
 from app.routers.devices import notify_family
 
 # (알림 제목, 본문) — {who} = '이름 호칭'
@@ -84,6 +84,23 @@ def from_check(db: Session, alert: UrgentAlert) -> bool:
         )
     )
     return bool(answers) and len(answers) > 8 and answers[8] > 0
+
+
+def talk_after(db: Session, alert: UrgentAlert) -> bool:
+    """마음 체크 알림 뒤에 대화에서도 위급한 말씀을 하셨는지 (12/9 점검 8번). 그 대화는 raise_alert 가 같은 종류라
+    새 알림을 만들지 않아(알림 뒤덮기 막기) 카드가 '마음 체크에서…'로만 보였다. 무슨 말씀인지는 전하지 않는다"""
+    return (
+        db.scalar(
+            select(TalkSession.session_id)
+            .where(
+                TalkSession.room_id == alert.room_id,
+                TalkSession.emotion_flag == "RISK",
+                or_(TalkSession.started_at >= alert.created_at, TalkSession.ended_at >= alert.created_at),
+            )
+            .limit(1)
+        )
+        is not None
+    )
 
 
 def latest(db: Session, room_id: int) -> UrgentAlert | None:

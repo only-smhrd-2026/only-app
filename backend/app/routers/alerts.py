@@ -28,7 +28,8 @@ def _out(db, alert: UrgentAlert, user_id: int) -> AlertOut:
         acked_by_me=alert.acked_by == user_id,
         missed_at=alert.missed_at,
         missed_by_name=names.get(alert.missed_by),
-        from_check=alerts.from_check(db, alert),
+        from_check=(check := alerts.from_check(db, alert)),
+        talk_too=check and alerts.talk_after(db, alert),
     )
 
 

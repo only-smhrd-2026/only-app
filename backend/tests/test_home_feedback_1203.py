@@ -49,3 +49,23 @@ def test_diary_buddy_gets_time_of_day(monkeypatch):
     ctx = coach.CoachContext(elder_name="김", elder_honorific="할머니", photo=None)
     coach.diary_question(ctx, 2)
     assert seen["time_of_day"] == "아침"
+
+
+def test_risk_talk_after_check_alert_shows_on_the_card(client):
+    """12/9 점검 8번: 마음 체크 알림이 열린 채 대화에서도 위급한 말 → 새 알림은 없고(뒤덮기 막기) 카드에 한 줄 더"""
+    import uuid
+
+    from app.models import TalkSession, UrgentAlert
+
+    room_id = setup_elder(client)["room_id"]
+    client.post("/api/elder/mood-check", json={"kind": "PHQ9", "answers": [0] * 8 + [1]})
+    assert client.get(f"/api/rooms/{room_id}/alert").json()["talk_too"] is False
+    with SessionLocal() as db:
+        db.add(
+            TalkSession(session_id=uuid.uuid4(), room_id=room_id, kind="CHAT", input_mode="VOICE", emotion_flag="RISK")
+        )
+        db.commit()
+    alert = client.get(f"/api/rooms/{room_id}/alert").json()
+    assert alert["from_check"] is True and alert["talk_too"] is True
+    with SessionLocal() as db:
+        assert len(db.scalars(select(UrgentAlert).where(UrgentAlert.room_id == room_id)).all()) == 1
