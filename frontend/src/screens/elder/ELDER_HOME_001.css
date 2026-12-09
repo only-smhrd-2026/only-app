@@ -24,7 +24,8 @@
 .ehome-gear:focus-visible { outline: 3px solid var(--elder-fg); outline-offset: 3px; }
 /* 심심이(왼쪽, 누르면 수다) + 말풍선(오른쪽, 꼬리는 심심이 쪽). 남는 높이는 6칸이 가져가고 이 줄은 아래로 붙는다 */
 .ehome-say { flex: none; margin-top: auto; display: flex; align-items: center; gap: 10px; }
-.ehome-simbtn { flex: none; width: 116px; padding: 0; border: 0; border-radius: 28px; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+/* 폭 360px 폰(갤럭시 S23·A)에서 글자 '아주 크게'면 말풍선 끝 줄 + 소리 점이 3px 넘쳐 5줄이 되고 잘렸다 → 좁은 폰에서만 심심이를 조금 작게 (12/9 점검 4번) */
+.ehome-simbtn { flex: none; width: min(116px, 29vw); padding: 0; border: 0; border-radius: 28px; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .ehome-simbtn .elder-sim { display: block; width: 100%; height: auto; transition: transform .12s ease; animation: ehome-hop .9s ease-out .4s 1; }
 .ehome-simbtn:active .elder-sim { transform: scale(.96); }
 @keyframes ehome-hop { 0%, 100% { translate: 0 0; } 25% { translate: 0 -14px; } 50% { translate: 0 0; } 70% { translate: 0 -7px; } }
