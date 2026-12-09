@@ -25,7 +25,7 @@ def claude(monkeypatch):
 def assert_json_data(calls):
     assert calls
     for call in calls:
-        assert INJECTION not in call["system"]
+        assert INJECTION not in call["system"][0]["text"]
         content = call["messages"][0]["content"]
         if isinstance(content, list):
             content = next(item["text"] for item in content if item["type"] == "text")
@@ -68,7 +68,7 @@ def test_photo_notes_injection_is_data_and_bad_scene_is_discarded(client, claude
     assert len(fake.calls) == 1
     # 분류 v2는 사진만 본다. 가족 메모는 아예 전달하지 않아 지시가 될 수 없다.
     for call in fake.calls:
-        assert INJECTION not in call["system"]
+        assert INJECTION not in call["system"][0]["text"]
         content = call["messages"][0]["content"]
         assert INJECTION not in json.dumps(content, ensure_ascii=False)
         assert json.loads(next(item["text"] for item in content if item["type"] == "text")) == {}
