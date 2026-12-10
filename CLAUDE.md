@@ -1,7 +1,7 @@
 # CLAUDE.md — AI 코딩 도우미에게 주는 팀 ONLy 규칙
 
 Claude Code 는 이 파일을 자동으로 읽는다. 다른 AI(ChatGPT·Cursor 등)를 쓰면 첫 메시지에 이 파일 전체를 붙여 넣는다.
-사람용 안내는 `README.md`, 기술 결정은 `docs/DECISIONS.md`(D번호), 구조는 `docs/ARCHITECTURE.md`.
+서비스 소개는 `README.md`, 팀 협업 가이드는 `docs/CONTRIBUTING.md`, 기술 결정은 `docs/DECISIONS.md`(D번호), 구조는 `docs/ARCHITECTURE.md`.
 
 ## 0. 누구를 돕는가
 
@@ -24,7 +24,7 @@ Claude Code 는 이 파일을 자동으로 읽는다. 다른 AI(ChatGPT·Cursor 
 
 ## 2. 폴더와 담당
 
-- 누가 어느 폴더를 맡는지는 `README.md` **3절 표**가 기준이다. 고치기 전에 그 표에서 사용자 담당인지 확인한다.
+- 누가 어느 폴더를 맡는지는 `docs/CONTRIBUTING.md` **3절 표**가 기준이다. 고치기 전에 그 표에서 사용자 담당인지 확인한다.
 - 바뀌지 않는 것: `db/schema.sql` 은 천주웅·홍진성만. `backend/app/ai/`·`frontend/src/components/VoiceSession/` 은 홍진성 담당이고, 이것들과 `schema.sql` 을 고친 PR 은 홍진성이 리뷰한다. API 응답 모양을 바꾼 PR 은 김승희(화면)를 리뷰어로.
 - 화면 파일 이름 = 화면설계서 화면 ID (예 `frontend/src/screens/elder/ELDER_HOME_001.tsx`), 경로 표는 `frontend/src/App.tsx` 한 곳.
 
@@ -77,7 +77,7 @@ PR 을 올리기 전에 위 테스트·빌드가 통과하고 **브라우저에�
 - 기술 결정을 바꾸면 `docs/DECISIONS.md` 에 D번호로 한 줄(이유·대안·트레이드오프).
 
 ## 8. 안드로이드 실기기 테스트 (갤럭시 S23+, USB-C)
-(홍진성 맥 기준. Windows 는 README ⑦ 폰(갤럭시)에서 테스트)
+(홍진성 맥 기준. Windows 는 docs/CONTRIBUTING.md ⑦ 폰(갤럭시)에서 테스트)
 - 하루한장은 Android PWA라서 실기기 테스트는 USB로 연결한 갤럭시 S23+의 크롬에서 한다.
 - adb는 `~/platform-tools`에 Google 공식 zip(platform-tools-latest-darwin.zip)으로 설치했고 ~/.zshrc PATH에 등록돼 있다. Homebrew cask(android-platform-tools)로 다시 설치하지 말 것: cask 다운로드가 404로 실패한 적이 있고, 중복 설치하면 adb 서버 버전 충돌이 난다.
 - 화면 미러링: `scrcpy --stay-awake`, 시연 녹화: `scrcpy --record demo.mp4`
