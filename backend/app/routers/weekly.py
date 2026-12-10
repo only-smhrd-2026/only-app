@@ -53,6 +53,7 @@ def get_weekly(room_id: int, user: CurrentUser, db: DB, week_start: date | None 
         notes=row.notes,
         changes=changes(db, row),
         report=weekly_report.build(db, row, latest=next_week is None),
+        new_answers=weekly_report.new_answers(db, room_id, user.user_id, row.week_start) if next_week is None else [],
     )
 
 

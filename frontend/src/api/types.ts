@@ -127,8 +127,20 @@ export type WeeklyCard = {
   session_id: string
   source_turns: number[]
 }
+// 12/10 주간 이야기 맨 위 '답이 왔어요' — 내가 아직 확인 안 한 여쭤보기 답. 확인 = notification_id 읽음(가족마다)
+// answer null = 비밀 부탁·거친 말·위급이라 글을 안 전함, urgent = 그중 위급
+export type WeeklyAnswer = {
+  notification_id: number
+  who: string
+  mine: boolean
+  question: string
+  answer: string | null
+  urgent: boolean
+  date: string
+}
 export type WeeklyOut = {
   week_start: string // 그 주 월요일 'YYYY-MM-DD'
+  new_answers: WeeklyAnswer[] // 가장 최근 주만, 없으면 []
   prev_week_start: string | null // 지난 주 이야기가 있으면 그 주 월요일 — ‹ 로 ?week_start= (목업 ⑤)
   next_week_start: string | null // 다음 주 이야기가 있으면 그 주 월요일 — ›
   memory_days: number // 회상 대화에서 말씀하신 날 수 (0~7)

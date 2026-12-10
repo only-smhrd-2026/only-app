@@ -465,6 +465,41 @@ def _waiting(db, room_id: int, names: dict[int, str]) -> dict[str, str] | None:
     return {"question": ask.question, "who": names.get(ask.user_id, "가족")} if ask else None
 
 
+def new_answers(db, room_id: int, user_id: int, week: date) -> list[dict[str, Any]]:
+    """가장 최근 주 맨 위 '답이 왔어요' 카드 (12/10) — 이 가족이 아직 확인 안 한 여쭤보기 답, 새것 먼저.
+
+    확인 = 그 답 알림(ASK_ANSWERED, link_id = ask_id)의 읽음이라 가족마다 따로 닫힌다. 그 주 창 시작부터 지금까지.
+    답 글이 없을 때(비밀 부탁·거친 말·위급) urgent = 그 대화에 위급이 있었는지 — 화면이 '급한 알림을 확인해 주세요'.
+    """
+    start, _ = bounds(week)
+    rows = db.execute(
+        select(FamilyAsk, Notification.notification_id, TalkSession)
+        .join(Notification, (Notification.link_id == FamilyAsk.ask_id) & (Notification.kind == "ASK_ANSWERED"))
+        .join(TalkSession, TalkSession.session_id == FamilyAsk.session_id)
+        .where(
+            FamilyAsk.room_id == room_id,
+            FamilyAsk.answered_at >= start,
+            Notification.room_id == room_id,
+            Notification.target_user_id == user_id,
+            Notification.read_at.is_(None),
+        )
+        .order_by(FamilyAsk.answered_at.desc())
+    ).all()
+    names = _member_names(db, room_id) if rows else {}
+    return [
+        {
+            "notification_id": nid,
+            "who": names.get(ask.user_id, "가족"),
+            "mine": ask.user_id == user_id,
+            "question": ask.question,
+            "answer": ask.answer,
+            "urgent": ask.answer is None and (s.emotion_flag == "RISK" or any(t.get("urgent") for t in s.turns or [])),
+            "date": ask.answered_at.astimezone(TZ).date().isoformat(),
+        }
+        for ask, nid, s in rows
+    ]
+
+
 def activities(db, room_id: int, week: date) -> list[tuple[datetime, str, str]]:
     """제안, 선택, 실제 참여를 기존 안부 행과 연결된 대화 턴으로 확인한다."""
     start, end = bounds(week)

@@ -31,6 +31,8 @@ class WeeklyOut(BaseModel):
     changes: list[WeeklyChange]  # 지난 주들과 견준 변화·그 주 알림 이력. 자료가 모자란 줄은 없다 — 다 없으면 []
     # 주간 이야기 A안 (D123) — 신호·결론 한 줄·한 일·칸 5개. 모양은 services/weekly_report.build, 화면 짝은 api/types.ts
     report: dict
+    # 12/10 맨 위 '답이 왔어요' 카드 — 이 가족이 아직 확인 안 한 여쭤보기 답 (가장 최근 주만, weekly_report.new_answers)
+    new_answers: list[dict] = []
 
 
 class AskIn(BaseModel):

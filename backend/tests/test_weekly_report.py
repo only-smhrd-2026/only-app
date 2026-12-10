@@ -220,6 +220,52 @@ def test_asked_in_next_talk_and_answer_goes_to_family(client):
         assert "ask_id" not in db.get(TalkSession, uuid.UUID(sid2)).turns[0]
 
 
+def test_answer_card_until_each_family_checks_and_row_stays(client):
+    """12/10 — 주간 이야기 기간이 끝난 뒤 온 답도 맨 위 카드·'심심이가 할 일' 줄에 보이고, 카드는 가족마다 닫힌다."""
+    from tests.conftest import add_photos, connect_device
+    from tests.test_reactions import _join
+
+    owner = signup(client)
+    room_id = make_room(client)["room_id"]
+    add_photos(room_id)
+    connect_device(client, room_id)
+    ctx = {"room_id": room_id, "pick": client.get("/api/elder/home").json()["today_pick"]}
+    _join(client, room_id)  # 이제 손주로 로그인
+    week = _ready_week(room_id)
+    made = client.post(f"/api/rooms/{room_id}/weekly/asks", json={"week_start": week, "question": "감은 잘 말랐어요?"})
+    assert made.status_code == 201, made.text
+    with SessionLocal() as db:  # 가장 최근 주간 이야기가 지난주 — 답은 그 기간이 끝난 뒤에 온다
+        row = db.scalar(select(WeeklySummary).where(WeeklySummary.room_id == room_id))
+        row.week_start -= timedelta(weeks=1)
+        db.commit()
+    sid = _start(client, ctx)
+    _say(client, sid, "응 잘 말랐어")
+
+    def weekly_now():
+        body = client.get(f"/api/rooms/{room_id}/weekly").json()
+        rows = [r for r in body["report"]["results"] if r["text"] == "‘감은 잘 말랐어요?’ 여쭤보기"]
+        return body["new_answers"], rows
+
+    cards, rows = weekly_now()
+    assert [(c["question"], c["answer"], c["mine"], c["urgent"]) for c in cards] == [
+        ("감은 잘 말랐어요?", "응 잘 말랐어", True, False)
+    ]
+    assert rows and rows[0]["after"] == "“응 잘 말랐어”"
+    assert client.post(f"/api/notifications/{cards[0]['notification_id']}/read").status_code in (200, 204)
+    cards, rows = weekly_now()
+    assert cards == [] and rows  # 닫아도 아래 줄은 남는다
+
+    assert client.post("/api/auth/login", json={"email": owner["email"], "password": "test1234"}).status_code == 200
+    cards, _ = weekly_now()
+    assert [(c["who"], c["mine"]) for c in cards] == [("손주", False)]  # 방장은 아직 안 닫았다
+    with SessionLocal() as db:  # 위급이라 답 글을 안 적은 경우 — 화면이 '급한 알림을 확인해 주세요'
+        db.scalar(select(FamilyAsk).where(FamilyAsk.room_id == room_id)).answer = None
+        db.get(TalkSession, uuid.UUID(sid)).emotion_flag = "RISK"
+        db.commit()
+    cards, _ = weekly_now()
+    assert (cards[0]["answer"], cards[0]["urgent"]) == (None, True)
+
+
 # ---------------------------------------------------------------- 12/3 편지형 맨 위 (D138)
 def _letter(room_id, level="care", headline="결론", latest=True):
     with SessionLocal() as db:

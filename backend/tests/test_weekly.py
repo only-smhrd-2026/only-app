@@ -204,6 +204,7 @@ def test_get_latest_specific_and_permissions(client):
         "notes",
         "changes",
         "report",
+        "new_answers",  # 12/10 맨 위 '답이 왔어요'
     }
     assert (response.json()["prev_week_start"], response.json()["next_week_start"]) == ("2026-11-02", None)
     older = client.get(path + "?week_start=2026-11-02").json()

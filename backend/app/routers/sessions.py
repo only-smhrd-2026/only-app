@@ -521,7 +521,8 @@ def _answer_family(db, session: TalkSession, ask_id: int, said: str, keep: bool)
     ask.answer = " ".join(said.split())[:120] if keep else None
     room = db.get(FamilyRoom, session.room_id)
     title = f"{room.elder_honorific}께서 부탁하신 질문에 답하셨어요"  # 잠금 화면에 보여 이름은 넣지 않는다 (D94)
-    notify_family(db, room.room_id, "ASK_ANSWERED", title, ask.answer, "WEEKLY_001")
+    # link_id = ask_id — 주간 이야기 맨 위 답 카드가 이 알림의 읽음으로 가족마다 닫힌다 (12/10)
+    notify_family(db, room.room_id, "ASK_ANSWERED", title, ask.answer, "WEEKLY_001", link_id=ask.ask_id)
     log.info("family ask answered room=%s ask=%s kept=%s", room.room_id, ask_id, keep)
 
 
