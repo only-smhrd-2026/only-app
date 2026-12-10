@@ -10,7 +10,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../../api/client'
-import type { WeeklyChatOut, WeeklyOut, WeeklyRec, WeeklyRow } from '../../api/types'
+import type { WeeklyAnswer, WeeklyChatOut, WeeklyOut, WeeklyRec, WeeklyRow } from '../../api/types'
 import FamIcon from '../../components/FamIcon'
 import Sim from '../../components/Sim'
 import { useFamily } from '../../hooks/useFamily'
@@ -87,6 +87,12 @@ function Week({ data, roomId, onWeek, reload }: { data: WeeklyOut; roomId: numbe
   const hon = room?.elder_honorific ?? '어르신'
   const [chat, setChat] = useState(false)
   const [lines, setLines] = useState<Line[]>([]) // 묻기 창을 닫았다 열어도 이 주를 보는 동안은 남는다
+  const [toast, setToast] = useState(false) // 답 카드를 닫은 뒤 잠깐 (12/10)
+  useEffect(() => {
+    if (!toast) return
+    const t = setTimeout(() => setToast(false), 2500)
+    return () => clearTimeout(t)
+  }, [toast])
   const start = new Date(data.week_start + 'T00:00:00')
   const end = new Date(start)
   end.setDate(start.getDate() + 6)
@@ -107,6 +113,9 @@ function Week({ data, roomId, onWeek, reload }: { data: WeeklyOut; roomId: numbe
         <button type="button" className="fam-icon-btn" aria-label="다음 주" disabled={data.next_week_start === null}
           onClick={() => data.next_week_start && onWeek(data.next_week_start)}><FamIcon name="chevRight" /></button>
       </nav>
+
+      {latest && data.new_answers.length > 0 && <Answers items={data.new_answers} hon={hon} reload={reload} onDone={() => setToast(true)} />}
+      {toast && <p className="wk-toast" role="status">답은 아래 ‘심심이가 할 일’에서 다시 볼 수 있어요</p>}
 
       {/* 12/3 편지형 (시안 설계자료/목업_1203_주간이야기): 대표 사진 + 신호 한 줄 + 하신 이야기. 숫자는 맨 아래 */}
       <section className={`fam-card wk-letter ${r.level}`}>
@@ -286,6 +295,38 @@ function show(v: number | string | null, unit: string): string {
 }
 
 /** 평소와 달라요 (12/3) — 다른 줄만 문장으로 + 6주 작은 막대. 12줄 전부는 '전체 12개 보기' 안 */
+/** 12/10 맨 위 '답이 왔어요' (시안 설계자료/목업_1210_여쭤보기답) — 내가 아직 확인 안 한 여쭤보기 답.
+ *  [확인했어요] = 그 답 알림들을 읽음으로 → 나한테서만 사라진다. 답 줄은 아래 '심심이가 할 일'에 남는다 */
+function Answers({ items, hon, reload, onDone }: { items: WeeklyAnswer[]; hon: string; reload: () => void; onDone: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const day = new Date(items[0].date + 'T00:00:00').toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' })
+  async function check() {
+    setBusy(true)
+    setErr('')
+    const done = await Promise.allSettled(items.map((a) => api('/api/notifications/' + a.notification_id + '/read', { method: 'POST' })))
+    setBusy(false)
+    if (done.some((d) => d.status === 'rejected')) setErr('확인하지 못했어요. 다시 눌러 주세요.')
+    else onDone()
+    reload()
+  }
+  return (
+    <section className="fam-card wk-ans" aria-label={`${hon} 답`}>
+      <h2>{hon} 답이 왔어요<small>{day}</small></h2>
+      {items.map((a) => (
+        <div key={a.notification_id} className="wk-qa">
+          <small>{a.mine ? '내가 부탁한 질문' : `${a.who}님이 부탁한 질문`}</small>
+          <q>{a.question}</q>
+          {a.answer ? <b>“{a.answer}”</b>
+            : <p>{a.urgent ? '답을 들었어요. 급한 알림을 확인해 주세요.' : '답을 들었어요. 내용은 전하지 않아요.'}</p>}
+        </div>
+      ))}
+      {err && <p className="wk-ans-err" role="alert">{err}</p>}
+      <button type="button" disabled={busy} onClick={check}>확인했어요</button>
+    </section>
+  )
+}
+
 function Diff({ rows }: { rows: WeeklyRow[] }) {
   const [all, setAll] = useState(false)
   const moved = rows.filter((x) => x.state !== 'same')

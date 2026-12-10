@@ -32,6 +32,7 @@ from app.config import (
     WEEKLY_RECS,
     WEEKLY_STOP_GAP,
     WEEKLY_TALK_SHORT,
+    now_kst,
     today_kst,
 )
 from app.models import (
@@ -486,9 +487,19 @@ def _recs(
 
 
 def _results(
-    db, room_id: int, week: date, metrics: dict, plan: list[dict], recs: list[dict], names: dict[int, str]
+    db,
+    room_id: int,
+    week: date,
+    metrics: dict,
+    plan: list[dict],
+    recs: list[dict],
+    names: dict[int, str],
+    latest: bool = False,
 ) -> list[dict]:
-    """지난주에 한 일 — 지난주 plan·recs 중 이번 주에 확인되는 것만 + 이번 주에 답을 들은 여쭤보기."""
+    """지난주에 한 일 — 지난주 plan·recs 중 이번 주에 확인되는 것만 + 이번 주에 답을 들은 여쭤보기.
+
+    가장 최근 주면 여쭤보기 답은 지금까지 — 주간 이야기를 보고 부탁한 질문은 다음 주에 답이 와서,
+    다음 일요일까지 어디에도 안 보였다 (12/10). 맨 위 카드를 닫아도 여기 남는다."""
     start, end = bounds(week)
     m = metrics[week]
     prev = metrics.get(week - timedelta(weeks=1))
@@ -548,7 +559,11 @@ def _results(
             )
     for ask in db.scalars(
         select(FamilyAsk)
-        .where(FamilyAsk.room_id == room_id, FamilyAsk.answered_at >= start, FamilyAsk.answered_at < end)
+        .where(
+            FamilyAsk.room_id == room_id,
+            FamilyAsk.answered_at >= start,
+            FamilyAsk.answered_at < (max(end, now_kst()) if latest else end),
+        )
         .order_by(FamilyAsk.answered_at)
     ):
         out.append(
@@ -606,10 +621,9 @@ def build(
             for key in item.pop("rows"):
                 by[key]["links"].append(item["id"])
     prev = week - timedelta(weeks=1)
-    results = []
-    if prev in metrics:
-        _, prev_plan, prev_recs = week_of(prev, False)
-        results = _results(db, room_id, week, metrics, prev_plan, prev_recs, names)
+    # 앞 주가 없는 첫 주도 여쭤보기 답 줄은 싣는다 (12/10 — 첫 주에 부탁한 답이 안 보였다)
+    _, prev_plan, prev_recs = week_of(prev, False) if prev in metrics else (None, [], [])
+    results = _results(db, room_id, week, metrics, prev_plan, prev_recs, names, latest)
     return {
         "rows": rows,
         "plan": plan,

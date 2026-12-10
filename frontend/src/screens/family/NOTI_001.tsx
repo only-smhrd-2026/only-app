@@ -165,7 +165,8 @@ export default function NOTI_001() {
 
   async function open(n: NotificationOut) {
     setActionError('')
-    if (n.read_at === null) {
+    // 여쭤보기 답은 주간 이야기 맨 위 카드의 [확인했어요]에서 읽음 — 여기서 읽으면 가 보기도 전에 카드가 사라진다 (12/10)
+    if (n.read_at === null && n.kind !== 'ASK_ANSWERED') {
       try { await api('/api/notifications/' + n.notification_id + '/read', { method: 'POST' }) }
       catch { setActionError('읽음 처리하지 못했어요. 다시 시도해 주세요.'); return }
     }
