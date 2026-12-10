@@ -57,6 +57,7 @@ from app.config import (
     VOICE_REPLY_MAX_CHARS,
     VOICE_REPLY_MAX_SEC,
     now_kst,
+    room_cap,
     settings,
 )
 from app.deps import DB, CurrentDevice, CurrentUser, require_member
@@ -389,7 +390,7 @@ def post_family_diary(room_id: int, body: DiaryCreateIn, user: CurrentUser, db: 
                 Diary.posted_at >= today,
             )
         )
-        if sent >= FAMILY_DIARY_PER_DAY:
+        if sent >= room_cap(room_id, FAMILY_DIARY_PER_DAY):
             raise ApiError(
                 429, "FAMILY_DIARY_LIMIT", f"오늘은 {FAMILY_DIARY_PER_DAY}편까지 보낼 수 있어요. 내일 또 보내 주세요"
             )

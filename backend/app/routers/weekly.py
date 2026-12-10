@@ -10,7 +10,7 @@ from fastapi import APIRouter
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
-from app.config import WEEKLY_CHAT_PER_DAY, WEEKLY_REQ_MAX
+from app.config import WEEKLY_CHAT_PER_DAY, WEEKLY_REQ_MAX, room_cap
 from app.deps import DB, CurrentUser, require_member
 from app.errors import ApiError
 from app.models import Diary, FamilyAsk, FamilyRoom, WeeklySummary
@@ -87,12 +87,14 @@ def chat(room_id: int, body: ChatIn, user: CurrentUser, db: DB):
     """심심이에게 묻기 (D134) — 그 주 자료로 답한다. 대화는 저장하지 않고, 한 사람 하루 WEEKLY_CHAT_PER_DAY 번."""
     out = get_weekly(room_id, user, db, body.week_start)  # 멤버 확인·그 주 없으면 404 도 여기서
     kind = f"weekly_chat:{user.user_id}"
-    if not daily_allowed(kind, WEEKLY_CHAT_PER_DAY):
+    cap = room_cap(room_id, WEEKLY_CHAT_PER_DAY)
+    if not daily_allowed(kind, cap):
         raise ApiError(429, "CHAT_LIMIT", "오늘은 다 물으셨어요. 내일 다시 물어 주세요")
     hon = db.get(FamilyRoom, room_id).elder_honorific
     history = [line.model_dump() for line in body.history]
     got = weekly_chat.answer(db, room_id, user.user_id, out, hon, body.message.strip(), history)
-    return ChatOut(**got, left=daily_left(kind, WEEKLY_CHAT_PER_DAY))
+    # 시연 방은 상한이 커도 화면에는 평소 상한 안의 숫자로 ('오늘 990번 남았어요' 대신, 12/10)
+    return ChatOut(**got, left=min(daily_left(kind, cap), WEEKLY_CHAT_PER_DAY))
 
 
 @router.post("/requests", response_model=RequestIn, status_code=201)
