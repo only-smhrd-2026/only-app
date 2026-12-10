@@ -2,7 +2,7 @@
 
 순서: public 스키마 비움 → db/schema.sql → db/seed/seed.sql → 사진 파일 3장 생성(uploads/) → data/question_bank.json
 → 오늘의 한 장 1행(한국 날짜). 기존 데이터는 전부 지워진다. 배포 DB(APP_ENV=deploy)는 --force 없이는 거부.
-테스트 계정·어르신 연결 링크는 db/seed/seed.sql 머리 주석과 README 에 있다.
+테스트 계정·어르신 연결 링크는 db/seed/seed.sql 머리 주석과 docs/CONTRIBUTING.md 에 있다.
 
 배포 서버 처음 한 번:  python -m scripts.seed --no-sample --force
 → 테이블 + 문제 은행만. seed.sql 의 시험 계정·어르신 연결 링크는 공개 저장소에 적혀 있어 서버에 넣지 않는다.
