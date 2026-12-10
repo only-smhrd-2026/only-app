@@ -30,6 +30,7 @@ from app.config import (
     LLM_ROOM_PER_DAY,
     ROOT,
     WEEKLY_CARDS_MAX,
+    room_cap,
     settings,
 )
 from app.security import daily_allowed
@@ -113,7 +114,7 @@ def call_json(
                 log.warning("llm family share prompt=%s", prompt_name)
                 raise LlmError("가족 몫 상한")
             room_id = ROOM.get()  # 어르신 대화면 coach._call 이 가족방을 적어 둔다 (D143)
-            if room_id is not None and not daily_allowed(f"{kind}:room{room_id}", LLM_ROOM_PER_DAY):
+            if room_id is not None and not daily_allowed(f"{kind}:room{room_id}", room_cap(room_id, LLM_ROOM_PER_DAY)):
                 log.warning("llm room cap prompt=%s room=%s", prompt_name, room_id)
                 raise LlmError("가족방 하루 상한")
             if not daily_allowed(kind, cap):

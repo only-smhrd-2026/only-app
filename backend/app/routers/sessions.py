@@ -59,6 +59,7 @@ from app.config import (
     TZ,
     UNCLEAR_BUTTONS,
     now_kst,
+    room_cap,
     today_kst,
 )
 from app.deps import DB, CurrentDevice
@@ -765,7 +766,7 @@ def create_session(body: SessionCreateIn, device: CurrentDevice, db: DB):
         return _out(db, existing, room, reply, state, existing.end_reason)
     if body.kind == "ALBUM":
         albums_today = _album_like_today(db, room.room_id)
-        if (albums_today or 0) >= ALBUM_PER_DAY:
+        if (albums_today or 0) >= room_cap(room.room_id, ALBUM_PER_DAY):
             raise ApiError(409, "ALBUM_LIMIT", "오늘은 사진첩 이야기를 다 했어요. 내일 또 해요")
     resume_of = None
     if body.kind == "CHAT" and body.resume_of:  # '지난 이야기'에서 [이어서 하기] (D106)
@@ -1082,9 +1083,13 @@ def _recall_reopenable(db, session: TalkSession, fix: bool) -> None:
     past = session.started_at.astimezone(TZ).date() != today_kst()
     if fix and past:
         raise ApiError(409, "FIX_NOT_TODAY", "지난 이야기는 고칠 수 없어요. 더 이야기해 주시면 덧붙여 둘게요.")
-    if _reopens_today(session) >= RECALL_MORE_PER_DAY:
+    if _reopens_today(session) >= room_cap(session.room_id, RECALL_MORE_PER_DAY):
         raise ApiError(409, "MORE_LIMIT", "이 사진 이야기는 오늘 여기까지 해요. 내일 또 들려주세요.")
-    if past and not _reopens_today(session) and _album_like_today(db, session.room_id) >= ALBUM_PER_DAY:
+    if (
+        past
+        and not _reopens_today(session)
+        and _album_like_today(db, session.room_id) >= room_cap(session.room_id, ALBUM_PER_DAY)
+    ):
         raise ApiError(409, "ALBUM_LIMIT", "오늘은 사진 이야기를 다 했어요. 내일 또 해요")
 
 

@@ -47,6 +47,16 @@ MORE_ROUNDS = 2
 RECALL_MORE_PER_DAY = 3
 # 발표 시연 방 (12/16) — 어르신 설정 화면 [오늘 사진 다시]로 오늘 사진을 새로 고른다 (12/8 사용자). 시연 뒤 비운다
 DEMO_ROOM_IDS = {14}
+# 시연 방의 하루 상한 (12/16 부스, 12/10 사용자) — 방 Claude 몫·사진첩·다시 열기·가족 일기·심심이에게 묻기.
+# 서버 전체 상한(STT·TTS·LLM_PER_DAY)은 그대로
+DEMO_CAP = 1000
+
+
+def room_cap(room_id: int | None, cap: int) -> int:
+    """가족방 하루 상한 — 시연 방이면 DEMO_CAP (12/10)"""
+    return DEMO_CAP if room_id in DEMO_ROOM_IDS else cap
+
+
 PAUSE_GAP_SEC = 90  # 턴 사이가 이보다 길면 보류로 보고 90초만 센다 (무응답 3단계 60초 + 여유)
 ALBUM_PER_DAY = 3
 ALBUM_TURNS = 2  # 사진첩 대화 장당 AI 질문 수 (FR-ME-008)
