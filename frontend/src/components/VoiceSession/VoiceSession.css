@@ -269,6 +269,8 @@ html[data-font='XXL'] .vs-dot { width: 36px; height: 36px; }
   font: inherit;
   font-size: var(--elder-font-size);
   font-weight: 600;
+  line-height: 1.35;
+  resize: none; /* 두 줄 칸(12/13) — 손잡이로 늘리지 않는다 */
 }
 .vs-row > .vs-send { flex: none; padding: 0 18px; }
 

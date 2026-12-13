@@ -73,3 +73,14 @@ def test_gunyo_does_not_repeat():
     assert vary_gunyo("장터 가시는군요.", prev) == "장터 가시네요."
     assert vary_gunyo("무릎이 불편하시군요. 바다 사진이군요.", []) == "무릎이 불편하시군요. 바다 사진이네요."
     assert vary_gunyo("그렇군요. 어디셨어요?", []) == "그렇군요. 어디셨어요?"
+
+
+def test_kin_honor_asks_again(client, monkeypatch):
+    """가족 호칭에 '분'을 붙인 말이면 한 번 다시 부른다 (12/13 실측 — 공통 규칙만으로는 50턴에 3번 남음)."""
+    assert coach.KIN_HONOR.search("큰아들분이랑 다녀오셨군요.") and coach.KIN_HONOR.search("며느리분도 바쁘셨네요.")
+    assert not coach.KIN_HONOR.search("따님이랑 다녀오셨네요. 아드님은요?")  # 바꿔 부른 높임말은 그대로
+    setup_elder(client)
+    sid = _start(client)
+    answers = iter(["큰아들분이 오시는군요. 뭐 해 드릴 거예요?", "큰아들이 오는군요. 뭐 해 드릴 거예요?"])
+    monkeypatch.setattr(llm, "call_json", lambda *a, **kw: ChatTurn(text=next(answers), face="joy"))
+    assert _say(client, sid, "큰아들이 저녁에 온대")["ai"]["text"].startswith("큰아들이")

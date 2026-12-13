@@ -212,10 +212,12 @@ export default function ELDER_HOME_001() {
       const dayChanged = loadedDate.current !== null && loadedDate.current !== kstDate()
       const longHidden = hidden !== null && Date.now() - hidden >= STALE_MS
       if (dayChanged || longHidden) refresh()
+      // 잠깐 내렸다 와도 홈은 다시 읽는다(대화 번호는 그대로) — 그사이 온 가족 소식 숫자가 안 뜨고 있었다 (12/13 아이폰 점검)
+      else reload()
     }
     document.addEventListener('visibilitychange', onVisibilityChange)
     return () => document.removeEventListener('visibilitychange', onVisibilityChange)
-  }, [preview, refresh])
+  }, [preview, refresh, reload])
 
   // 홈 읽기가 실패하면 성공할 때까지 다시 읽는다 — 폰을 켠 직후에는 망이 아직 안 붙어 있을 때가 있다.
   // 연결이 풀린 기기(401)는 다시 읽어도 같으니 그만둔다

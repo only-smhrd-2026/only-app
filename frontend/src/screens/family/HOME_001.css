@@ -142,3 +142,4 @@ button.home-more { align-self:center; min-height:44px; padding:0 12px; border:0;
   box-shadow:0 2px 10px rgba(30,18,8,.18), 0 0 0 1px var(--line); color:var(--text); animation:fam-fade .18s; }
 .home-top .fam-ic { width:24px; height:24px; transform:rotate(180deg); }
 @media (prefers-reduced-motion:reduce) { .home-like, .home-top { transition:none; animation:none; } }
+.home-me { margin-left:var(--gut); margin-right:var(--gut); } /* 방 없는 홈의 계정·로그아웃 — 카드 밖이라 여백이 없었다 (12/13) */

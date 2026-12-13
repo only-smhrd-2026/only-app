@@ -159,7 +159,7 @@ def test_reactions_ride_on_every_diary_list(client):
     listed = {d["diary_id"]: d["reactions"] for d in client.get(f"/api/rooms/{room_id}/diaries").json()["diaries"]}
     assert (listed[elder_diary][0]["kind"], listed[elder_diary][0]["name"]) == ("HEART", "테스터")
     assert listed[family_diary][0]["kind"] == "LIKE"
-    assert _news(client)["diaries"][0]["reactions"][0]["kind"] == "LIKE"
+    assert _news(client)["diaries"] == []  # 하트를 보낸 일기는 읽은 것 — 새 소식에서 빠진다 (12/13)
     assert client.get(f"/api/diaries/{elder_diary}").json()["reactions"][0]["kind"] == "HEART"
 
 
@@ -219,3 +219,20 @@ def test_hearts_stay_in_their_room(client):
     assert _heard(client, at).status_code == 204
     assert "heard_at" not in _stored(diary_id)[0]  # 남의 방 하트에는 손대지 않는다
     assert _heard(client, "2026-11-14T10:00:00").status_code == 422  # 시간대 없는 시각은 받지 않는다
+
+
+def test_elder_like_or_reply_counts_as_read(client):
+    """하트·답을 보내고 [다음 소식] 없이 나가도 홈 '가족 소식' 숫자가 남지 않는다 (12/13 아이폰 점검)."""
+    room_id = setup_elder(client)["room_id"]
+    liked, replied = _diary(room_id, "FAMILY"), _diary(room_id, "FAMILY")
+    assert _home_count(client) == 2
+    assert _like(client, liked).status_code == 200
+    assert _home_count(client) == 1
+    assert client.post(f"/api/elder/diaries/{replied}/reply", json={"text": "고맙다"}).status_code == 200
+    assert _home_count(client) == 0
+    with SessionLocal() as db:
+        first = db.get(Diary, liked).elder_read_at
+    _like(client, liked, on=False)
+    _like(client, liked)
+    with SessionLocal() as db:
+        assert db.get(Diary, liked).elder_read_at == first  # 처음 읽은 시각은 그대로
