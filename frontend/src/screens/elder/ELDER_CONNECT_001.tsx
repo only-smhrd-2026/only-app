@@ -17,7 +17,10 @@ import './ELDER_CONNECT_001.css'
 const VOICES = [['FEMALE', '여자 목소리'], ['MALE', '남자 목소리']] as const
 const FONTS = [['L', '보통', 22], ['XL', '크게', 24], ['XXL', '아주 크게', 28]] as const
 type Font = (typeof FONTS)[number][0]
-const MIC = '안녕하세요, 저는 꼬마심심이예요. 마이크로 말씀을 들어요. 이런 창이 뜨면 방문 중 허용을 눌러 주세요.'
+// 마이크 허락 창은 폰마다 다르다 — 갤럭시 크롬 [방문 중 허용·이번만 허용·허용 안함], 아이폰 사파리 [취소·허용] (12/13)
+const IPHONE = /iPhone|iPad/i.test(navigator.userAgent)
+const MIC_YES = IPHONE ? '허용' : '방문 중 허용'
+const MIC = `안녕하세요, 저는 꼬마심심이예요. 마이크로 말씀을 들어요. 이런 창이 뜨면 ${MIC_YES}을 눌러 주세요.`
 const NOTIFY = '가족 소식이 오면 폰으로 알려 드릴게요. 이런 창이 뜨면 허용을 눌러 주세요.' // 11/30 점검 ⑤
 const FONT_ASK = '글자가 잘 보이세요? 제일 편한 크기를 눌러 주세요.'
 const CARE_NOTE = '힘든 말씀을 하시면 가족에게도 알려요.' // 마음 알림 동의 (D55·D94 — 전화 버튼은 없어서 '통화' 말은 뺌)
@@ -210,10 +213,16 @@ export default function ELDER_CONNECT_001() {
         <div className="econ-perm elder-grow" aria-hidden="true">
           <div className="econ-perm-box">
             <b>마이크를 사용하도록 허용할까요?</b>
-            <span className="econ-perm-row"><i className="yes">방문 중 허용</i><i>이번만 허용</i><i>허용 안함</i></span>
+            <span className="econ-perm-row">
+              {IPHONE ? (
+                <><i>취소</i><i className="yes">허용</i></>
+              ) : (
+                <><i className="yes">방문 중 허용</i><i>이번만 허용</i><i>허용 안함</i></>
+              )}
+            </span>
           </div>
         </div>
-        <p className="econ-perm-cap">이런 창이 뜨면 <b>‘방문 중 허용’</b>을 눌러 주세요</p>
+        <p className="econ-perm-cap">이런 창이 뜨면 <b>‘{MIC_YES}’</b>을 눌러 주세요</p>
         {errorLine}
         <button type="button" className="elder-btn" onClick={() => void allow()} disabled={busy}>{busy ? '잠시만요…' : '다음'}</button>
       </main>

@@ -305,7 +305,8 @@ function RoomTab() {
       let done: string | undefined
       if (navigator.share) {
         // 공유 창을 그냥 닫으면 실패로 온다 → 주소를 보여 줘 다시 보내거나 복사할 수 있게
-        done = await navigator.share({ text, url: created.url }).then(
+        // 주소를 글 안에 — url 칸만 쓰면 아이폰 공유 창 [복사]가 글만 복사한다 (12/13)
+        done = await navigator.share({ text: `${text}\n${created.url}` }).then(
           () => '링크를 보냈어요',
           () => undefined,
         )
@@ -436,7 +437,7 @@ function RoomTab() {
             </li>
             <li>
               <b>홈 화면에 추가</b>
-              <span className="fam-mini">크롬 메뉴 ⋮ → 홈 화면에 추가 · 다음부터 아이콘 하나로 열려요</span>
+              <span className="fam-mini">갤럭시는 크롬 메뉴 ⋮, 아이폰은 공유 버튼 → 홈 화면에 추가 · 다음부터 아이콘 하나로 열려요</span>
             </li>
           </ol>
           {room.photo_count < 3 ? (

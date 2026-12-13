@@ -312,12 +312,18 @@ def vary_gunyo(text: str, turns: list[dict[str, Any]]) -> str:
     return "".join(out)
 
 
+# 가족 호칭 + '분·님' ('큰아들분이랑'·'며느리분도') — 공통 규칙에 넣어도 50턴에 3번 남아 다시 부른다 (12/13 실측).
+# 글자만 지우면 조사가 틀어져서('며느리분은' → '며느리은') 고치지 않고 다시 부른다. '따님'·'아드님'은 걸리지 않는다
+KIN_HONOR = re.compile(r"(아들|딸|며느리|사위|손주|손자|손녀)(분|님)")
+
+
 def _call_fresh(
     prompt: str, data: dict[str, Any], schema: type, turns: list[dict[str, Any]], room_id: int | None
 ) -> Any:
-    """AI 호출 — 바로 앞 말과 같은 첫마디면 한 번만 다시 부른다. 다시 부른 것이 실패하면 처음 답 그대로"""
+    """AI 호출 — 바로 앞 말과 같은 첫마디거나 가족 호칭에 '분·님'을 붙였으면 한 번만 다시 부른다.
+    다시 부른 것이 실패하면 처음 답 그대로"""
     out = _call(prompt, data, schema, room_id)
-    if repeats(out.text, turns):
+    if repeats(out.text, turns) or KIN_HONOR.search(out.text):
         try:
             out = _call(prompt, data, schema, room_id)
         except (llm.LlmError, NotImplementedError):

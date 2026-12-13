@@ -6,7 +6,7 @@
  * 가족방이 여럿이면 위 막대 이름을 눌러 바꾸고, 모든 탭이 그분 기준이다. 고른 분은 폰에 적어 둔다(다시 열어도 같은 분).
  * 로그아웃은 바꾸기 판 맨 아래 큰 글자 버튼(11/23 시안). 가족방 탭 아래·가족방 없는 홈에도 있다(11/24, lib/logout).
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import type { NotificationListOut, RoomOut, UserOut } from '../api/types'
 import { leaveSheet, useBackClose } from '../hooks/useBackClose'
@@ -150,6 +150,13 @@ export default function FamilyFrame() {
     document.addEventListener('visibilitychange', onShow)
     return () => document.removeEventListener('visibilitychange', onShow)
   }, [reloadRooms, reloadNoti])
+  // 화면을 켜 둔 채 탭만 옮겨도 다시 읽는다 — 할머니 폰 연결·알림 읽음이 옛 그대로 남았다 (12/13 아이폰 점검)
+  const firstPath = useRef(true)
+  useEffect(() => {
+    if (firstPath.current) return void (firstPath.current = false) // 처음은 useFetch 가 이미 읽는다
+    reloadRooms()
+    reloadNoti()
+  }, [pathname, reloadRooms, reloadNoti])
 
   // 폰 알림을 켜 둔 브라우저면 지금 로그인한 사람 것으로 서버에 맞춘다(화면 변화 없음, lib/push)
   const myId = me.data?.user_id

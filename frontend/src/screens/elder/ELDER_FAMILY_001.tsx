@@ -466,7 +466,7 @@ export default function ELDER_FAMILY_001() {
   const card = diary && (
     <>
       <div className="family-sender">
-        <span className="elder-av family-av" aria-hidden="true">{(diary.author_name || nick)[0]}</span>
+        <span className="elder-av family-av" aria-hidden="true">{nick[0]}</span>{/* 굵게 보이는 호칭과 같은 글자 (12/13) */}
         <span><b>{nick}</b>{diary.author_nickname && diary.author_name && <small>{diary.author_name}</small>}</span>
         {!opened && <span className="family-page">{index + 1} / {data!.diaries.length}</span>}
       </div>

@@ -513,6 +513,9 @@ def elder_like(diary_id: int, body: ElderLikeIn, device: CurrentDevice, db: DB):
         diary.reactions = [*diary.reactions, {"by": "ELDER", "kind": "LIKE", "at": now_kst().isoformat()}]
     elif not body.on and liked:
         diary.reactions = [r for r in diary.reactions if not _elder_like(r)]  # 어르신 답(REPLY) 칸은 그대로
+    # 하트를 보냈으면 읽은 것 — [다음 소식] 없이 나가도 홈 숫자가 남지 않게 (12/13)
+    if body.on and diary.elder_read_at is None:
+        diary.elder_read_at = now_kst()
     db.commit()  # 바뀐 게 없어도 — 행 잠금이 풀린다
     return _rows(db, db.get(FamilyRoom, device.room_id), Diary.diary_id == diary_id)[0]
 
@@ -591,6 +594,8 @@ def _put_elder_reply(db, diary_id: int, device, text: str, voice: tuple[str, int
     diary = _family_diary_for_elder(db, diary_id, device, lock=True)
     mine = next((r for r in diary.reactions if r.get("by") == "ELDER" and r.get("kind") == "REPLY"), None)
     changed = mine is None or mine.get("text") != text
+    if diary.elder_read_at is None:  # 답을 보냈으면 읽은 것 (12/13, elder_like 와 같은 까닭)
+        diary.elder_read_at = now_kst()
     if changed:  # 새 리스트를 통째로 넣어야 저장된다
         new = {"by": "ELDER", "kind": "REPLY", "text": text, "at": now_kst().isoformat()}
         if voice:

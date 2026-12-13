@@ -876,10 +876,11 @@ export default function VoiceSession(props: Props) {
       <form className="vs-sheet" role="dialog" aria-modal="true" aria-label="글자로 답하기" onSubmit={submitTyping}>
         <h2>글자로 답하기</h2>
         <div className="vs-row">
-          <input
+          {/* 두 줄 칸 — 한 줄 칸은 긴 글이 옆으로 밀려 안 보였다 (12/13). 엔터는 줄바꿈 대신 보내기(한글 조합 중이면 기다림) */}
+          <textarea
             autoFocus
             className="vs-field"
-            type="text"
+            rows={2}
             enterKeyHint="send"
             autoComplete="off"
             maxLength={MAX_TEXT}
@@ -889,6 +890,11 @@ export default function VoiceSession(props: Props) {
             onChange={(e) => {
               setDraft(e.target.value)
               typeTimer()
+            }}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
+              e.preventDefault()
+              e.currentTarget.form?.requestSubmit()
             }}
           />
           <button type="submit" className="vs-key vs-key--p vs-send">

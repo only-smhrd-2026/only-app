@@ -50,9 +50,13 @@ function Talk({ sessionId }: { sessionId: string }) {
   if (current.state === 'ENDED' && !ended) return <Navigate replace to="/elder" />
   // 앞 화면이 넘긴 사진 → 세션의 사진(새로고침) → 오늘의 한 장 (사진첩 대화는 오늘 사진으로 바꾸지 않는다)
   const shownPhoto = photoUrl ?? session.photo_url ?? (session.kind === 'MEMORY' ? home.today_pick?.photo_url : undefined)
-  // 그만할래·무응답·오류로 끝난 대화에는 권하지 않는다
+  // 그만할래·무응답·오류로 끝난 대화에는 권하지 않는다.
+  // 마무리 말을 하는 동안(ended 전)에도 잠긴 채로 미리 둔다 — 끝난 뒤에 생기면 [다 들었어요]가 밀려 올라가
+  // 그 자리를 누르면 [더 이야기할래요]가 눌린다 (12/13 아이폰 점검)
   const canMore =
-    !noMore && (again?.n ?? 0) < MORE_ROUNDS && (ended?.end_reason === 'COMPLETED' || ended?.end_reason === 'LIMIT')
+    !noMore &&
+    (again?.n ?? 0) < MORE_ROUNDS &&
+    (!ended || ended.end_reason === 'COMPLETED' || ended.end_reason === 'LIMIT')
 
   async function more() {
     if (busy) return

@@ -46,6 +46,8 @@ const CHECK_TEXT = {
 // 그 밖의 체크 이름 (11/23 사용자 — 결과만 보인다)
 const OTHER_NAME = { UCLA3: '외로움 체크', GAD7: '걱정 체크', SMCQ: '기억력 체크', MEMGAME: '기억력 놀이' } as const
 const WEEK_NO = ['첫째', '둘째', '셋째', '넷째', '다섯째']
+// 아이폰 사파리 공유 버튼 자리는 버전마다 다르다 — 예전은 아래 줄, iOS 26 뒤는 주소창 왼쪽 ≡ 메뉴 안 (12/13 확인)
+const SAFARI_SHARE = '공유 버튼(아래쪽, 또는 주소창 옆 ≡ 메뉴 안)'
 const PHOTOS_FOR_LINK = 3 // 서버 ELDER_DEVICE_MIN_PHOTOS — 사진 3장이 있어야 폰 연결 링크를 준다
 
 // 'YYYY-MM-DD' 뒤에 T00:00:00 을 붙여야 날짜가 하루 밀리지 않는다
@@ -121,7 +123,7 @@ function SetupCard({ hon }: { hon: string }) {
       <p>폰 알림을 켜 주세요</p>
       <p className="home-install-guide">{hon}께서 힘든 말씀을 하시거나 일기가 오면 바로 폰으로 알려 드려요.</p>
       {push === 'unsupported' && (
-        <p className="home-install-guide">아이폰은 ① 아래 공유 버튼 → 홈 화면에 추가 ② 홈 화면 아이콘으로 열기 ③ 여기서 [알림 켜기]</p>
+        <p className="home-install-guide">아이폰은 ① {SAFARI_SHARE} → 홈 화면에 추가 ② 홈 화면 아이콘으로 열기 ③ 여기서 [알림 켜기]</p>
       )}
       {push === 'denied' && (
         <p className="home-install-guide">알림이 막혀 있어요. 폰 설정 → 애플리케이션 → 브라우저 → 알림에서 허용해 주세요.</p>
@@ -153,10 +155,10 @@ function InstallCard() {
   // 아이폰 안내는 브라우저마다 다르다 — 카톡·네이버 같은 앱 안 브라우저는 '홈 화면에 추가'가 없고(초대 링크가 카톡으로 와서 흔함),
   // 아이폰 크롬·파이어폭스는 공유 버튼이 주소창 오른쪽에 있다
   const guide = /KAKAOTALK|NAVER|Line\/|Instagram|FBAN|FBAV/i.test(navigator.userAgent)
-    ? 'Safari 로 열어 주세요(⋯ → 다른 브라우저로 열기) → 아래 공유 버튼 → 홈 화면에 추가'
+    ? `Safari 로 열어 주세요(⋯ → 다른 브라우저로 열기) → ${SAFARI_SHARE} → 홈 화면에 추가`
     : /CriOS|FxiOS|EdgiOS/.test(navigator.userAgent)
       ? '주소창 오른쪽 공유 버튼 → 홈 화면에 추가'
-      : '아래 공유 버튼 → 홈 화면에 추가'
+      : `${SAFARI_SHARE} → 홈 화면에 추가`
 
   function dismiss() {
     try {
@@ -257,10 +259,16 @@ function SummaryCard({ room, week }: { room: RoomOut; week: MoodWeekOut }) {
             {low ? ` · 기운 없어 보인 날 ${low}일` : ''}
           </span>
         </div>
-        {/* 어르신 번호가 있으면 바로 걸고, 없으면 전화 앱만 연다 (D142) */}
-        <a className="home-call" href={`tel:${room.elder_phone ?? ''}`} aria-label={`${who}께 전화 걸기`}>
-          <FamIcon name="phone" />
-        </a>
+        {/* 어르신 번호가 있으면 바로 걸고, 없으면 번호 넣는 가족방 설정으로 — 빈 tel: 은 아이폰에서 오류 창 (12/13) */}
+        {room.elder_phone ? (
+          <a className="home-call" href={`tel:${room.elder_phone}`} aria-label={`${who}께 전화 걸기`}>
+            <FamIcon name="phone" />
+          </a>
+        ) : (
+          <Link className="home-call" to={`/groups/${room.room_id}/members`} aria-label={`${who} 전화번호 넣기`}>
+            <FamIcon name="phone" />
+          </Link>
+        )}
       </div>
       <ol className="home-week" aria-label="이번 주 (월~일)">
         {days.map((d) => {
@@ -650,7 +658,8 @@ function useShareLink(room: RoomOut) {
           : `${room.elder_name} ${room.elder_honorific}네 가족방에 초대해요 — 하루한장`
       let sent = false
       if (navigator.share) {
-        sent = await navigator.share({ text, url: created.url }).then(
+        // 주소를 글 안에 — url 칸만 쓰면 아이폰 공유 창 [복사]가 글만 복사한다 (12/13)
+        sent = await navigator.share({ text: `${text}\n${created.url}` }).then(
           () => true,
           () => false,
         )
@@ -731,7 +740,7 @@ function StartHome({ room, reloadRooms }: { room: RoomOut; reloadRooms: () => vo
           </li>
           <li>
             <b>홈 화면에 추가</b>
-            <span className="fam-mini">크롬 메뉴 ⋮ → 홈 화면에 추가 · 다음부터 아이콘 하나로 열려요</span>
+            <span className="fam-mini">갤럭시는 크롬 메뉴 ⋮, 아이폰은 공유 버튼 → 홈 화면에 추가 · 다음부터 아이콘 하나로 열려요</span>
           </li>
         </ol>
         {!ready ? (
@@ -792,8 +801,8 @@ function NoRoom({ me }: { me: UserOut }) {
       </section>
       {/* 가족방이 없으면 바꾸기 판도 가족방 탭도 없다 — 로그아웃을 여기에 (11/24).
           계정이 둘이면 다른 계정으로 들어온 줄 모른다 — 지금 계정을 보인다 (11/25 실사용) */}
-      <p className="fam-note">지금 계정 · {me.email ?? me.name}</p>
-      <button type="button" className="fam-btn fam-btn--text" onClick={() => logout(nav)}>
+      <p className="fam-note home-me">지금 계정 · {me.email ?? me.name}</p>
+      <button type="button" className="fam-btn fam-btn--text home-me" onClick={() => logout(nav)}>
         로그아웃
       </button>
     </main>

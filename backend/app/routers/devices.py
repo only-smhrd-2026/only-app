@@ -95,7 +95,8 @@ def connect(body: DeviceConnectIn, response: Response, db: DB):
         raise ApiError(410, "INVITE_INVALID", "링크가 만료되었거나 이미 사용됐어요. 가족에게 새 링크를 받아 주세요")
     room = db.get(FamilyRoom, row[0])
     push.forget_room(db, room.room_id)  # 옛 기기의 푸시 구독 — 새 기기는 연결 화면에서 새로 등록한다
-    notify_family(db, room.room_id, "DEVICE_CONNECTED", f"{room.elder_name} 님 기기가 연결됐어요", link="GROUP_002")
+    title = f"{room.elder_name} {room.elder_honorific} 폰이 연결됐어요"  # '님 기기' 대신 가족이 정한 호칭 (12/13)
+    notify_family(db, room.room_id, "DEVICE_CONNECTED", title, link="GROUP_002")
     db.commit()
     set_device_cookie(response, raw)
     return _out(room)

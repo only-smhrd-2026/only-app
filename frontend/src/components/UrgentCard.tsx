@@ -7,6 +7,7 @@
  * 어르신이 하신 말은 여기에도 보이지 않는다 (D15).
  */
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 import type { AlertOut } from '../api/types'
 import { useBackClose } from '../hooks/useBackClose'
@@ -89,11 +90,18 @@ export default function UrgentCard({ roomId, who, phone }: { roomId: number; who
           <li key={line}>{line}</li>
         ))}
       </ul>
-      {/* 어르신 번호가 있으면 바로 걸고, 없으면 전화 앱만 연다 (D142) */}
-      <a className="fam-btn fam-btn--primary" href={`tel:${phone ?? ''}`}>
-        <FamIcon name="phone" />
-        {who}께 전화하기
-      </a>
+      {/* 어르신 번호가 있으면 바로 걸고, 없으면 번호 넣는 가족방 설정으로 — 빈 tel: 은 아이폰에서 오류 창 (12/13) */}
+      {phone ? (
+        <a className="fam-btn fam-btn--primary" href={`tel:${phone}`}>
+          <FamIcon name="phone" />
+          {who}께 전화하기
+        </a>
+      ) : (
+        <Link className="fam-btn fam-btn--primary" to={`/groups/${roomId}/members`}>
+          <FamIcon name="phone" />
+          {who} 전화번호 넣기
+        </Link>
+      )}
       <div className="urgent-nums">
         {alert.kind === 'MOOD' && (
           <a href="tel:109">

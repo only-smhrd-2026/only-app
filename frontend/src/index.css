@@ -7,6 +7,7 @@ body {
   color: #1a1a1a;
   line-height: 1.5;
 }
+button { color: inherit; } /* 아이폰 사파리는 색을 안 정한 버튼 글자를 파랗게 칠한다 (12/13) */
 .page { max-width: 640px; margin: 0 auto; padding: 24px 16px 48px; }
 .page h1 { font-size: 24px; margin: 0 0 16px; }
 .card { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }

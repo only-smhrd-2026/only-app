@@ -56,7 +56,9 @@ def test_elder_reply_on_family_diary(client):
     client.post(f"/api/elder/diaries/{family}/reply", json={"text": "좋구나, 다음엔 같이 가자"})  # 두 번 누름
     assert _count(room_id, "ELDER_REPLY") == 1
     with SessionLocal() as db:
-        note = db.scalar(select(Notification).where(Notification.kind == "ELDER_REPLY"))
+        note = db.scalar(
+            select(Notification).where(Notification.kind == "ELDER_REPLY", Notification.room_id == room_id)
+        )  # 방 조건 — 앞 테스트가 남긴 같은 종류 알림을 집지 않게 (12/13)
         assert (note.target_user_id, note.link_screen, note.link_id) == (owner, "HOME_002", family)
     client.post(f"/api/elder/diaries/{family}/reply", json={"text": "고맙다"})  # 새로 보내면 그 한 칸이 바뀐다
     assert _count(room_id, "ELDER_REPLY") == 2
