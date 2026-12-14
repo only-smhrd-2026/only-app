@@ -141,7 +141,8 @@ function Week({ data, roomId, onWeek, reload }: { data: WeeklyOut; roomId: numbe
         <div className="wk-rail" tabIndex={0} aria-label={`${latest ? '이번 주' : '그 주'} 이야기`}>
           {cards.map((c) => (
             <article key={c.session_id + c.question} className="fam-card wk-story">
-              {c.photo_url && <img src={c.photo_url} alt="" />}
+              {/* 잡담처럼 사진 없는 이야기는 같은 칸에 심심이 — 카드 모양을 맞춘다 (12/14) */}
+              {c.photo_url ? <img src={c.photo_url} alt="" /> : <div className="wk-ssim"><Sim face="joy" size={96} /></div>}
               <div>
                 <small>{day(c.date)}</small>
                 <q>{c.question}</q>
@@ -382,7 +383,9 @@ function Recs({ recs, roomId, weekStart, reload }: { recs: WeeklyRec[]; roomId: 
   }
 
   // 12/3 시안: 바로 하는 일 하나(버튼) + 작은 줄 하나까지만
-  const [main, small] = recs
+  // 안부 전화 + 일정 챙기기는 둘 다 같은 전화라 한 줄로 — 일정은 전화 줄 아래 작은 글씨 (12/14)
+  const plan = recs[0].kind === 'CALL' && recs[1]?.kind === 'PLAN' ? recs[1] : undefined
+  const [main, small] = plan ? [recs[0], recs[2]] : recs
   const go = (x: WeeklyRec, body: ReactNode, cls: string) =>
     x.kind === 'PHOTO' ? <Link className={cls} to="/upload">{body}</Link>
       : x.kind === 'NEWS' ? <Link className={cls} to="/fdiary">{body}</Link>
@@ -399,7 +402,12 @@ function Recs({ recs, roomId, weekStart, reload }: { recs: WeeklyRec[]; roomId: 
       <section className="fam-card wk-rec">
         <div className="wk-rrow">
           <span className="ic"><FamIcon name={REC_ICON[main.kind]} /></span>
-          {text(main)}
+          {plan ? (
+            <span className="tx">
+              <b>{main.title}</b><span>{main.why}</span>
+              <small>일정도 여쭤보세요: {plan.why}</small>{plan.note && <small>{plan.note}</small>}
+            </span>
+          ) : text(main)}
           {go(main, BTN[main.kind], 'wk-go')}
         </div>
         {small && go(small, <><span className="ic"><FamIcon name={REC_ICON[small.kind]} /></span>{text(small)}<FamIcon name="chevRight" /></>, 'wk-rrow small')}
