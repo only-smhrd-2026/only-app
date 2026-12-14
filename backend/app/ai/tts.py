@@ -18,7 +18,7 @@ from functools import lru_cache
 
 import httpx
 
-from app.config import TTS_PER_DAY, settings
+from app.config import TTS_PER_DAY, server_cap, settings
 from app.security import daily_allowed
 
 log = logging.getLogger("app.ai")
@@ -58,7 +58,8 @@ def synthesize(text: str, speed: float = 0.90, voice: str = "FEMALE") -> bytes |
         if provider == "mock":
             return None
         if provider == "google":
-            if not daily_allowed("tts", TTS_PER_DAY):  # 실패가 아니라 상한 → 가족 알림 없이 브라우저 목소리 (D5·D46)
+            # 실패가 아니라 상한 → 가족 알림 없이 브라우저 목소리 (D5·D46)
+            if not daily_allowed("tts", server_cap(TTS_PER_DAY)):
                 log.warning("tts daily cap")
                 return None
             return _google(text, voice if voice in VOICES else "FEMALE")

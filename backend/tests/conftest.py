@@ -56,6 +56,15 @@ def isolate_login_rate(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_demo_room(monkeypatch):
+    """시연 방(DEMO_ROOM_IDS)이 있으면 서버 전체 상한이 DEMO_CAP 이 된다(12/14) — 상한 테스트는 평소 값으로.
+    시연 방 테스트는 그 안에서 다시 넣는다."""
+    from app import config
+
+    monkeypatch.setattr(config, "DEMO_ROOM_IDS", set())
+
+
+@pytest.fixture(autouse=True)
 def no_push(monkeypatch):
     """.env 에 VAPID 키가 있어도 테스트는 푸시를 보내지 않는다(키 없음 = 안 보냄). 푸시 테스트만 키를 따로 넣는다."""
     from app.config import settings
