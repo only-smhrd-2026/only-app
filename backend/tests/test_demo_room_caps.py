@@ -46,3 +46,23 @@ def test_demo_room_album_past_limit(client, monkeypatch):
             json={"session_id": str(uuid.uuid4()), "kind": "ALBUM", "photo_id": ctx["photo_ids"][0]},
         )
         assert r.status_code == 201, r.text
+
+
+def test_server_cap_only_while_demo_room(monkeypatch):
+    monkeypatch.setattr(config, "DEMO_ROOM_IDS", {14})
+    assert config.server_cap(300) == config.DEMO_CAP  # 시연 날 STT·TTS 300 → DEMO_CAP (12/14)
+    assert config.server_cap(config.DEMO_CAP + 1) == config.DEMO_CAP + 1  # 더 큰 상한은 줄이지 않는다
+    monkeypatch.setattr(config, "DEMO_ROOM_IDS", set())
+    assert config.server_cap(300) == 300  # 시연 뒤 비우면 원래 값
+
+
+def test_tts_past_300_while_demo_room(monkeypatch):
+    from app.ai import tts
+
+    monkeypatch.setattr(settings, "TTS_PROVIDER", "google")
+    monkeypatch.setattr(tts, "_google", lambda text, voice="FEMALE": b"mp3")
+    monkeypatch.setattr(config, "DEMO_ROOM_IDS", {14})
+    monkeypatch.setitem(security._daily_hits, ("tts", today_kst()), config.TTS_PER_DAY)
+    assert tts.synthesize("안녕하세요") == b"mp3"
+    monkeypatch.setattr(config, "DEMO_ROOM_IDS", set())
+    assert tts.synthesize("안녕하세요") is None

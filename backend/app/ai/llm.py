@@ -31,6 +31,7 @@ from app.config import (
     ROOT,
     WEEKLY_CARDS_MAX,
     room_cap,
+    server_cap,
     settings,
 )
 from app.security import daily_allowed
@@ -117,7 +118,7 @@ def call_json(
             if room_id is not None and not daily_allowed(f"{kind}:room{room_id}", room_cap(room_id, LLM_ROOM_PER_DAY)):
                 log.warning("llm room cap prompt=%s room=%s", prompt_name, room_id)
                 raise LlmError("가족방 하루 상한")
-            if not daily_allowed(kind, cap):
+            if not daily_allowed(kind, server_cap(cap)):
                 log.warning("llm daily cap prompt=%s", prompt_name)
                 raise LlmError("하루 상한")  # 호출자가 고정 문장으로 이어 간다 (D14·D46)
             out, tokens = _anthropic(prompt_name, data, schema, image, timeout)

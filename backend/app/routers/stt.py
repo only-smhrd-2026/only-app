@@ -5,7 +5,7 @@ import logging
 from fastapi import APIRouter, File, Form, Request, UploadFile
 
 from app.ai import stt
-from app.config import STT_FAMILY_PER_DAY, STT_MAX_BYTES, STT_MAX_CHARS, STT_PER_DAY, settings
+from app.config import STT_FAMILY_PER_DAY, STT_MAX_BYTES, STT_MAX_CHARS, STT_PER_DAY, server_cap, settings
 from app.deps import DB, CurrentActor, has_device
 from app.errors import ApiError
 from app.models import User
@@ -42,7 +42,7 @@ def transcribe(
         and not daily_allowed("stt_family", STT_FAMILY_PER_DAY)
     ):
         raise ApiError(429, "STT_DAILY_LIMIT", "오늘은 말로 답하기를 다 썼어요. 버튼을 눌러 답해 주세요.")
-    if settings.STT_PROVIDER != "mock" and not daily_allowed("stt", STT_PER_DAY):
+    if settings.STT_PROVIDER != "mock" and not daily_allowed("stt", server_cap(STT_PER_DAY)):
         raise ApiError(429, "STT_DAILY_LIMIT", "오늘은 말로 답하기를 다 썼어요. 버튼을 눌러 답해 주세요.")
     db.close()  # 인증 확인에 쓴 DB 연결(CurrentActor 와 같은 세션)을 STT(최대 8초) 동안 쥐지 않게 돌려준다
     try:
