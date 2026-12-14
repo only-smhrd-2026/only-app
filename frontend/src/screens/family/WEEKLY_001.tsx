@@ -141,7 +141,8 @@ function Week({ data, roomId, onWeek, reload }: { data: WeeklyOut; roomId: numbe
         <div className="wk-rail" tabIndex={0} aria-label={`${latest ? '이번 주' : '그 주'} 이야기`}>
           {cards.map((c) => (
             <article key={c.session_id + c.question} className="fam-card wk-story">
-              {c.photo_url && <img src={c.photo_url} alt="" />}
+              {/* 잡담처럼 사진 없는 이야기는 같은 칸에 심심이 — 카드 모양을 맞춘다 (12/14) */}
+              {c.photo_url ? <img src={c.photo_url} alt="" /> : <div className="wk-ssim"><Sim face="joy" size={96} /></div>}
               <div>
                 <small>{day(c.date)}</small>
                 <q>{c.question}</q>
