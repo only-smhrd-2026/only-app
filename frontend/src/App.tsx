@@ -53,7 +53,6 @@ export const SCREENS: ScreenDef[] = [
   { id: 'ELDER_HOME_001', path: '/elder', title: '어르신 홈', Screen: ELDER_HOME_001 },
   { id: 'ELDER_TODAY_001', path: '/elder/today', title: '오늘의 한 장', Screen: ELDER_HOME_001 },
   { id: 'ELDER_MEMORY_001', path: '/elder/memory/:sessionId', title: '회상 대화', Screen: ELDER_MEMORY_001 },
-  { id: 'ELDER_MEMORY_002', path: '/elder/memory/:sessionId/done', title: '회상 마무리' },
   // 12/2 오늘 사진 다시 보기 — 회상이 끝난 뒤 [오늘 사진] · 지난 회상(한 주) · 지난 날 이야기
   { id: 'ELDER_RECALL_001', path: '/elder/recall', title: '오늘 나눈 이야기', Screen: ELDER_RECALL_001 },
   { id: 'ELDER_RECALL_002', path: '/elder/recall/past', title: '지난 회상', Screen: ELDER_RECALL_001 },
@@ -144,6 +143,8 @@ export default function App() {
       {/* 11/23 옛 주소 — 올린 사진·가족 일기 쓰기·확인은 사진첩·오늘 소식으로 합쳐짐 */}
       <Route path="/groups/:roomId/photos" element={<Navigate to="/photos" replace />} />
       <Route path="/fdiary/*" element={<Navigate to="/fdiary" replace />} />
+      {/* 12/14 회상 마무리(ELDER_MEMORY_002)는 만들지 않음 — 마무리는 대화 화면 안, 다시 보기는 오늘 나눈 이야기 */}
+      <Route path="/elder/memory/:sessionId/done" element={<Navigate to="/elder/recall" replace />} />
       <Route path="*" element={<NotFound />} />
     </Routes>
   )

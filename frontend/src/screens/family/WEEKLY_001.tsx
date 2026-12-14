@@ -387,8 +387,9 @@ function Recs({ recs, roomId, weekStart, reload }: { recs: WeeklyRec[]; roomId: 
     x.kind === 'PHOTO' ? <Link className={cls} to="/upload">{body}</Link>
       : x.kind === 'NEWS' ? <Link className={cls} to="/fdiary">{body}</Link>
         : x.kind === 'ASK' ? <button type="button" className={cls} disabled={busy} onClick={() => ask(x.question!)}>{body}</button>
-          // 어르신 번호가 있으면 바로 걸고, 없으면 전화 앱만 연다 (D142)
-          : <a className={cls} href={`tel:${room?.elder_phone ?? ''}`}>{body}</a>
+          // 어르신 번호가 있으면 바로 걸고, 없으면 번호 넣는 가족방 설정으로 — 빈 tel: 은 아이폰에서 오류 창 (12/13)
+          : room?.elder_phone ? <a className={cls} href={`tel:${room.elder_phone}`}>{body}</a>
+            : <Link className={cls} to={`/groups/${roomId}/members`}>{body}</Link>
   const text = (x: WeeklyRec) => (
     <span className="tx"><b>{x.title}</b><span>{x.why}</span>{x.note && <small>{x.note}</small>}</span>
   )

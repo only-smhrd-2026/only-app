@@ -139,6 +139,7 @@ export const ART = {
 }
 /** 오늘 날짜(한국 시간) 글자. 날이 바뀌었는지 볼 때만 쓴다 */
 const kstDate = () => new Date().toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' })
+const kstHour = () => (new Date().getUTCHours() + 9) % 24
 /** '11월 23일 일요일' (한국 시간) */
 const todayLabel = () => new Date().toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', weekday: 'long' })
 
@@ -199,6 +200,7 @@ export default function ELDER_HOME_001() {
     reload()
   }, [reload])
 
+  const [hour, setHour] = useState(kstHour) // 홈을 열 때·다시 돌아올 때 시각(한국)
   useEffect(() => {
     if (preview) return
     const onVisibilityChange = () => {
@@ -208,6 +210,7 @@ export default function ELDER_HOME_001() {
       }
       const hidden = hiddenAt.current
       hiddenAt.current = null
+      setHour(kstHour()) // 켜 둔 채 17시를 넘겨 돌아와도 일기 권유·시간대 인사가 바뀌게 (12/14)
       // 마지막으로 읽은 날과 오늘이 다르거나(켜 둔 채 자정을 넘긴 경우 포함) 30분 넘게 숨어 있었을 때만 다시 읽는다
       const dayChanged = loadedDate.current !== null && loadedDate.current !== kstDate()
       const longHidden = hidden !== null && Date.now() - hidden >= STALE_MS
@@ -240,7 +243,6 @@ export default function ELDER_HOME_001() {
   const paused = preview ? null : readPaused()
   const pick = home?.today_pick ?? null
   // 일기는 17시부터 권한다 (11/25 실사용: 회상을 마치자마자 일기를 권하면 바빴다). 일기 칸은 언제든 눌린다
-  const [hour] = useState(() => (new Date().getUTCHours() + 9) % 24) // 홈을 열 때 시각(한국)
   const diaryTime = hour >= DIARY_FROM
   const msg: Msg = paused ? 'paused'
     : askAlbum && !pick ? 'nophoto'

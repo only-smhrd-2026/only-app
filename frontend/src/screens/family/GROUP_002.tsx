@@ -379,7 +379,7 @@ function RoomTab() {
 
   // 추억·일기 시간(24칸)·사시는 동네(17칸)는 판에서, 나머지는 칩으로 바로
   const [timeSets, chipSets] = [SETS.slice(0, 3), SETS.slice(3)]
-  const fontPx = SETS[1].opts.find((o) => o[0] === room.font_size)?.[2]
+  const fontPx = SETS.find((s) => s.key === 'font_size')?.opts.find((o) => o[0] === room.font_size)?.[2]
 
   return (
     <main className="fam-stack gr">
@@ -630,7 +630,6 @@ function RoomTab() {
             )}
           </div>
         ))}
-        {!sheet && note === undefined && error === undefined ? null : null}
       </section>
 
       {/* 제목 없이 빨간 바탕 흰 글씨 — 누르면 확인 판이 한 번 더 묻는다 (11/30 실사용 ⑧) */}
