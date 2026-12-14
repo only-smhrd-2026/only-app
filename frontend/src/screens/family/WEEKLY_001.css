@@ -113,7 +113,7 @@
 .wk-sig small { font-size:13px; font-weight:600; opacity:.85; }
 .wk-rail { display:flex; gap:10px; overflow-x:auto; scroll-snap-type:x mandatory; scroll-padding:0 var(--gut); padding:2px var(--gut) 6px; scrollbar-width:none; }
 .wk-story { flex:0 0 84%; margin:0; display:flex; flex-direction:column; overflow:hidden; padding:0; scroll-snap-align:start; }
-.wk-story img { display:block; width:100%; aspect-ratio:4/3; object-fit:cover; background:var(--bg2); }
+.wk-story img { display:block; width:100%; aspect-ratio:4/3; object-fit:contain; background:var(--bg2); } /* 세로 사진도 잘리지 않게 — 가족 홈 사진과 같은 방식 (12/14) */
 .wk-story > div { display:flex; flex-direction:column; gap:6px; padding:12px 14px 14px; }
 .wk-story small { color:var(--ink3); font-size:13px; }
 .wk-story q { color:var(--ink3); font-size:14px; quotes:none; }
