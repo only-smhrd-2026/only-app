@@ -45,7 +45,8 @@
 .fam-badge { position:absolute; top:5px; right:3px; box-sizing:border-box; min-width:18px; height:18px; padding:0 4px; border-radius:9px; background:var(--rec); color:#fff; font:800 11px/18px var(--font); font-style:normal; text-align:center; box-shadow:0 0 0 2px var(--bg); }
 
 /* 본문 — 이 칸만 스크롤 */
-.fam-body { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; }
+.fam-body { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; }
+.fam-body::-webkit-scrollbar { display:none; } /* PC·흉내 화면에서 카드 옆에 늘 보이던 막대 (12/14). 스크롤은 그대로 */
 .fam-body :is(input, textarea) { scroll-margin-bottom:20px; } /* 키보드 위로 맞출 때 칸 아래 여백 (11/27 아이폰) */
 /* 틀 안에 들어온 옛 화면: 화면 높이·바탕은 틀이 맡는다 */
 .fam-body .fam-skin { min-height:0; background:transparent; }

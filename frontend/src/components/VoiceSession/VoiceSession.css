@@ -55,7 +55,17 @@
   margin: 0 calc(-1 * var(--elder-pad));
   padding: 0 var(--elder-pad) 8px;
   background: var(--elder-bg);
-  box-shadow: 0 10px 10px -10px rgba(74, 45, 10, 0.18);
+}
+/* 띠 밑으로 지나가는 말풍선이 칼로 자른 듯 끊겨 보였다 → 띠 아래 16px 를 바탕색에서 투명으로 흐리게 (12/14, 예전 그림자 대신) */
+.vs-band--small::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 16px;
+  background: linear-gradient(var(--elder-bg), transparent);
+  pointer-events: none;
 }
 .elder .vs-band--small .vs-photo { min-height: 0; }
 .vs-band--small .elder-zoomtag { display: none; }
