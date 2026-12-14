@@ -34,8 +34,11 @@
 .home-dot svg path { fill:none; }
 .home-dot.alert { background:var(--rec); }
 .home-dot.later { background:none; box-shadow:inset 0 0 0 1.5px #E6DFD3; }
-.home-legend { display:flex; flex-wrap:wrap; gap:4px 12px; justify-content:center; margin:-4px 0 0; font-size:12.5px; color:var(--text-3); }
+.home-legend { display:flex; flex-wrap:wrap; gap:2px 12px; justify-content:center; margin:-4px 0 0; font-size:12.5px; color:var(--text-3); }
 .home-legend > span { display:inline-flex; align-items:center; gap:5px; }
+/* 한 줄에 다 안 들어가 4+1 로 떨어졌다 → 늘 기분 3개 / 표시 2개 두 줄 (12/14). ::after 가 줄을 끊는다 (줄 간격 2px×2 = 4px) */
+.home-legend::after { content:''; order:1; flex-basis:100%; }
+.home-legend > span:nth-child(n+4) { order:2; }
 .home-legend .home-dot { width:16px; height:16px; font-size:10px; }
 .home-legend .home-dot svg { width:15px; height:15px; stroke-width:2; }
 .home-alertline { display:flex; gap:10px; align-items:center; margin:0; padding:11px 12px; border-radius:14px; background:var(--rec-soft); color:var(--rec); font-size:15px; font-weight:700; }
