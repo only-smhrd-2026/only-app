@@ -1,0 +1,53 @@
+# 배포용 (docker compose --profile deploy). {$DOMAIN} 은 .env 의 DOMAIN. Let's Encrypt 인증서 자동 (D7).
+# 화면(frontend/dist)은 Caddy 가 직접 서빙, /api/* 만 api 컨테이너로 넘김. 단일 오리진이라 CORS 없음.
+{$DOMAIN} {
+	encode gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(self), microphone=(self), geolocation=()"
+		X-Frame-Options "DENY"
+		Content-Security-Policy-Report-Only "default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob: data:; connect-src 'self'; font-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
+		-Server
+	}
+
+	# 사진 업로드 배치(장당 10MB × 20장 + 여유)만 크게, 나머지 API 는 5MB (이미지 폭탄 1차 방어)
+	@upload path /api/rooms/*/photos
+	handle @upload {
+		request_body {
+			max_size 220MB
+		}
+		reverse_proxy api:8000
+	}
+
+	# 어르신 카메라 사진 1장(서버 UPLOAD_MAX_BYTES 10MB + 여유). 기기 쿠키만 있으면 부르는 주소라 위 220MB 에 넣지 않는다.
+	# 이 칸이 없으면 아래 5MB 에 걸려 5~10MB 폰 사진이 서버에 닿기도 전에 413 으로 끊긴다
+	@camera path /api/elder/photos
+	handle @camera {
+		request_body {
+			max_size 12MB
+		}
+		reverse_proxy api:8000
+	}
+
+	handle /api/* {
+		request_body {
+			max_size 5MB
+		}
+		reverse_proxy api:8000
+	}
+
+	# SPA: 파일이 없으면 index.html (React Router 가 경로를 처리)
+	handle {
+		# 캐시 표시가 없으면 안드로이드 크롬은 '마지막 수정 뒤 지난 시간의 10%' 동안 옛 index.html 을 쓴다
+		# (배포 뒤 갤럭시만 옛 화면, 11/30). 껍데기·sw.js 는 매번 서버에 묻고, 이름에 해시가 붙은 /assets 만 오래 둔다
+		@hashed path /assets/*
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+		@shell not path /assets/*
+		header @shell Cache-Control "no-cache"
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

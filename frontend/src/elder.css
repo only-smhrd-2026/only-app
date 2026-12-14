@@ -1,0 +1,452 @@
+/*
+ * 어르신 화면 규격 (11/23 시안 옮기기 — D51 의 보라·88px 를 바꿈, 시안 설계자료/목업_1120/src/style.css 그대로).
+ * 색: 꿀 노랑 + 크림 바탕 + 코코아 글자(꼬마심심이 색). 으뜸 버튼 = 노랑 그라데이션(brand-hi→brand) + 코코아 글자 + lip 테두리·턱 그림자,
+ * 버금 버튼 = 흰 카드 + edge 테두리 1.5px. 테두리는 누르는 것에만, 말풍선·카드는 그림자(sh1·sh2)만.
+ * 크기: 결정·말하기 버튼 76px · 답 버튼(칩) 56px · 작은 버튼 48px · 모서리 24px. 글자 Pretendard 600/700/800, 자간 -.015em.
+ * 글자 크기 단계는 <html data-font="L|XL|XXL"> = 22·24(기본)·28px, 긴 글은 한 단계 작게 (lib/elderFont 가 서버 설정으로 건다).
+ * 색·크기는 이 파일의 변수(--elder-*)와 공통 클래스로만 쓴다. 가장자리 20 · 사이 12 (4의 배수).
+ */
+@font-face { font-family: Pretendard; font-weight: 400; font-display: swap; src: url('/fonts/Pretendard-Regular.subset.woff2') format('woff2'); }
+@font-face { font-family: Pretendard; font-weight: 600; font-display: swap; src: url('/fonts/Pretendard-SemiBold.subset.woff2') format('woff2'); }
+@font-face { font-family: Pretendard; font-weight: 700; font-display: swap; src: url('/fonts/Pretendard-Bold.subset.woff2') format('woff2'); }
+@font-face { font-family: Pretendard; font-weight: 800; font-display: swap; src: url('/fonts/Pretendard-ExtraBold.subset.woff2') format('woff2'); }
+
+:root {
+  --elder-font: Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif;
+  --elder-font-size: 24px;
+  --elder-font-size-lg: 30px;
+  --elder-font-size-s: 22px;
+  --elder-font-size-long: 22px;
+  --elder-btn-height: 76px;      /* 결정·말하기 버튼 */
+  --elder-chip-height: 56px;     /* 답 버튼 */
+  --elder-sm-height: 48px;       /* 작은 버튼(지난 일기 보기·안 보낼래요) */
+  --elder-btn-font: 24px;
+  --elder-gap: 12px;
+  --elder-pad: 20px;
+  --elder-radius: 24px;
+  --elder-edge-w: 1.5px;
+  --elder-bub-w: 0px;            /* 말풍선은 테두리 없이 그림자만 */
+  /* 색 — 꼬마심심이: 몸의 꿀 노랑 · 눈과 입의 코코아 · 잎의 초록. 바탕은 옅은 크림, 카드는 흰색 */
+  --elder-bg: #f7f3ec;
+  --elder-bg2: #eee8de;
+  --elder-card: #ffffff;         /* = 시안 surf */
+  --elder-fg: #2a1b10;           /* = 시안 ink. 크림 바탕 대비 15:1 */
+  --elder-ink2: #5a4838;
+  --elder-ink3: #74645a;
+  --elder-line: #e7ded1;
+  --elder-edge: #9b8a77;         /* 누르는 것의 테두리 */
+  --elder-primary: #ffc83d;      /* = 시안 brand */
+  --elder-brand-hi: #ffdc78;
+  --elder-primary-fg: #2a1b10;   /* = 시안 on-brand. 노랑 위 코코아 11:1 */
+  --elder-lip: #b87c00;
+  --elder-soft: #fff1c2;
+  --elder-acc: #6b4700;
+  --elder-dot: #ffffff;
+  --elder-glow: #ffe9a8;
+  --elder-danger: #a61b13;       /* = 시안 rec (녹음 점·배지) */
+  --elder-rec-soft: #fce8e6;
+  --elder-rec-ink: #7a120c;
+  --elder-ok: #2f6b2a;
+  --elder-off: #5a4838;          /* 못 누르는 버튼 글자 */
+  --elder-t1: #fff1c2;
+  --elder-t1e: #8a5a12;
+  --elder-t2: #ffe3d8;
+  --elder-t2e: #9a3b1f;
+  --elder-t3: #e2f1d4;
+  --elder-t3e: #3a6a22;
+  --elder-t4: #ddebf7;
+  --elder-t4e: #2a5f8c;
+  --elder-ai: #ffffff;           /* 심심이 말풍선 */
+  --elder-ai-e: #e7ded1;
+  --elder-me: #fff1c2;           /* 내 말 */
+  --elder-me-e: #b87c00;
+  --elder-me-f: #2a1b10;
+  --elder-badge: #a61b13;
+  --elder-badge-f: #ffffff;
+  --elder-badge-e: #a61b13;
+  --elder-sh1: 0 1px 2px rgba(74, 45, 10, .06), 0 8px 18px -8px rgba(74, 45, 10, .2);
+  --elder-sh2: 0 2px 6px rgba(74, 45, 10, .08), 0 20px 36px -18px rgba(74, 45, 10, .38);
+  --elder-ease: cubic-bezier(.2, .8, .2, 1);
+}
+html[data-font='L'] { --elder-font-size: 22px; --elder-font-size-s: 20px; --elder-btn-font: 22px; --elder-font-size-long: 20px; --elder-font-size-lg: 28px; }
+html[data-font='XXL'] { --elder-font-size: 28px; --elder-font-size-s: 26px; --elder-btn-font: 28px; --elder-font-size-long: 24px; --elder-font-size-lg: 34px; }
+
+/* ───── 화면 틀 ───── */
+.elder {
+  position: relative;
+  box-sizing: border-box;
+  min-height: 100dvh;
+  padding: 16px max(var(--elder-pad), env(safe-area-inset-right, 0px)) var(--elder-pad) max(var(--elder-pad), env(safe-area-inset-left, 0px));
+  background: var(--elder-bg);
+  color: var(--elder-fg);
+  font-family: var(--elder-font);
+  font-size: var(--elder-font-size);
+  font-weight: 600;
+  line-height: 1.38;
+  letter-spacing: -.015em;
+  word-break: keep-all;
+  -webkit-font-smoothing: antialiased;
+  display: flex;
+  flex-direction: column;
+  gap: var(--elder-gap);
+  max-width: 560px;
+  margin: 0 auto;
+}
+.elder--fit { height: 100dvh; min-height: 0; overflow: hidden; }
+.elder button, .elder input { font-family: inherit; letter-spacing: inherit; }
+.elder h1, .elder h2, .elder p { margin: 0; }
+.elder h1 { font-size: var(--elder-font-size-lg); font-weight: 800; letter-spacing: -.035em; line-height: 1.24; text-wrap: balance; }
+.elder-text { font-size: var(--elder-font-size); margin: 0; word-break: keep-all; }
+.elder-text--lg { font-size: var(--elder-font-size-lg); font-weight: 800; letter-spacing: -.035em; line-height: 1.24; }
+.elder-sub { font-size: var(--elder-font-size-s); color: var(--elder-ink2); text-wrap: pretty; }
+.elder-eyebrow { font-size: var(--elder-font-size-s); font-weight: 700; color: var(--elder-ink2); line-height: 1.2; }
+.elder-sr { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.elder-nb { white-space: nowrap; }
+.elder-grow { flex: 1; min-height: 0; }
+.elder-center { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; }
+.elder-row { display: flex; gap: 10px; }
+.elder-row > .elder-btn { flex: 1; width: auto; }
+.elder-col { display: flex; flex-direction: column; gap: 10px; }
+.elder-stack { display: flex; flex-direction: column; gap: var(--elder-gap); }
+.elder-bottom { margin-top: auto; }
+.elder-face { font-size: 1.25em; line-height: 1; font-family: 'Apple Color Emoji', 'Noto Color Emoji', 'Segoe UI Emoji', sans-serif; }
+.elder-ic { flex: none; width: 1.15em; height: 1.15em; }
+
+/* ───── 누르는 것 — 으뜸은 꿀 노랑(위가 살짝 밝은 찰흙 느낌), 버금은 흰 카드. 누르면 살짝 들어간다 ───── */
+.elder-btn {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--elder-btn-height);
+  padding: 8px 18px;
+  border: var(--elder-edge-w) solid var(--elder-lip);
+  border-radius: var(--elder-radius);
+  background: linear-gradient(180deg, var(--elder-brand-hi), var(--elder-primary) 62%);
+  color: var(--elder-primary-fg);
+  font-size: var(--elder-btn-font);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -.02em;
+  text-align: center;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 10px 20px -10px var(--elder-lip);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .12s var(--elder-ease), background .12s, box-shadow .12s;
+}
+.elder-btn:active:not(:disabled) { transform: scale(.97); background: var(--elder-primary); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4); }
+.elder-btn--secondary { border-color: var(--elder-edge); background: var(--elder-card); color: var(--elder-fg); box-shadow: var(--elder-sh1); }
+.elder-btn--secondary:active:not(:disabled) { background: var(--elder-bg2); box-shadow: none; }
+.elder-btn:disabled { border-color: transparent; background: var(--elder-bg2); color: var(--elder-ink2); box-shadow: none; cursor: default; }
+.elder-btn--sm { width: auto; min-height: var(--elder-sm-height); padding: 4px 14px; border-radius: 16px; font-size: 20px; box-shadow: none; }
+.elder-btn--sm .elder-ic { width: 22px; height: 22px; }
+/* 어르신 하위 화면 위 [← 뒤로] (D97) — 화면 위 여백(16)을 버튼 자리만큼 늘려 내용과 겹치지 않게. 팝업(z 20·21)이 위를 덮는다 */
+.elder-backed { position: relative; max-width: 560px; margin: 0 auto; }
+.elder-backed > .elder { padding-top: 68px; }
+.elder-back { position: absolute; top: 10px; left: var(--elder-pad); z-index: 10; gap: 2px; padding-left: 8px; }
+/* 가로로 긴 버튼: 왼쪽 동그란 그림 + 글 + 오른쪽 화살표 */
+.elder-btn--wide { justify-content: flex-start; padding: 8px 16px; text-align: left; }
+.elder-lead { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--elder-soft); color: var(--elder-acc); }
+.elder-lead .elder-ic { width: 26px; height: 26px; }
+.elder-go { margin-left: auto; display: grid; color: var(--elder-ink3); }
+.elder-go .elder-ic { width: 24px; height: 24px; }
+.elder-tick { margin-left: auto; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--elder-fg); color: #fff; }
+.elder-tick .elder-ic { width: 18px; height: 18px; }
+/* 고른 것 (설정 3칸·처음 연결 고르기·사진첩 칩) */
+.elder-btn--on, .elder-btn--on:active:not(:disabled), .elder-chip--on, .elder-chip--on:active:not(:disabled) { border-color: var(--elder-lip); background: var(--elder-primary); color: var(--elder-primary-fg); box-shadow: 0 0 0 3px var(--elder-lip) inset; }
+/* 으뜸 버튼 안의 흰 동그라미 그림 */
+.elder-dot { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--elder-dot); color: var(--elder-fg); }
+.elder-dot .elder-ic { width: 24px; height: 24px; }
+html[data-font='XXL'] .elder-dot { width: 36px; height: 36px; }
+.elder-btn:disabled .elder-dot { background: var(--elder-line); color: var(--elder-ink2); }
+/* 듣는 중: 같은 노란 버튼 그대로, 점만 빨갛게 깜빡 — 화면 폭 빨강은 '전화 끊기'로 읽혀서 */
+.elder-btn--rec .elder-dot { background: var(--elder-danger); color: #fff; animation: elder-blink 1.2s ease-in-out infinite; }
+.elder-chip {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--elder-chip-height);
+  padding: 4px 16px;
+  border: var(--elder-edge-w) solid var(--elder-edge);
+  border-radius: 999px;
+  background: var(--elder-card);
+  color: var(--elder-fg);
+  font-size: var(--elder-font-size-s);
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.elder-chip:active:not(:disabled) { background: var(--elder-bg2); }
+.elder-chip:disabled { border-color: transparent; background: var(--elder-bg2); color: var(--elder-ink2); cursor: default; }
+.elder-btn:focus-visible, .elder-chip:focus-visible, .elder-bub:focus-visible, .elder-tile:focus-visible, .elder-ask:focus-visible, .elder-paper:focus-visible {
+  outline: 3px solid var(--elder-fg);
+  outline-offset: 3px;
+}
+
+/* ───── 꼬마심심이의 말 — 흰 카드, 테두리 없이 그림자. 누르면 다시 들려준다(스피커 표시) ───── */
+.elder-bub, .elder-ask, .elder-paper {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 16px 18px;
+  border: 0;
+  border-radius: var(--elder-radius);
+  background: var(--elder-ai);
+  color: var(--elder-fg);
+  font-size: var(--elder-font-size);
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: left;
+  text-wrap: pretty;
+  box-shadow: var(--elder-sh1);
+  cursor: pointer;
+  transition: background .12s;
+}
+.elder-bub:active, .elder-ask:active, .elder-paper:active { background: var(--elder-bg2); }
+.elder-bub--long, .elder-paper { font-size: var(--elder-font-size-long); }
+.elder-spk-dot { display: inline-grid; place-items: center; width: 1.3em; height: 1.3em; margin-left: 8px; vertical-align: -.26em; border-radius: 50%; background: var(--elder-soft); color: var(--elder-acc); }
+.elder-spk-dot .elder-ic { width: .74em; height: .74em; }
+.elder-speaking .elder-spk-dot, .elder-saying .elder-spk-dot { background: var(--elder-primary); color: var(--elder-primary-fg); animation: elder-beat .9s ease-in-out infinite; }
+.elder-bub--tail::before { content: ''; position: absolute; left: -6px; bottom: 24px; width: 14px; height: 14px; background: inherit; border-bottom-left-radius: 4px; transform: rotate(45deg); }
+.elder-bub--up::before { content: ''; position: absolute; left: 50%; top: -6px; width: 14px; height: 14px; margin-left: -7px; background: inherit; border-top-left-radius: 4px; transform: rotate(45deg); }
+.elder-bub--down::before { content: ''; position: absolute; left: 50%; bottom: -6px; width: 14px; height: 14px; margin-left: -7px; background: inherit; transform: rotate(45deg); }
+/* 옛 말풍선(.elder-ask·.elder-paper — 마음 체크·일기)의 스피커 그림 */
+.elder-ask, .elder-paper { display: flex; align-items: flex-end; gap: 8px; }
+.elder-spk { flex: none; width: 30px; height: 30px; margin-bottom: 2px; color: var(--elder-acc); }
+.elder-saying { box-shadow: 0 0 0 3px var(--elder-primary), var(--elder-sh1); }
+.elder-paper > span { flex: 1; min-width: 0; align-self: stretch; overflow: hidden; overflow-wrap: anywhere; }
+/* 긴 글 상자 아래쪽 흐림 + 안내 — 끝까지 내리면 사라진다 (가족 소식·일기 상자 안 스크롤) */
+.elder-paper-more { position: absolute; left: 0; right: 0; bottom: 0; padding-top: 1.4em; text-align: center; font-size: 18px; font-weight: 700; color: var(--elder-acc); background: linear-gradient(to bottom, rgba(255, 255, 255, 0), var(--elder-ai) 55%); pointer-events: none; }
+/* 심심이 + 말풍선 한 줄 */
+.elder-greet { display: flex; align-items: flex-end; gap: 10px; }
+.elder-greet > .elder-sim { width: 84px; height: auto; }
+.elder-greet > .elder-bub, .elder-greet > p { flex: 1; }
+.elder-sim { display: block; height: auto; flex: none; pointer-events: none; filter: drop-shadow(0 10px 8px rgba(60, 35, 0, .16)); }
+/* 남는 자리만큼 커지는 꼬마심심이 */
+.elder-simflex { flex: 1 1 0; min-height: 64px; max-height: 168px; width: auto; max-width: 100%; object-fit: contain; align-self: center; }
+.elder-halo { position: relative; display: grid; place-items: center; }
+.elder-halo::before { content: ''; position: absolute; width: 118%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(closest-side, var(--elder-glow), rgba(255, 255, 255, 0)); }
+.elder-halo .elder-sim { position: relative; }
+.elder-wait .elder-sim { animation: elder-bob 1.6s ease-in-out infinite; }
+.elder-pop { animation: elder-pop .5s cubic-bezier(.2, 1.5, .4, 1) both; }
+
+/* 안내 상자 · 보냈어요 · 받침 */
+.elder-info { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border-radius: 20px; background: var(--elder-bg2); font-size: var(--elder-font-size-s); line-height: 1.4; text-wrap: pretty; }
+.elder-info .elder-ic { width: 30px; height: 30px; margin-top: 2px; }
+.elder-sent-ok { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; margin: 0; padding: 4px 12px; border-radius: 20px; background: var(--elder-soft); font-size: var(--elder-font-size-s); font-weight: 700; }
+.elder-sent-ok .elder-ic { width: 26px; height: 26px; }
+.elder-moodline { display: flex; align-items: center; gap: 8px; font-size: var(--elder-font-size-s); font-weight: 700; color: var(--elder-ink2); }
+.elder-moodline .elder-ic { width: 1.4em; height: 1.4em; }
+.elder-tag { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; padding: 4px 12px; border-radius: 999px; background: var(--elder-bg2); font-size: 20px; font-weight: 700; }
+.elder-tag .elder-ic { width: 20px; height: 20px; }
+/* 아래 받침: 누르는 것은 여기 한곳에 모은다(말은 위, 누르는 것은 아래). 늘 화면 맨 아래 */
+.elder-dock {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: auto calc(-1 * var(--elder-pad)) calc(-1 * var(--elder-pad));
+  padding: 14px var(--elder-pad) var(--elder-pad);
+  border-radius: 28px 28px 0 0;
+  background: var(--elder-card);
+  box-shadow: 0 -8px 24px -14px rgba(74, 45, 10, .3);
+}
+.elder-badge {
+  position: absolute;
+  top: -6px;
+  right: -4px;
+  box-sizing: border-box;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 9px;
+  display: grid;
+  place-items: center;
+  border-radius: 17px;
+  background: var(--elder-badge);
+  color: var(--elder-badge-f);
+  font-size: 20px;
+  font-style: normal;
+  font-weight: 800;
+  letter-spacing: 0;
+  box-shadow: 0 0 0 3px var(--elder-bg);
+}
+.elder-av { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--elder-t2); color: var(--elder-t2e); font-weight: 800; }
+/* 기다림 표시 */
+.elder-dots { display: inline-flex; gap: 5px; margin-left: 8px; vertical-align: middle; }
+.elder-dots i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: elder-hop 1s ease-in-out infinite; }
+.elder-dots i:nth-child(2) { animation-delay: .15s; }
+.elder-dots i:nth-child(3) { animation-delay: .3s; }
+.elder-bars { display: inline-flex; align-items: center; gap: 3px; height: 24px; margin-left: 4px; }
+.elder-bars i { width: 4px; height: 100%; border-radius: 2px; background: currentColor; animation: elder-wave .9s ease-in-out infinite; }
+.elder-bars i:nth-child(2) { animation-delay: .15s; }
+.elder-bars i:nth-child(3) { animation-delay: .3s; }
+.elder-bars i:nth-child(4) { animation-delay: .45s; }
+
+/* ───── 아래에서 올라오는 판 ───── */
+.elder-scrim { position: fixed; inset: 0; z-index: 20; background: rgba(17, 12, 8, .5); animation: elder-fade .2s ease-out both; }
+.elder-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 21;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 560px;
+  max-height: 94dvh;
+  margin: 0 auto;
+  overflow-y: auto;
+  padding: 10px 16px calc(22px + env(safe-area-inset-bottom, 0px));
+  border-radius: 30px 30px 0 0;
+  background: var(--elder-bg);
+  color: var(--elder-fg);
+  font-family: var(--elder-font);
+  font-size: var(--elder-font-size);
+  font-weight: 600;
+  line-height: 1.38;
+  letter-spacing: -.015em;
+  animation: elder-up .32s var(--elder-ease) both;
+}
+.elder-sheet::before { content: ''; align-self: center; flex: none; width: 44px; height: 5px; border-radius: 3px; background: var(--elder-line); }
+.elder-sheet h1 { font-size: var(--elder-font-size-lg); font-weight: 800; letter-spacing: -.035em; line-height: 1.24; text-wrap: balance; }
+/* 화면 가득 덮는 판(사진 크게 보고 고르기·지난 일기 한 편). 열 때 판 자체가 포커스를 받는다(openCover) — 판엔 선 없음 */
+.elder-cover:focus { outline: none; }
+.elder-cover {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  box-sizing: border-box;
+  padding: 16px var(--elder-pad) var(--elder-pad);
+  border: 0;
+  outline: 0;
+  background: var(--elder-bg);
+  color: var(--elder-fg);
+  font-family: var(--elder-font);
+  font-size: var(--elder-font-size);
+  font-weight: 600;
+  line-height: 1.38;
+  letter-spacing: -.015em;
+}
+.elder-cover[open] { display: flex; flex-direction: column; gap: var(--elder-gap); }
+.elder-cover::backdrop { background: var(--elder-bg); }
+
+/* ───── 사진 (D60, components/ElderPhoto) — 자르지 않고 그대로, 인화지처럼 흰 종이 위에. 종이는 사진 크기에 맞춘다.
+   칸(.elder-photo-box)은 남는 자리를 차지하고, 사진은 그 안에서 가장 크게 가운데 (container 단위로 칸 크기를 안다) ───── */
+.elder-photo-box { position: relative; flex: none; height: 140px; border-radius: 20px; overflow: hidden; background: var(--elder-bg2); }
+.elder-photo-box > img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
+.elder-photo-box--grow { flex: 1 1000 150px; min-height: 110px; height: auto; }
+.elder-photo-box--talk { flex: 1 1 0; min-height: 36dvh; }
+.elder-photo-box--whole {
+  container-type: size;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  overflow: visible;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+/* 12/2 팀원 실사용 '사진 주변 흰색 때문에 작아 보임' — 흰 인화지 테두리를 빼고 칸 가득(자르지는 않음, D60) */
+.elder-photo-paper { position: relative; display: block; border-radius: 16px; overflow: hidden; box-shadow: var(--elder-sh1); line-height: 0; transition: transform .12s var(--elder-ease); }
+.elder-photo-box--whole:active .elder-photo-paper { transform: scale(.985); }
+.elder-photo-paper > img { display: block; width: auto; height: auto; max-width: 100cqw; max-height: 100cqh; }
+.elder-zoomtag { position: absolute; right: 10px; bottom: 10px; display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 14px 0 12px; border-radius: 22px; background: rgba(255, 255, 255, .94); color: var(--elder-fg); font-size: 20px; font-weight: 700; line-height: 1; box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }
+.elder-zoomtag .elder-ic { width: 22px; height: 22px; }
+.elder-photo-box--whole:focus-visible { outline: 3px solid var(--elder-fg); outline-offset: 3px; }
+/* 사진·그림이 없는 일기: 그림 자리에 기분 얼굴을 크게 (D75) */
+.elder-mood-pic { display: flex; align-items: center; justify-content: center; background: none; }
+.elder-mood-pic .elder-ic { width: 96px; height: 96px; }
+/* 크게 보기: 화면 가득, 어두운 바탕. 아무 데나 누르면 닫힌다 */
+.elder-zoom { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 16px; border: 0; outline: 0; background: #110d0a; color: #ffffff; font-family: var(--elder-font); }
+.elder-zoom[open] { display: flex; flex-direction: column; gap: 10px; }
+.elder-zoom::backdrop { background: #110d0a; }
+.elder-zoom > img { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
+.elder-zoom > p { flex: none; margin: 0; text-align: center; font-size: var(--elder-font-size-s); font-weight: 600; }
+.elder-photo { width: 100%; max-height: 40vh; object-fit: contain; border-radius: 20px; }
+
+/* ───── 마음 체크 (ELDER_MOOD_002 가 쓴다) ───── */
+.elder-steps { flex: none; display: flex; justify-content: center; gap: 10px; padding-top: 4px; }
+.elder-steps i { width: 14px; height: 14px; border-radius: 50%; background: var(--elder-line); }
+.elder-steps i.on { background: var(--elder-fg); }
+.elder-answers { flex: none; display: grid; gap: 10px; margin-top: auto; }
+.elder-answers .elder-chip { border-radius: 20px; min-height: 60px; }
+.elder-two { flex: none; display: grid; grid-template-columns: 1.5fr 1fr; gap: 10px; }
+
+@keyframes elder-blink { 50% { opacity: .25; } }
+@keyframes elder-beat { 50% { transform: scale(1.16); } }
+@keyframes elder-bob { 50% { transform: translateY(-4px); } }
+@keyframes elder-hop { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(-6px); } }
+@keyframes elder-wave { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
+@keyframes elder-fade { from { opacity: 0; } }
+@keyframes elder-up { from { transform: translateY(100%); } }
+@keyframes elder-pop { from { opacity: 0; transform: scale(.6) translateY(16px); } }
+@keyframes elder-ring { from { opacity: .95; transform: scale(.97); } to { opacity: 0; transform: scale(1.05); } }
+@media (prefers-reduced-motion: reduce) {
+  .elder-pop, .elder-sheet, .elder-scrim, .elder-wait .elder-sim, .elder-saying .elder-spk-dot, .elder-bars i, .elder-dots i, .elder-btn--rec .elder-dot { animation: none; }
+  .elder-btn, .elder-bub, .elder-photo-paper { transition: none; }
+}
+
+/* 더 갈 수 없을 때(ElderStop) — 심심이 + 가운데 말 + [다시 보기] */
+.elder-stop { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; text-align:center; }
+.elder-stop .elder-btn { align-self:stretch; }
+
+/* ───── 어르신 달력 (components/ElderCalendar — 지난 가족 소식·지난 일기). 11/27 팀 회의: 어르신이 쓰니 크게 크게 ─────
+   있는 날만 사진 칸(누름·테두리), 나머지는 날짜 글자만 */
+.fcal-month { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
+.fcal-month b { font-size: var(--elder-font-size-lg); }
+.fcal-month .elder-btn { width: auto; justify-self: start; font-size: var(--elder-font-size-s); }
+.fcal-month > :last-child { justify-self: end; }
+.fcal-week, .fcal-grid { flex: none; display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px 4px; }
+.fcal-week span { text-align: center; font-size: var(--elder-font-size-s); font-weight: 800; color: var(--elder-ink2); }
+.fcal-week span:first-child { color: var(--elder-t2e); }
+.fcal-day { position: relative; aspect-ratio: 3 / 4; display: grid; place-items: center; border-radius: 12px; font-size: var(--elder-font-size-s); font-weight: 800; color: var(--elder-ink3); }
+.fcal-day.today { box-shadow: inset 0 0 0 3px var(--elder-edge); color: var(--elder-fg); }
+.fcal-day.fut { opacity: .35; }
+button.fcal-day { padding: 0; overflow: hidden; border: 2px solid var(--elder-lip); background: var(--elder-soft); cursor: pointer; }
+button.fcal-day img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+button.fcal-day.sim img { object-fit: contain; padding: 4px; }
+.fcal-num { position: absolute; left: 4px; top: 1px; color: var(--elder-card); font-size: 20px; text-shadow: 0 1px 3px rgba(0, 0, 0, .85); }
+button.fcal-day.sim .fcal-num { color: var(--elder-fg); text-shadow: none; }
+.fcal-cnt { position: absolute; right: 2px; bottom: 2px; min-width: 24px; height: 24px; padding: 0 5px; border-radius: 12px; display: grid; place-items: center; background: var(--elder-fg); color: var(--elder-card); font-size: 16px; }
+.fcal-count { text-align: center; }
+button.fcal-day:focus-visible { outline: 3px solid var(--elder-fg); outline-offset: 2px; }
+/* 한 주 달력 (12/2 — 지난 가족 소식·지난 회상, components/ElderWeek). 2칸×4줄 월→일, 일요일은 맨 아래 가운데. 남는 높이를 다 쓴다 */
+.fwk-nav { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 6px; }
+.fwk-nav b { display: flex; flex-direction: column; align-items: center; line-height: 1.15; font-size: 21px; white-space: nowrap; }
+.fwk-nav .elder-btn { white-space: nowrap; padding-inline: 10px; }
+.fwk-nav small { font-size: 15px; font-weight: 600; color: var(--elder-ink3); }
+.fwk-grid { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.fwk-day { position: relative; min-height: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 18px; background: var(--elder-card); font-size: var(--elder-font-size-lg); font-weight: 800; color: var(--elder-ink3); }
+.fwk-day small { font-size: var(--elder-font-size-s); font-weight: 700; color: var(--elder-ink2); }
+.fwk-day.sun { grid-column: 1 / -1; justify-self: center; width: calc(50% - 4px); }
+.fwk-day.sun small { color: var(--elder-t2e); }
+.fwk-day.fut { opacity: .4; }
+button.fwk-day { padding: 0; border: 3px solid var(--elder-lip); background: var(--elder-soft); color: var(--elder-fg); cursor: pointer; }
+button.fwk-day img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+button.fwk-day.sim img { object-fit: contain; padding: 6px 6px 34px; }
+.fwk-num { position: absolute; left: 0; right: 0; bottom: 0; padding: 6px 0; background: linear-gradient(transparent, rgba(0, 0, 0, .65)); color: var(--elder-card); font-size: var(--elder-font-size-s); text-align: center; line-height: 1; }
+button.fwk-day.sim .fwk-num { background: none; color: var(--elder-fg); }
+.fwk-today { position: absolute; left: 5px; top: 5px; padding: 2px 10px; border-radius: 999px; background: var(--elder-primary); color: var(--elder-primary-fg); font-size: 18px; }
+.fwk-cnt { right: 5px; top: 5px; bottom: auto; min-width: 30px; height: 30px; font-size: 19px; }
+button.fwk-day:focus-visible { outline: 3px solid var(--elder-fg); outline-offset: 2px; }
+
+/* 크게 보기 판(.elder-cover) 왼쪽 위 [‹ 뒤로] — 아래 [닫기] 대신 (11/27 팀 회의). 버튼은 하위 화면 [← 뒤로](.elder-back)와 같은 모양 */
+.elder-cover--backed { padding-top: 68px; }
+/* 크게 보기 아래 [◀ 전 …][다음 … ▶] 한 줄 (가족 소식·지난 일기) */
+.elder-pager { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.elder-pager .elder-btn { width: auto; padding-inline: 10px; }

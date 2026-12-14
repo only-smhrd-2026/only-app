@@ -1,0 +1,13 @@
+/* FDIARY_001 오늘 소식 보내기 — 11/23 시안 f-today(.tpic·.picker.slim·일기 동무 판). 칸·칩·아래 버튼은 steps.css */
+.fd-row { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+.fd-grow { flex:1; min-width:0; }
+
+/* 고른 사진 — 자르지 않고 4:3 칸 안에 다 보이게 */
+.fd-pic { display:flex; flex-direction:column; gap:8px; }
+.fd-photo { border-radius:14px; overflow:hidden; aspect-ratio:4/3; background:var(--line); }
+.fd-photo img { display:block; width:100%; height:100%; object-fit:contain; }
+.st-again { position:relative; cursor:pointer; }
+
+/* [AI로 다듬기] — 글 칸 바로 아래 왼쪽, 확실히 누르는 버튼 (11/30 갤럭시 실사용 ③, 옛 글자 링크 '일기 동무에게 다듬어 달라기') */
+.fd-polish { align-self:flex-start; gap:6px; }
+.fd-inline { min-height:44px; margin:-12px 0; padding:0 2px; border:0; background:none; font:inherit; cursor:pointer; }

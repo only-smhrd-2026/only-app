@@ -1,0 +1,88 @@
+/* HOME_002 — 11/23 시안 f-detail. 공통 틀의 변수·카드·버튼·칩만 쓰고 이 화면 안에서 배치를 정한다. */
+.diary-detail { gap:12px; padding:4px 0 32px; }
+.diary-detail-title { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; } /* 제목은 화면 읽기에만 */
+.diary-detail-card { display:flex; flex-direction:column; gap:12px; padding:0 var(--gut); }
+.diary-detail-head { display:flex; align-items:center; gap:10px; }
+.diary-detail-who { flex:1; min-width:0; display:flex; flex-direction:column; line-height:1.4; overflow-wrap:anywhere; }
+.diary-detail-who b { font-size:15px; }
+.diary-detail-who small { color:var(--text-3); font-size:13px; }
+.diary-detail-photo { position:relative; width:100%; min-height:44px; padding:0; border:0; border-radius:14px; overflow:hidden; background:none; font:inherit; text-align:left; cursor:zoom-in; }
+/* 11/25 피드백: 세로 사진이 화면을 다 채워 한마디가 밀려 내려감 → 화면 높이의 45% 까지만(누르면 크게). 옆 여백은 바탕 그대로 */
+.diary-detail-photo img { display:block; width:100%; height:auto; max-height:45dvh; object-fit:contain; }
+.diary-detail-zoom { box-sizing:border-box; width:100vw; height:100dvh; max-width:none; max-height:none; margin:0; padding:12px; padding-top:max(12px, env(safe-area-inset-top)); padding-bottom:max(12px, env(safe-area-inset-bottom)); border:0; background:#17120E; color:#fff; }
+.diary-detail-zoom[open] { display:flex; flex-direction:column; align-items:center; gap:12px; }
+.diary-detail-zoom::backdrop { background:#17120E; }
+.diary-detail-zoom > img { flex:1; min-height:0; width:100%; object-fit:contain; }
+.diary-detail-save { flex:none; display:flex; align-items:center; justify-content:center; min-height:48px; padding:0 24px; border-radius:14px; background:var(--surface); color:var(--text); font-size:16px; font-weight:700; text-decoration:none; }
+.diary-detail-save:focus-visible { outline:2px solid #fff; outline-offset:3px; }
+.diary-detail-zoom > p { flex:none; margin:0; text-align:center; font-size:15px; }
+.diary-detail-tag { position:absolute; left:10px; top:10px; display:flex; align-items:center; gap:4px; padding:4px 9px; border-radius:8px; background:rgba(30,18,8,.72); color:#fff; font-size:13px; font-weight:700; }
+.diary-detail-tag .fam-ic { width:14px; height:14px; }
+.diary-detail-mood-pic { display:grid; place-items:center; min-height:210px; border-radius:14px; background:var(--soft); }
+.diary-detail-mood-pic .elder-ic { width:128px; height:128px; }
+.diary-detail-text { font-size:17px; line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere; }
+.diary-detail-mood { display:flex; align-items:center; gap:6px; color:var(--text-2); }
+.diary-detail-mood .elder-ic { width:20px; height:20px; }
+.diary-detail-reactions { display:flex; flex-wrap:wrap; gap:8px; }
+.diary-detail-react { display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:0 14px; border:1.5px solid var(--ink3); border-radius:22px; background:var(--surface); color:var(--text); font:inherit; font-weight:700; cursor:pointer; }
+.diary-detail-react > span:first-child { font-size:18px; line-height:1; }
+.diary-detail-react[aria-pressed='true'] { border-color:var(--edge); background:var(--soft); }
+.diary-detail-react:disabled { cursor:wait; opacity:.6; }
+/* 댓글 (11/25 사용자: 인스타 댓글창처럼 — 추천 칩 없이 목록 + 아래 입력 줄 하나) */
+.fam-card.diary-detail-reply { margin:0; display:flex; flex-direction:column; gap:12px; padding:16px; }
+.diary-detail-reply h2 { font-size:17px; font-weight:800; letter-spacing:-.02em; }
+.diary-detail-reply h2 small { color:var(--text-3); font-size:15px; font-weight:700; }
+.diary-detail-reply-note { color:var(--danger); font-size:15px; }
+.diary-detail-replies { display:flex; flex-direction:column; gap:14px; margin:0; padding:0; list-style:none; }
+.diary-detail-replies li { display:flex; align-items:flex-start; gap:10px; }
+.diary-detail-replies li > span:not(.fam-av) { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; overflow-wrap:anywhere; }
+.cm-text { font-size:15px; line-height:1.45; }
+.cm-text b { font-weight:800; }
+.cm-sub { color:var(--text-2); font-size:14px; }
+.diary-detail-replies small { display:flex; align-items:center; gap:10px; color:var(--text-3); font-size:13px; }
+.cm-del { min-height:32px; border:0; background:none; padding:0; color:var(--text-3); font-size:13px; font-weight:700; }
+.diary-detail-replies .fam-voice { align-self:flex-start; margin:2px 0; }
+/* 목소리 답장 녹음을 마친 뒤 — 들어 보기 · 보내기 · 다시 녹음 (D99) */
+.diary-detail-take { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.diary-detail-caption { display:grid; flex:1 0 100%; gap:4px; margin:0; padding:10px 12px; border-radius:12px; background:var(--bg2); overflow-wrap:anywhere; }
+.diary-detail-caption strong { font-size:13px; color:var(--ink3); }
+/* 입력 줄: 내 동그라미 · 칸 · 🎤 · [보내기] */
+.cm-bar { display:flex; align-items:center; gap:8px; padding-top:12px; border-top:1px solid var(--line); }
+.cm-input { flex:1; min-width:0; min-height:44px; padding:10px 14px; border:1px solid var(--line); border-radius:22px; background:var(--bg); color:var(--text); font-size:16px; }
+.cm-input::placeholder { color:var(--text-3); }
+.cm-mic { flex:none; width:44px; height:44px; display:grid; place-items:center; border:0; border-radius:50%; background:none; color:var(--text-2); }
+.cm-mic[aria-pressed='true'] { width:auto; padding:0 12px; border-radius:22px; background:var(--danger); color:#fff; }
+.cm-stop { font-size:14px; font-weight:800; white-space:nowrap; }
+.cm-post { flex:none; min-height:44px; border:0; background:none; padding:0 4px; color:var(--acc); font-size:16px; font-weight:800; }
+.cm-post:disabled { opacity:.4; }
+.cm-hint { color:var(--text-3); font-size:13px; }
+/* 어르신이 말로 하신 답 (11/23) */
+.diary-detail-elder-reply { display:flex; flex-direction:column; gap:8px; }
+.diary-detail-quote { padding:12px 14px; border-radius:14px; background:var(--soft); font-size:16px; font-weight:700; overflow-wrap:anywhere; }
+.diary-detail-heard { display:flex; align-items:center; gap:6px; color:var(--ok); font-size:15px; font-weight:600; }
+.diary-detail-heard .fam-ic { width:17px; height:17px; }
+.diary-detail-heard.not { color:var(--text-3); font-weight:500; }
+.diary-detail-note { padding:8px 18px; color:var(--text-2); font-size:15px; }
+.diary-detail-nav { display:flex; gap:8px; margin:0 var(--gut); }
+.diary-detail-nav .fam-btn { flex:1; min-width:0; }
+.diary-detail-state { display:flex; flex-direction:column; align-items:center; gap:20px; padding:32px 16px; text-align:center; }
+.diary-detail-state h1 { font-size:20px; }
+.diary-detail-delete { align-self:center; color:var(--danger); min-height:44px; }
+.diary-detail-delete-sheet { top:auto; width:100%; border:0; color:var(--text); }
+.diary-detail-delete-sheet::backdrop { background:rgba(30,18,8,.42); }
+.diary-detail-delete-sheet > p { color:var(--text-2); font-size:15px; }
+.diary-detail-delete-actions { display:flex; gap:10px; }
+.diary-detail-delete-actions .fam-btn { flex:1; }
+.diary-detail-delete-confirm { border-color:var(--rec); color:var(--rec); }
+/* 11/27 팀 회의 — ♡ 좋아요 하나 + 좋아요 N개, 댓글 쓰기 위 이모지 한 줄 (가족 홈 회상 댓글 판도 같이 씀) */
+.diary-detail-reactions { align-items:center; }
+.diary-detail-like { display:grid; place-items:center; width:48px; height:48px; padding:0; border:0; border-radius:50%; background:none; color:var(--text); cursor:pointer; }
+.diary-detail-like .fam-ic { width:28px; height:28px; }
+.diary-detail-like[aria-pressed='true'] { color:var(--danger); }
+.diary-detail-like[aria-pressed='true'] .fam-ic { fill:currentColor; }
+.diary-detail-like:disabled { cursor:wait; opacity:.6; }
+.diary-detail-likes { font-size:15px; font-weight:700; }
+.cm-emojis { display:flex; justify-content:space-between; gap:4px; }
+.cm-emojis button { flex:1; min-height:44px; padding:0; border:0; border-radius:12px; background:none; font-size:24px; line-height:1; }
+.cm-emojis button:active { background:var(--soft); }
+.cm-emojis button:disabled { opacity:.4; }

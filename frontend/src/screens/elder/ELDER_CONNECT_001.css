@@ -1,0 +1,11 @@
+/* 처음 연결 (11/23 시안 .perm) — 허용 창 그림: 어디를 누를지 보여 준다(누를 수 없는 그림) */
+.econ-perm { display: flex; align-items: center; justify-content: center; }
+.econ-perm-box { box-sizing: border-box; width: 100%; max-width: 300px; padding: 18px 18px 14px; border-radius: 22px; background: var(--elder-card); box-shadow: var(--elder-sh2); font-size: 20px; line-height: 1.35; }
+.econ-perm-box b { display: block; margin-bottom: 16px; font-weight: 700; }
+.econ-perm-row { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+.econ-perm-row i { position: relative; padding: 8px 16px; border-radius: 14px; font-style: normal; font-weight: 700; color: var(--elder-ink2); text-align: left; }
+.econ-perm-row i.yes { color: var(--elder-fg); background: var(--elder-soft); }
+.econ-perm-row i.yes::after { content: ''; position: absolute; inset: -6px; border-radius: 18px; border: 3px solid var(--elder-primary); animation: elder-ring 1.8s ease-out infinite; }
+.econ-perm-cap { font-size: var(--elder-font-size-s); color: var(--elder-ink2); text-align: center; }
+.econ-perm-cap b { color: var(--elder-fg); }
+@media (prefers-reduced-motion: reduce) { .econ-perm-row i.yes::after { animation: none; } }

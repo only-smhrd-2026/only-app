@@ -1,0 +1,331 @@
+/*
+ * 대화 화면(말하기 부품) 11/23 모양 — 시안 `설계자료/목업_1120/src/style.css` 의 .voice·.dock·.key·.status·.moods. 홍진성 담당.
+ * 색·크기는 elder.css 변수(--elder-*)만 쓴다. 꿀 노랑 토큰이 elder.css 에 들어오기 전에도 같은 색이 나오게 시안 값을 예비로 둔다.
+ * 첫 질문은 한 화면(스크롤 없음): 사진이 남는 자리를 쓰고 줄어든다. 카드·받침은 내용만큼 (D51 ⑤, D60).
+ * 두 번째 질문부터(D102): 사진은 위 띠에 작게 붙고 지난 대화 말풍선이 쌓인다 — .vs-scroll 만 스크롤, 받침은 고정.
+ * 부르는 화면은 <main className="elder elder--fit"> 안에 이것 하나만 둔다.
+ */
+.vs {
+  --vs-bg2: var(--elder-bg2, #eee8de);
+  --vs-surf: var(--elder-surf, #ffffff);
+  --vs-ink: var(--elder-ink, #2a1b10);
+  --vs-ink2: var(--elder-ink2, #5a4838);
+  --vs-edge: var(--elder-edge, #9b8a77);
+  --vs-brand: var(--elder-brand, #ffc83d);
+  --vs-brand-hi: var(--elder-brand-hi, #ffdc78);
+  --vs-on-brand: var(--elder-on-brand, #2a1b10);
+  --vs-lip: var(--elder-lip, #b87c00);
+  --vs-soft: var(--elder-soft, #fff1c2);
+  --vs-rec: var(--elder-rec, #a61b13);
+  --vs-rec-soft: #fce8e6;
+  --vs-rec-ink: #7a120c;
+  --vs-sh1: var(--elder-sh1, 0 1px 2px rgba(74, 45, 10, 0.06), 0 8px 18px -8px rgba(74, 45, 10, 0.2));
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.vs-sr { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; }
+.vs-ic { flex: none; width: 1.15em; height: 1.15em; }
+
+/* 사진 띠 + 지난 대화 + 지금 질문 — 이 칸만 스크롤 (D102). 옆 여백까지 띠가 닿게 바깥 여백만큼 넓힌다 */
+.vs-scroll {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0 calc(-1 * var(--elder-pad));
+  padding: 0 var(--elder-pad) 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* 첫 질문: 사진이 남는 자리를 다 쓰고, 카드·받침이 커지면 줄어든다 */
+.vs-band { flex: 1 1 0; min-height: 80px; display: flex; flex-direction: column; }
+.elder .vs-photo { flex: 1 1 0; min-height: 80px; }
+/* 두 번째 질문부터: 위에 작게 붙는 띠. 바탕을 깔아 말풍선이 그 밑으로 지나간다. 누르면 크게(그대로) */
+.vs-band--small {
+  flex: none;
+  height: 128px;
+  min-height: 0;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 0 calc(-1 * var(--elder-pad));
+  padding: 0 var(--elder-pad) 8px;
+  background: var(--elder-bg);
+  box-shadow: 0 10px 10px -10px rgba(74, 45, 10, 0.18);
+}
+.elder .vs-band--small .vs-photo { min-height: 0; }
+.vs-band--small .elder-zoomtag { display: none; }
+/* 지난 대화 말풍선 — 심심이 왼쪽 흰색 · 어르신 오른쪽 노랑 */
+.vs-bub {
+  flex: none;
+  max-width: 86%;
+  margin: 0;
+  padding: 10px 16px;
+  border-radius: 20px;
+  font-size: var(--elder-font-size-s);
+  font-weight: 600;
+  line-height: 1.38;
+  overflow-wrap: anywhere;
+}
+.vs-bub small { display: block; font-size: 17px; font-weight: 700; color: var(--vs-ink2); }
+.vs-bub--ai { align-self: flex-start; border-bottom-left-radius: 6px; background: var(--vs-surf); box-shadow: 0 0 0 1px var(--elder-line); }
+.vs-bub--me { align-self: flex-end; border-bottom-right-radius: 6px; background: var(--vs-brand-hi); }
+.vs-hero { flex: 1 1 0; min-height: 0; display: grid; place-items: center; overflow: hidden; }
+.vs-hero img { max-height: 100%; width: auto; object-fit: contain; filter: drop-shadow(0 10px 8px rgba(60, 35, 0, 0.16)); }
+
+/* 지금 질문 카드 — 누르면 다시 들음 */
+.vs-card {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 16px;
+  border: 0;
+  border-radius: 24px;
+  background: var(--vs-surf);
+  box-shadow: 0 0 0 1px var(--elder-line), var(--vs-sh1);
+  color: var(--vs-ink);
+  font: inherit;
+  font-size: var(--elder-font-size);
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+.vs-card:active:not(:disabled) { background: var(--vs-bg2); }
+.vs-card:disabled { cursor: default; }
+.vs-card:focus-visible { outline: 4px solid var(--vs-ink); outline-offset: 2px; }
+.vs-who { display: flex; align-items: center; gap: 10px; min-height: 48px; }
+.vs-who img { flex: none; width: 48px; height: auto; }
+.vs-card--recording .vs-who img { animation: vs-bob 1.6s ease-in-out infinite; }
+.vs-line { display: block; text-wrap: pretty; overflow-wrap: anywhere; }
+.vs-again { display: flex; align-items: center; gap: 6px; font-size: 20px; font-weight: 700; color: var(--vs-ink2); }
+.vs-again .vs-ic { width: 20px; height: 20px; }
+
+.vs-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--vs-bg2);
+  color: var(--vs-ink);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.vs-status--rec { background: var(--vs-rec-soft); color: var(--vs-rec-ink); }
+.vs-status .vs-ic { width: 1em; height: 1em; }
+.vs-recdot { width: 12px; height: 12px; border-radius: 50%; background: var(--vs-rec); animation: vs-blink 1s ease-in-out infinite; }
+.vs-bars { display: inline-flex; align-items: center; gap: 3px; height: 18px; }
+.vs-bars i { width: 4px; height: 100%; border-radius: 2px; background: currentColor; animation: vs-wave 0.9s ease-in-out infinite; }
+.vs-bars i:nth-child(2) { animation-delay: 0.15s; }
+.vs-bars i:nth-child(3) { animation-delay: 0.3s; }
+.vs-bars i:nth-child(4) { animation-delay: 0.45s; }
+.vs-dots { display: inline-flex; gap: 5px; }
+.vs-dots i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: vs-hop 1s ease-in-out infinite; }
+.vs-dots i:nth-child(2) { animation-delay: 0.15s; }
+.vs-dots i:nth-child(3) { animation-delay: 0.3s; }
+
+/* 방금 한 말 (생각하는 중·끊김) */
+.vs-me {
+  flex: none;
+  align-self: flex-end;
+  max-width: 86%;
+  margin: 0;
+  padding: 10px 18px;
+  border-radius: 22px 22px 6px 22px;
+  background: var(--vs-soft);
+  color: var(--vs-ink);
+  font-size: var(--elder-font-size-s);
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.vs-heard {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 18px;
+  background: var(--vs-soft);
+  font-size: var(--elder-font-size);
+  font-weight: 700;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+/* 아래 받침 */
+.vs-dock {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 calc(-1 * var(--elder-pad)) calc(-1 * var(--elder-pad));
+  padding: 14px var(--elder-pad) calc(var(--elder-pad) + env(safe-area-inset-bottom, 0px));
+  border-radius: 28px 28px 0 0;
+  background: var(--vs-surf);
+  box-shadow: 0 -8px 24px -14px rgba(74, 45, 10, 0.3);
+}
+.vs-row { display: flex; gap: 10px; }
+.vs-row > .vs-key { flex: 1; }
+.vs-row > .vs-wide { flex: 1.5; }
+.vs-row > .vs-sq { flex: none; }
+
+.vs-key {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 76px;
+  padding: 8px 18px;
+  border: 1.5px solid var(--vs-edge);
+  border-radius: 24px;
+  background: var(--vs-surf);
+  color: var(--vs-ink);
+  font: inherit;
+  font-size: var(--elder-btn-font, var(--elder-font-size));
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  box-shadow: var(--vs-sh1);
+  cursor: pointer;
+  transition: transform 0.12s, background 0.12s;
+}
+.vs-key:active:not(:disabled) { transform: scale(0.97); background: var(--vs-bg2); box-shadow: none; }
+.vs-key:focus-visible { outline: 4px solid var(--vs-ink); outline-offset: 2px; }
+.vs-key--p {
+  border-color: var(--vs-lip);
+  background: linear-gradient(180deg, var(--vs-brand-hi), var(--vs-brand) 62%);
+  color: var(--vs-on-brand);
+}
+.vs-key--p:active:not(:disabled) { background: var(--vs-brand); }
+.vs-key:disabled { border-color: transparent; background: var(--vs-bg2); color: var(--vs-ink2); box-shadow: none; cursor: default; }
+.vs-dot { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #fff; color: var(--vs-ink); }
+.vs-dot .vs-ic { width: 24px; height: 24px; }
+.vs-key:disabled .vs-dot { background: var(--elder-line); color: var(--vs-ink2); }
+html[data-font='XXL'] .vs-dot { width: 36px; height: 36px; }
+.vs-talk { padding: 8px 12px; }
+.vs-rec .vs-dot { background: var(--vs-rec); color: #fff; animation: vs-blink 1.2s ease-in-out infinite; }
+.vs-rec .vs-bars { height: 24px; margin-left: 4px; }
+/* 말할 차례: 말하기 버튼이 숨 쉬듯 반짝 */
+.vs-nudge::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border-radius: 28px;
+  border: 3px solid var(--vs-brand);
+  pointer-events: none;
+  animation: vs-ring 1.8s ease-out infinite;
+}
+.vs-sq { flex-direction: column; gap: 0; width: 80px; padding: 0; font-size: var(--elder-font-size-s); line-height: 1.1; }
+.vs-sq .vs-ic { width: 28px; height: 28px; }
+.vs-chip { min-height: 56px; padding: 4px 16px; border-radius: 999px; font-size: var(--elder-font-size-s); box-shadow: none; }
+.vs-moods { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.vs-moods .vs-key { flex-direction: column; gap: 2px; padding: 6px 8px; border-radius: 20px; font-size: var(--elder-font-size-s); }
+.vs-face { font-size: 1.4em; line-height: 1; font-family: 'Apple Color Emoji', 'Noto Color Emoji', 'Segoe UI Emoji', sans-serif; }
+.vs-urgent { border-color: var(--vs-rec); background: var(--vs-rec); color: #fff; }
+
+/* 글자로 — 화면 위쪽 판 */
+.vs-scrim { position: fixed; inset: 0; z-index: 20; background: rgba(17, 12, 8, 0.5); }
+.vs-sheet {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 21;
+  max-width: 560px;
+  margin: 0 auto;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px var(--elder-pad) 22px;
+  border-radius: 0 0 28px 28px;
+  background: var(--elder-bg);
+  color: var(--vs-ink);
+}
+.vs-sheet h2 { margin: 0; font-size: var(--elder-font-size-lg); font-weight: 800; }
+/* [지난 말 보기] (D97) — 버튼은 위 [← 뒤로] 줄 오른쪽(.elder 기준), 판은 화면 전체·목록만 스크롤 */
+.vs-field {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  min-height: 64px;
+  padding: 10px 16px;
+  border: 1.5px solid var(--vs-edge);
+  border-radius: 20px;
+  background: var(--vs-surf);
+  color: var(--vs-ink);
+  font: inherit;
+  font-size: var(--elder-font-size);
+  font-weight: 600;
+  line-height: 1.35;
+  resize: none; /* 두 줄 칸(12/13) — 손잡이로 늘리지 않는다 */
+}
+.vs-row > .vs-send { flex: none; padding: 0 18px; }
+
+@keyframes vs-blink { 50% { opacity: 0.25; } }
+@keyframes vs-wave { 0%, 100% { transform: scaleY(0.3); } 50% { transform: scaleY(1); } }
+@keyframes vs-hop { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(-6px); } }
+@keyframes vs-bob { 50% { transform: translateY(-4px); } }
+@keyframes vs-ring { from { opacity: 0.95; transform: scale(0.97); } to { opacity: 0; transform: scale(1.05); } }
+@media (prefers-reduced-motion: reduce) {
+  .vs-nudge::after, .vs-bars i, .vs-dots i, .vs-recdot, .vs-rec .vs-dot, .vs-card--recording .vs-who img { animation: none; }
+}
+
+/* ---------- 잡담 모양 (D106, 시안 설계자료/목업_1125_심심이대화) ----------
+ * 위 심심이 무대: 말할 때 통통·빛 퍼짐, 들을 때 갸웃·빛 모임, 생각할 때 흔들, 기다릴 때 숨쉬기. 말풍선이 쌓이면 작아진다.
+ * 말풍선은 ChatGPT 처럼 위에서 아래로 — 지금 심심이 말(.vs-bub--now)은 누르면 다시 듣는다. */
+.vs--chat { padding-top: 4px; }
+.vs-stage { flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; transition: gap 0.3s var(--elder-ease); }
+/* 그림은 칸에 딱 맞춤(absolute) — grid 안 height:100% 는 칸 높이를 못 따라가 세로로 긴 그림(겨울 179px)이 아래 상태 글자를 덮었다 (12/4 갤럭시) */
+.vs-stage-sim { position: relative; display: grid; place-items: center; width: 170px; height: 156px; transition: width 0.3s var(--elder-ease), height 0.3s var(--elder-ease); }
+.vs-stage-sim img { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: contain; transform-origin: 50% 92%; filter: drop-shadow(0 10px 8px rgba(60, 35, 0, 0.16)); animation: vs-pop 0.3s var(--elder-ease); }
+.vs-halo { position: absolute; inset: 4%; border-radius: 50%; background: radial-gradient(closest-side, var(--vs-soft), transparent); }
+.vs-halo::before, .vs-halo::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 3px solid var(--vs-brand); opacity: 0; }
+.vs-stage--small { flex-direction: row; justify-content: center; gap: 12px; }
+.vs-stage--small .vs-stage-sim { width: 92px; height: 84px; }
+.vs-stage--waiting .vs-stage-sim img, .vs-stage--ended .vs-stage-sim img, .vs-stage--tap .vs-stage-sim img { animation: vs-pop 0.3s var(--elder-ease), vs-breathe 3.2s ease-in-out 0.3s infinite; }
+.vs-stage--speaking .vs-stage-sim img { animation: vs-talk 0.4s ease-in-out infinite alternate; }
+.vs-stage--speaking .vs-halo::before { animation: vs-out 1.4s ease-out infinite; }
+.vs-stage--speaking .vs-halo::after { animation: vs-out 1.4s ease-out 0.7s infinite; }
+.vs-stage--recording .vs-stage-sim img, .vs-stage--idle .vs-stage-sim img { animation: vs-lean 1.4s ease-in-out infinite alternate; }
+.vs-stage--recording .vs-halo::before { animation: vs-in 1.3s ease-in infinite; }
+.vs-stage--recording .vs-halo::after { animation: vs-in 1.3s ease-in 0.65s infinite; }
+.vs-stage--thinking .vs-stage-sim img, .vs-stage--transcribing .vs-stage-sim img { animation: vs-sway 1.6s ease-in-out infinite; }
+.vs--chat .vs-scroll { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14px); mask-image: linear-gradient(to bottom, transparent 0, #000 14px); padding-top: 6px; }
+.vs--chat .vs-bub { font-size: var(--elder-font-size-s); white-space: pre-line; }
+.vs-bub--old { opacity: 0.6; }
+.vs-bub--now { border: 0; color: var(--vs-ink); font: inherit; font-size: var(--elder-font-size-s); font-weight: 600; line-height: 1.38; text-align: left; cursor: pointer; min-height: 1.38em; }
+.vs-bub--now:focus-visible { outline: 4px solid var(--vs-ink); outline-offset: 2px; }
+.vs-bub--now:disabled { cursor: default; }
+.vs-bub--live { background: var(--vs-soft); color: var(--vs-ink2); outline: 2px dashed var(--vs-lip); outline-offset: -2px; }
+.vs-sep { flex: none; align-self: center; margin: 0; padding: 3px 12px; border-radius: 999px; background: var(--vs-bg2); color: var(--vs-ink2); font-size: 17px; font-weight: 700; }
+.vs-go { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 20px; background: var(--vs-soft); box-shadow: 0 0 0 1.5px var(--vs-lip); }
+.vs-go b { font-size: var(--elder-font-size); font-weight: 800; }
+.vs-go > span:not([class]) { font-size: 20px; font-weight: 600; color: var(--vs-ink2); }
+.vs-go-bar { height: 6px; border-radius: 3px; background: var(--vs-surf); overflow: hidden; }
+.vs-go-bar i { display: block; height: 100%; background: var(--vs-lip); transform-origin: left; animation: vs-fill 2.6s linear forwards; }
+@keyframes vs-pop { from { transform: scale(0.9); } }
+@keyframes vs-breathe { 50% { transform: scale(1.035); } }
+@keyframes vs-talk { to { transform: translateY(-8px) scale(1.02, 0.97); } }
+@keyframes vs-lean { from { transform: rotate(-4deg) scale(1.04); } to { transform: rotate(-8deg) scale(1.07); } }
+@keyframes vs-sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+@keyframes vs-out { from { transform: scale(0.75); opacity: 0.8; } to { transform: scale(1.35); opacity: 0; } }
+@keyframes vs-in { from { transform: scale(1.4); opacity: 0; } to { transform: scale(0.8); opacity: 0.8; } }
+@keyframes vs-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .vs-stage-sim img, .vs-halo::before, .vs-halo::after { animation: none !important; }
+  .vs-stage, .vs-stage-sim { transition: none; }
+  .vs-go-bar i { animation: none; transform: none; }
+}

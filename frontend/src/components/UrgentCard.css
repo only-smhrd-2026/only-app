@@ -1,0 +1,14 @@
+/* 가족 홈 긴급 카드 — 11/23 시안 .urgent: 흰 카드 + 빨간 2px 테두리, 행동 요령은 연분홍 상자, 109·119 는 크림 칩 */
+.urgent { display:flex; flex-direction:column; gap:10px; padding:16px; box-shadow:0 0 0 2px var(--rec); }
+.urgent h2 { display:flex; align-items:center; gap:8px; font-size:17px; font-weight:800; letter-spacing:-.02em; line-height:1.35; color:var(--rec); }
+.urgent h2 .fam-ic { width:22px; height:22px; }
+.urgent-tips { margin:0; padding:12px 14px; border-radius:14px; background:var(--rec-soft); list-style:none; display:flex; flex-direction:column; gap:4px; }
+.urgent-nums { display:flex; flex-wrap:wrap; gap:8px; }
+.urgent-nums a { flex:1; display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:44px; padding:0 12px; border-radius:12px;
+  background:var(--bg); box-shadow:0 0 0 1px var(--line); color:var(--text); font-weight:700; white-space:nowrap; text-decoration:none; }
+.urgent-nums .fam-ic { width:18px; height:18px; color:var(--rec); }
+.urgent-missed { padding:10px 12px; border-radius:12px; background:var(--soft); color:var(--text); }
+.urgent-fail { color:var(--danger); font-size:15px; }
+.urgent--done { gap:2px; box-shadow:0 0 0 1px var(--line); }
+.urgent--done b { font-size:16px; color:var(--text); }
+.urgent--done small { font-size:13px; color:var(--text-3); }

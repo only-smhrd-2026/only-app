@@ -1,0 +1,18 @@
+/* UPLOAD_003 추억 사진 올리기 3/3 — 11/23 시안 f-upload-done(가운데 심심이 + 두 줄 + 아래 버튼 둘). 아래 버튼은 steps.css.
+   .fam p 의 margin 0 보다 세게 하려고 p 는 .fam 을 앞에 붙인다 */
+.up3-result { flex:1; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:10px; padding:24px 8px 8px; text-align:center; }
+.up3-result h1 { font-size:22px; font-weight:800; letter-spacing:-.03em; line-height:1.35; }
+.fam .up3-result p { color:var(--ink2); font-size:15px; }
+.up3-result small { font-size:13px; color:var(--ink3); }
+.up3-ic { width:68px; height:68px; border-radius:999px; display:grid; place-items:center; background:var(--rec-soft); color:var(--rec); font-size:34px; font-weight:800; }
+
+.up3-fails { margin:0; padding:14px 16px; display:flex; flex-direction:column; gap:12px; }
+.up3-fail { display:flex; align-items:center; gap:12px; font-size:15px; }
+.up3-fail small { display:block; margin-top:2px; font-size:15px; color:var(--ink2); }
+.up3-tb { flex:none; width:48px; height:48px; border-radius:10px; overflow:hidden; background:var(--line); }
+.up3-tb img { display:block; width:100%; height:100%; object-fit:cover; }
+
+/* 폰 연결 안내 — 누르면 그 방 가족방 탭 */
+.up3-link { display:flex; align-items:center; gap:10px; min-height:44px; padding:14px 16px; border:1.5px solid var(--edge); border-radius:20px; background:var(--soft); color:var(--acc); font-size:15px; font-weight:700; text-decoration:none; }
+.up3-link span { flex:1; }
+.up3-link .fam-ic { flex:none; width:20px; height:20px; }

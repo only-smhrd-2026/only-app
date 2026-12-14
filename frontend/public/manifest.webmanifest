@@ -1,0 +1,18 @@
+{
+  "name": "하루한장",
+  "short_name": "하루한장",
+  "description": "가족 사진 한 장으로 매일 어르신께 말을 거는 회상 대화 앱",
+  "lang": "ko",
+  "id": "/elder",
+  "start_url": "/start",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F7F3EC",
+  "theme_color": "#FFC83D",
+  "icons": [
+    { "src": "/icons/icon-192.png?v=01", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png?v=01", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png?v=01", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
