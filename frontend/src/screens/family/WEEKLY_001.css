@@ -112,7 +112,7 @@
 .wk-sig small { font-size:13px; font-weight:600; opacity:.85; }
 .wk-rail { display:flex; gap:10px; overflow-x:auto; scroll-snap-type:x mandatory; scroll-padding:0 var(--gut); padding:2px var(--gut) 6px; scrollbar-width:none; }
 .wk-story { flex:0 0 84%; margin:0; display:flex; flex-direction:column; overflow:hidden; padding:0; scroll-snap-align:start; }
-.wk-story img { display:block; width:100%; height:auto; max-height:360px; object-fit:contain; background:var(--bg2); } /* 칸을 사진 비율대로 — 자르지도, 위아래 빈 띠도 없게. 아주 긴 세로 사진만 360px 에서 멈춤 (12/14) */
+.wk-story img { display:block; width:100%; aspect-ratio:4/3; object-fit:cover; background:var(--bg2); } /* 12/15 사용자: 카드 크기 통일 — 사진 칸은 심심이 칸과 같은 4:3, 사진은 칸에 꽉 채움(가장자리 조금 잘림) */
 .wk-ssim { display:grid; place-items:center; aspect-ratio:4/3; background:var(--soft); }
 .wk-story .wk-ssim img { width:96px; height:auto; aspect-ratio:auto; background:none; }
 .wk-story > div { display:flex; flex-direction:column; gap:6px; padding:12px 14px 14px; }
