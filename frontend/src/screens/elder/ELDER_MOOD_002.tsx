@@ -2,7 +2,7 @@
  * ELDER_MOOD_002 — 마음 체크 (D56·D66 → 11/23 시안 e-mood). 체크 4가지(기분 PHQ-9·UCLA-3·GAD-7·SMCQ) 공통 화면.
  * 종류는 앞 화면이 넘긴 state.kind(홈 초대·ELDER_MIND_001) 또는 주소 ?kind=, 없으면 기분(PHQ-9). 문항·보기 글은 lib/moodCheck.ts 한 곳.
  *
- * 한 번에 한 문항: 위에 진행 점 + '3 / 8' + [그만할래요], 심심이, 질문 말풍선(누르면 다시 읽음), 아래 보기(원래 칸 수 그대로).
+ * 한 번에 한 문항: 위에 진행 점 + [그만할래요], 질문 상자(세 줄로 나눔, 누르면 다시 읽음), 아래 보기(원래 칸 수 그대로, 앞에 점 0~3개).
  *   - 문항이 뜬 뒤 첫 0.8초 누름은 무시(두 번 눌림), 고른 답은 0.7초 보여 준 뒤 다음 문항으로(안 눌린 줄 알고 또 누르지 않게) — D51 ⑥.
  *   - 갤럭시 뒤로 키 = 앞 질문: 문항마다 방문 기록(history state 의 q)을 하나씩 쌓아서, 뒤로 키가 앞 문항으로 돌아간다.
  *   - [그만할래요]·도중에 나가면 저장하지 않는다(다음에 홈에서 다시 권한다).
@@ -184,7 +184,7 @@ export default function ELDER_MOOD_002() {
           <h1>{result.title}</h1>
           {result.sub && <p className="elder-sub">{result.sub}</p>}
           <p className="elder-sub">
-            {result.help_call ? '힘드실 땐 109 에 전화하시면 언제든 이야기를 들어 드려요.' : `${THANKS} 결과는 내 마음에서 다시 볼 수 있어요.`}
+            {result.help_call ? '힘드실 땐 109 에 전화하시면 언제든 이야기를 들어 드려요.' : THANKS}
           </p>
         </div>
         {result.help_call && (
@@ -239,25 +239,63 @@ export default function ELDER_MOOD_002() {
         <div className="elder-steps" role="img" aria-label={`${n}가지 가운데 ${k + 1}번째`}>
           {check.items.map((_, i) => <i key={i} className={i <= k ? 'on' : undefined} />)}
         </div>
-        <span className="elder-eyebrow" aria-hidden="true">{k + 1} / {n}</span>
         <button type="button" className="elder-btn elder-btn--secondary elder-btn--sm" onClick={toHome}>그만할래요</button>
       </div>
-      <Sim face="hello" size={150} className="elder-simflex" />
-      <Bub text={item} speed={speed} className="elder-bub--long elder-bub--up" />
+      <QuestionCard text={item} speed={speed} />
       <div className="elder-answers">
         {(SHOW_ORDER[kind] ?? check.answers.map((_, v) => v)).map((v) => [check.answers[v], v] as const).map(([label, v]) => (
           <button
             key={label}
             type="button"
-            className={`elder-chip${shown === v ? ' elder-btn--on' : ''}`}
+            className={`elder-chip${check.answers.length > 2 ? ' mood-ans' : ''}${shown === v ? ' elder-btn--on' : ''}`}
             aria-pressed={shown === v}
             onClick={() => answer(v)}
           >
+            {check.answers.length > 2 && (
+              <span className="mood-meter" aria-hidden="true">
+                {check.answers.slice(1).map((_, d) => <i key={d} className={d < v ? 'on' : undefined} />)}
+              </span>
+            )}
             {label}
           </button>
         ))}
       </div>
       <p className="elder-sr" aria-live="polite">{shown !== undefined ? `${check.answers[shown]}, 골랐어요` : ''}</p>
     </main>
+  )
+}
+
+/**
+ * 12/15 질문 상자 — 원래 문장을 '지난 2주 동안 / 무엇 / 얼마나' 세 줄로만 나눈다(글은 그대로, 척도 뜻 유지).
+ * 이 꼴이 아닌 문항(기억력 SMCQ)은 통째로 크게. 누르면 문장 전체를 다시 읽는다(Bub 과 같은 동작).
+ */
+const SPLIT = /^(지난 2주 동안|요즘) (.+) (얼마나 있었어요\?|얼마나 있어요\?)$/
+
+function QuestionCard({ text, speed }: { text: string; speed: number }) {
+  const [on, setOn] = useState(false)
+  const [, when, what, how] = SPLIT.exec(text) ?? [text, '', text, '']
+  const dot = <span className="elder-spk-dot" aria-hidden="true">{IC.spk}</span> // 소리 점은 마지막 줄 끝에
+  return (
+    <button
+      type="button"
+      className={`mood-q${on ? ' elder-speaking' : ''}`}
+      onClick={() => {
+        setOn(true)
+        void say(text, speed).finally(() => setOn(false))
+      }}
+    >
+      {when && <span className="mood-q-when">{when}</span>}
+      {/* 문항 길이에 따라 글자 3단계 — 가장 긴 문항(53자)도 갤럭시 한 화면에 보기 4개와 같이 들어가게 */}
+      <span className={`mood-q-what${what.length > 40 ? ' long' : what.length > 24 ? ' mid' : ''}`}>
+        {what}
+        {!how && dot}
+      </span>
+      {how && (
+        <span className="mood-q-how">
+          {how}
+          {dot}
+        </span>
+      )}
+    </button>
   )
 }
