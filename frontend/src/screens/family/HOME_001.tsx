@@ -243,7 +243,6 @@ function SummaryCard({ room, week }: { room: RoomOut; week: MoodWeekOut }) {
               ? 'calm'
               : 'off'
   const lastAlert = week.alerts[0]
-  const talked = days.filter((d) => d.talked).length
   const low = days.filter((d) => state(d) === 'low').length
   // 버튼·링크는 제 기능을 유지하고, 요즘 안부의 글·여백을 포함한 나머지 영역은 펼치고 접는다
   const toggle = (e: MouseEvent<HTMLElement>) => {
@@ -253,11 +252,9 @@ function SummaryCard({ room, week }: { room: RoomOut; week: MoodWeekOut }) {
     <section className="fam-card home-sum" aria-label={`${who} 요즘`} onClick={toggle} ref={card}>
       <div className="home-sum-row">
         <div className="home-strip">
-          <b>{week.last_talk_at ? `${talkLabel(week.last_talk_at)}에 이야기하셨어요` : '아직 이야기를 나누지 않으셨어요'}</b>
-          <span className="home-sum-sub">
-            이번 주 <strong>{talked}일</strong> 이야기하셨어요
-            {low ? ` · 기운 없어 보인 날 ${low}일` : ''}
-          </span>
+          {/* 12/15 말 줄이기: 제목 = 마지막 이야기 한 줄, '이번 주 n일'은 요일 점이 보여 줘서 뺌 */}
+          <b>{week.last_talk_at ? <>마지막 이야기<br />{talkLabel(week.last_talk_at)}</> : '아직 이야기를 나누지 않으셨어요'}</b>
+          {low > 0 && <span className="home-sum-sub">기운 없어 보인 날 {low}일</span>}
         </div>
         {/* 어르신 번호가 있으면 바로 걸고, 없으면 번호 넣는 가족방 설정으로 — 빈 tel: 은 아이폰에서 오류 창 (12/13) */}
         {room.elder_phone ? (
@@ -303,7 +300,7 @@ function SummaryCard({ room, week }: { room: RoomOut; week: MoodWeekOut }) {
         <p className="home-check">
           <FamIcon name="heart" />
           <span>
-            <b>마음</b> · {CHECK_TEXT[check.level]} <small>{md(check.check_date)}</small>
+            <b>마음 체크</b> · {CHECK_TEXT[check.level]} <small>{md(check.check_date)}</small>
           </span>
         </p>
       )}

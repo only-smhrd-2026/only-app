@@ -13,7 +13,6 @@ import {
   MOOD_LABEL,
   type DiaryOut,
   type FamilyDraftOut,
-  type MemberOut,
   type Mood,
   type PhotoBatchOut,
   type RoomOut,
@@ -36,11 +35,6 @@ const TYPES = ['image/jpeg', 'image/png']
 const ROOM_KEY = 'haru.fam.room'
 
 const msgOf = (e: unknown) => (e instanceof ApiError ? e.message : '연결이 잠깐 끊겼어요. 다시 해 주세요.')
-/** 받침이 있으면 앞의 조사, 없으면 뒤의 조사 — 어르신 화면 ELDER_FAMILY_001 의 josa 와 같은 식 */
-function josa(word: string, withFinal: string, without: string) {
-  const code = word.charCodeAt(word.length - 1)
-  return code >= 0xac00 && code <= 0xd7a3 && (code - 0xac00) % 28 !== 0 ? withFinal : without
-}
 /** 지금 보는 분의 가족방 — 틀과 같은 규칙(적어 둔 방, 없으면 첫 방) */
 function pickedRoom(list: RoomOut[]) {
   let id: number | null = null
@@ -118,7 +112,6 @@ function Write({ me, room }: { me: UserOut; room: RoomOut }) {
   const [busy, setBusy] = useState<'draft' | 'post' | null>(null)
   const [preparing, setPreparing] = useState(false) // 큰 사진 줄이는 중 — 그동안 고르기·보내기 막기
   const [error, setError] = useState('')
-  const [nick, setNick] = useState<string | null>(null) // 이 방에서 내 호칭 — 읽어 드리는 첫 문장이 어르신 화면과 같게
   const sending = useRef(false)
   // 화면을 떠나면(← 등) 기다리던 질문·초안·보내기를 멈춘다. 안 멈추면 늦게 온 답이 떠난 사람을 홈으로 끌고 간다
   const leaving = useRef<AbortController | null>(null)
@@ -128,19 +121,8 @@ function Write({ me, room }: { me: UserOut; room: RoomOut }) {
     return () => controller.abort()
   }, [])
 
-  useEffect(() => {
-    let alive = true
-    api<MemberOut[]>(`/api/rooms/${room.room_id}/members`)
-      .then((list) => alive && setNick(list.find((m) => m.user_id === me.user_id)?.nickname ?? null))
-      .catch(() => {}) // 못 읽으면 이름만으로 보여 준다
-    return () => {
-      alive = false
-    }
-  }, [room.room_id, me.user_id])
-
   const hon = room.elder_honorific
   const elder = `${room.elder_name} ${hon}`
-  const sender = [nick, me.name].filter(Boolean).join(' ') || '가족'
 
   function editText(v: string) {
     setText(v)
@@ -352,8 +334,7 @@ function Write({ me, room }: { me: UserOut; room: RoomOut }) {
         <p className="st-note">
           <FamIcon name="sparkle" />
           <span>
-            {hon}께는 “{sender}
-            {josa(sender, '이', '가')} 소식을 보냈어요” 다음에 이 글을 읽어 드려요
+            {hon}께 소리로 읽어 드려요
           </span>
         </p>
         {error && (
