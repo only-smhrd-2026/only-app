@@ -11,3 +11,17 @@
   .mood-with-activity .mood-face { height: clamp(60px, 14dvh, 100px); }
   .mood-with-activity .mood-return { min-height: var(--elder-answer-height, 56px); }
 }
+
+/* 12/15 질문 상자 — 작은 글(언제)·큰 글(무엇)·보통 글(얼마나). 남는 높이를 다 쓰고 글은 가운데 */
+.mood-q { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 14px 18px; border: 0; border-radius: var(--elder-radius); background: var(--elder-card); box-shadow: var(--elder-sh1); color: var(--elder-fg); text-align: left; word-break: keep-all; cursor: pointer; }
+.mood-q-when { font-size: var(--elder-font-size-s); font-weight: 700; color: var(--elder-ink2); }
+.mood-q-what { font-size: var(--elder-font-size-lg); font-weight: 800; line-height: 1.3; letter-spacing: -.03em; }
+.mood-q-how { font-size: var(--elder-font-size-s); font-weight: 700; color: var(--elder-ink2); }
+.mood-q-what.mid { font-size: var(--elder-font-size); }
+.mood-q-what.long { font-size: var(--elder-font-size-long); }
+/* 보기 앞 점 — 고른 만큼 채움(없었어요 0개 … 거의 매일 3개). 네/아니요에는 없음 */
+.mood-ans { justify-content: flex-start; gap: 14px; }
+.elder-answers .mood-ans { min-height: var(--elder-chip-height); }
+.mood-meter { flex: none; display: flex; gap: 5px; }
+.mood-meter i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--elder-edge); }
+.mood-meter i.on { border-color: var(--elder-lip); background: var(--elder-lip); }
