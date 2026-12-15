@@ -34,7 +34,6 @@
 .wk-h { display:flex; justify-content:space-between; align-items:baseline; margin:14px var(--gut) 0; font-size:17px; font-weight:800; letter-spacing:-.02em; }
 .wk-h small { color:var(--ink3); font-size:13px; font-weight:600; }
 .wk-foot { margin:0 calc(var(--gut) + 4px) 8px; color:var(--ink3); font-size:13px; }
-.wk-tnote { margin:-6px calc(var(--gut) + 4px) 0; color:var(--ink3); font-size:12px; }
 
 /* 표 — 이번 주 변화 · 지난주에 한 일 */
 .wk-tmore { width:100%; min-height:44px; border:0; border-top:1px solid var(--line); background:none; color:var(--ink2); font:inherit; font-size:14px; font-weight:700; cursor:pointer; }
@@ -125,11 +124,23 @@
 .wk-go { flex:none; display:grid; place-items:center; min-width:56px; min-height:40px; padding:0 14px; border:0; border-radius:12px; background:var(--brand); color:var(--ink); font:inherit; font-size:14px; font-weight:800; text-decoration:none; cursor:pointer; }
 .wk-rec .wk-rrow:first-child { grid-template-columns:40px minmax(0,1fr) auto; cursor:default; }
 .wk-sim { padding:4px 0; }
-.wk-sim p { display:flex; gap:10px; align-items:center; margin:0; padding:12px 16px; font-size:15px; }
-.wk-sim p + p { border-top:1px solid var(--line); }
+/* 12/15: 답이 길면 질문 칸이 한 글자 폭으로 눌렸다 → 답(small)은 질문 아래 줄로 */
+.wk-sim p { display:grid; grid-template-columns:22px minmax(0,1fr); column-gap:10px; row-gap:4px; align-items:center; margin:0; padding:12px 16px; font-size:15px; }
+/* 12/15 한 일 · 할 일 · 부탁한 질문 — 한 상자 안에서 선으로만 나눔 */
+.wk-sim > div { padding:6px 0; }
+.wk-sim > div + div { border-top:1px solid var(--line); }
+.wk-sim h3 { margin:6px 16px 0; color:var(--ink3); font-size:13px; font-weight:800; }
+.wk-sim p { padding:8px 16px; }
+.wk-asked { padding:8px 16px; }
+.wk-asked + .wk-asked { border-top:1px dashed var(--line); }
+.wk-asked q { display:block; font-size:15px; font-weight:700; line-height:1.4; quotes:none; word-break:keep-all; }
+.wk-sim .wk-asked > small { display:block; margin-top:2px; color:var(--ink3); font-size:12.5px; }
+.wk-asked ul { margin:6px 0 0; padding:0; list-style:none; }
+.wk-asked li { position:relative; padding:4px 0 4px 14px; color:var(--ok); font-weight:700; line-height:1.4; word-break:keep-all; }
+.wk-asked li::before { content:""; position:absolute; left:0; top:12px; width:6px; height:6px; border-radius:50%; background:var(--ok); }
 .wk-sim i { flex:none; display:grid; place-items:center; width:22px; height:22px; border-radius:50%; background:var(--soft); color:var(--acc); font-size:13px; font-style:normal; }
-.wk-sim span { flex:1; }
-.wk-sim small { color:var(--ok); font-size:13px; font-weight:700; }
+.wk-sim span { word-break:keep-all; }
+.wk-sim small { grid-column:2; color:var(--ok); font-size:13px; font-weight:700; word-break:keep-all; }
 .wk-diff { overflow:hidden; padding:4px 0 0; }
 .wk-dr { display:grid; grid-template-columns:minmax(0,1fr) 64px; gap:12px; align-items:center; padding:12px 16px; }
 .wk-dr + .wk-dr { border-top:1px solid var(--line); }

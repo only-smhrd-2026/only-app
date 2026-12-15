@@ -3,7 +3,8 @@
  *   편지 — 대표 사진(그 주에 가장 많이 말씀하신 사진) + 신호 한 줄(평소가 아니면 띠 색과 함께, 급한 알림이면 언제·누가 연락)
  *          + 하신 이야기 2~3줄(일요일 주간 AI 의 story). 평소면 신호 대신 결론 한 줄
  *   이번 주 이야기 — 이야기 카드(qa_list) 최대 4장을 옆으로 넘겨 봄 (D133 뒤 화면에서 빠졌던 것을 되살림, ♡·댓글은 없음)
- *   심심이의 추천 — 바로 하는 일 하나(버튼) + 작은 줄 하나 · 심심이가 할 일 — 할 일 → , 지난주에 한 일 ✓
+ *   심심이의 추천 — 바로 하는 일 하나(버튼) + 작은 줄 하나
+ *   심심이 — 큰 상자 하나 안에 한 일 · 할 일 · 부탁한 질문을 선으로 나눔 (12/15, 같은 질문의 답은 한 묶음)
  *   평소와 달라요 — 다른 줄만 문장 + 6주 작은 막대, 12줄은 '전체 12개 보기' 안
  * 판단·할 일·추천은 전부 서버(services/weekly_agent·weekly_report) 코드 규칙이다. 지난 주·다음 주 넘기기는 그대로.
  */
@@ -20,7 +21,7 @@ import './WEEKLY_001.css'
 
 // 일정 챙기기(PLAN)도 누르면 전화 앱이라 전화 그림 (12/3)
 const REC_ICON = { CALL: 'phone', PLAN: 'phone', PHOTO: 'imagePlus', NEWS: 'pencil', ASK: 'chat' } as const
-const BTN = { CALL: '전화', PLAN: '전화', PHOTO: '올리기', NEWS: '쓰기', ASK: '맡기기' } as const
+const BTN = { CALL: '전화', PLAN: '전화', PHOTO: '올리기', NEWS: '쓰기', ASK: '부탁' } as const
 const WEEKLY_CHAT_HISTORY = 6 // 서버 config WEEKLY_CHAT_HISTORY 와 같게 — 앞선 말 몇 줄을 같이 보낸다
 const WEEKLY_CARDS = 4 // 이야기 카드 최대 수 (12/3 사용자)
 
@@ -115,7 +116,7 @@ function Week({ data, roomId, onWeek, reload }: { data: WeeklyOut; roomId: numbe
       </nav>
 
       {latest && data.new_answers.length > 0 && <Answers items={data.new_answers} hon={hon} reload={reload} onDone={() => setToast(true)} />}
-      {toast && <p className="wk-toast" role="status">답은 아래 ‘심심이가 할 일’에서 다시 볼 수 있어요</p>}
+      {toast && <p className="wk-toast" role="status">아래 ‘부탁한 질문’에 남아 있어요</p>}
 
       {/* 12/3 편지형 (시안 설계자료/목업_1203_주간이야기): 대표 사진 + 신호 한 줄 + 하신 이야기. 숫자는 맨 아래 */}
       <section className={`fam-card wk-letter ${r.level}`}>
@@ -157,24 +158,11 @@ function Week({ data, roomId, onWeek, reload }: { data: WeeklyOut; roomId: numbe
 
       {recs.length > 0 && <Recs recs={recs} roomId={roomId} weekStart={data.week_start} reload={reload} />}
 
-      <h2 className="wk-h">{latest ? '심심이가 할 일' : '그 주 심심이 할 일'}</h2>
-      <section className="fam-card wk-sim">
-        {r.plan.map((p) => <p key={p.id}><i aria-hidden="true">→</i><span>{p.text}</span></p>)}
-        {r.log?.filter((item) => item.care_event).map((item, i) => (
-          <p key={'care' + i}>
-            <i aria-hidden="true">✓</i>
-            <span>{item.text}</span><small>{item.day}</small>
-          </p>
-        ))}
-        {r.results.map((x, k) => (
-          <p key={'r' + k}><i aria-hidden="true">✓</i><span>{x.text}</span><small>{x.after}</small></p>
-        ))}
-      </section>
-      {latest && <p className="wk-tnote">더 보고 싶은 사진은 심심이에게 말해 주세요.</p>}
+      <SimBox report={r} />
 
       <h2 className="wk-h">평소와 달라요</h2>
       <Diff rows={r.rows} />
-      <p className="wk-foot">평소 = 앞 2주. 의료 진단이 아니에요.</p>
+      <p className="wk-foot">앞 2주와 비교 · 의료 진단 아님</p>
 
       <div className="wk-askbar">
         <button type="button" onClick={() => setChat(true)}>
@@ -235,7 +223,7 @@ function Chat({ roomId, weekStart, hon, lines, setLines, reload, onClose }: {
     try {
       if (a.kind === 'ASK') await api('/api/rooms/' + roomId + '/weekly/asks', { body: { week_start: weekStart, question: a.question } })
       else await api('/api/rooms/' + roomId + '/weekly/requests', { body: { topic: a.topic } })
-      mark(a.kind === 'ASK' ? '맡겼어요' : '계획에 넣었어요')
+      mark(a.kind === 'ASK' ? '부탁했어요' : '계획에 넣었어요')
       reload()
     } catch (e) {
       mark(e instanceof ApiError ? e.message : '하지 못했어요. 다시 해 주세요')
@@ -263,7 +251,7 @@ function Chat({ roomId, weekStart, hon, lines, setLines, reload, onClose }: {
                   {x.done ? <p className="wk-done" role="status">{x.done}</p>
                     : x.out.action.kind === 'UPLOAD' ? <Link className="fam-btn fam-btn--primary" to="/upload">사진 올리기</Link>
                       : <button type="button" className="fam-btn fam-btn--primary" onClick={() => act(i, x.out!)}>
-                        {x.out.action.kind === 'ASK' ? '여쭤보기 맡기기' : '계획에 넣기'}
+                        {x.out.action.kind === 'ASK' ? '부탁' : '계획에 넣기'}
                       </button>}
                 </div>
               )}
@@ -297,7 +285,7 @@ function show(v: number | string | null, unit: string): string {
 
 /** 평소와 달라요 (12/3) — 다른 줄만 문장으로 + 6주 작은 막대. 12줄 전부는 '전체 12개 보기' 안 */
 /** 12/10 맨 위 '답이 왔어요' (시안 설계자료/목업_1210_여쭤보기답) — 내가 아직 확인 안 한 여쭤보기 답.
- *  [확인했어요] = 그 답 알림들을 읽음으로 → 나한테서만 사라진다. 답 줄은 아래 '심심이가 할 일'에 남는다 */
+ *  [확인했어요] = 그 답 알림들을 읽음으로 → 나한테서만 사라진다. 답 줄은 아래 '부탁한 질문'에 남는다 */
 function Answers({ items, hon, reload, onDone }: { items: WeeklyAnswer[]; hon: string; reload: () => void; onDone: () => void }) {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -346,7 +334,7 @@ function Diff({ rows }: { rows: WeeklyRow[] }) {
             )}
           </div>
         )
-      }) : <div className="wk-dr"><div><b>평소와 비슷했어요</b><span>대화·일기·마음 모두</span></div></div>}
+      }) : <div className="wk-dr"><div><b>평소와 비슷했어요</b></div></div>}
       <button type="button" className="wk-tmore" aria-expanded={all} onClick={() => setAll((v) => !v)}>
         {all ? '접기' : `전체 ${rows.length}개 보기`}
       </button>
@@ -363,7 +351,7 @@ function Diff({ rows }: { rows: WeeklyRow[] }) {
   )
 }
 
-/** 심심이의 추천 — 카드를 누르면 바로 한다(전화 앱·사진 올리기·소식 쓰기·심심이에게 맡기기) */
+/** 심심이의 추천 — 카드를 누르면 바로 한다(전화 앱·사진 올리기·소식 쓰기·심심이에게 부탁) */
 function Recs({ recs, roomId, weekStart, reload }: { recs: WeeklyRec[]; roomId: number; weekStart: string; reload: () => void }) {
   const { room } = useFamily()
   const [busy, setBusy] = useState(false)
@@ -377,7 +365,7 @@ function Recs({ recs, roomId, weekStart, reload }: { recs: WeeklyRec[]; roomId: 
       await api('/api/rooms/' + roomId + '/weekly/asks', { body: { week_start: weekStart, question } })
       reload()
     } catch (e) {
-      setMsg(e instanceof ApiError ? e.message : '맡기지 못했어요. 다시 해 주세요')
+      setMsg(e instanceof ApiError ? e.message : '부탁하지 못했어요. 다시 해 주세요')
     }
     setBusy(false)
   }
@@ -393,8 +381,9 @@ function Recs({ recs, roomId, weekStart, reload }: { recs: WeeklyRec[]; roomId: 
           // 어르신 번호가 있으면 바로 걸고, 없으면 번호 넣는 가족방 설정으로 — 빈 tel: 은 아이폰에서 오류 창 (12/13)
           : room?.elder_phone ? <a className={cls} href={`tel:${room.elder_phone}`}>{body}</a>
             : <Link className={cls} to={`/groups/${roomId}/members`}>{body}</Link>
+  // 여쭤보기 두 줄이면 설명(why)은 위 줄에만 — 같은 글이 되풀이되지 않게 (12/15)
   const text = (x: WeeklyRec) => (
-    <span className="tx"><b>{x.title}</b><span>{x.why}</span>{x.note && <small>{x.note}</small>}</span>
+    <span className="tx"><b>{x.title}</b>{!(x === small && x.why === main.why) && <span>{x.why}</span>}{x.note && <small>{x.note}</small>}</span>
   )
   return (
     <>
@@ -412,6 +401,51 @@ function Recs({ recs, roomId, weekStart, reload }: { recs: WeeklyRec[]; roomId: 
         </div>
         {small && go(small, <><span className="ic"><FamIcon name={REC_ICON[small.kind]} /></span>{text(small)}<FamIcon name="chevRight" /></>, 'wk-rrow small')}
         {msg && <p className="fam-error" role="alert">{msg}</p>}
+      </section>
+    </>
+  )
+}
+
+/** 심심이 (12/15) — 큰 상자 하나에 한 일 · 할 일 · 부탁한 질문. 빈 칸은 안 보인다.
+ *  가족이 부탁한 질문은 같은 질문이면 한 번만 쓰고 답을 아래에 모은다(같은 질문을 여러 번 여쭤 4줄씩 되풀이되던 것) */
+function SimBox({ report: r }: { report: WeeklyOut['report'] }) {
+  const done = [
+    ...(r.log ?? []).filter((item) => item.care_event).map((item) => ({ text: item.text, after: item.day })),
+    ...r.results.filter((x) => !x.who.endsWith('님 부탁')),
+  ]
+  const asks = new Map<string, { q: string; who: string; answers: string[] }>()
+  for (const x of r.results.filter((x) => x.who.endsWith('님 부탁'))) {
+    const q = /^‘(.+)’ 여쭤보기$/.exec(x.text)?.[1] ?? x.text // 서버 weekly_agent._results 의 글 모양
+    const g = asks.get(x.who + '\n' + q) ?? { q, who: x.who, answers: [] }
+    g.answers.push(x.after)
+    asks.set(x.who + '\n' + q, g)
+  }
+  if (!done.length && !r.plan.length && !asks.size) return null
+  return (
+    <>
+      <h2 className="wk-h">심심이</h2>
+      <section className="fam-card wk-sim">
+        {done.length > 0 && (
+          <div><h3>한 일</h3>
+            {done.map((x, k) => <p key={k}><i aria-hidden="true">✓</i><span>{x.text}</span><small>{x.after}</small></p>)}
+          </div>
+        )}
+        {r.plan.length > 0 && (
+          <div><h3>할 일</h3>
+            {r.plan.map((p) => <p key={p.id}><i aria-hidden="true">→</i><span>{p.text}</span></p>)}
+          </div>
+        )}
+        {asks.size > 0 && (
+          <div><h3>부탁한 질문</h3>
+            {[...asks].map(([key, g]) => (
+              <div key={key} className="wk-asked">
+                <q>{g.q}</q>
+                <small>{g.who}{g.answers.length > 1 && ` · 답 ${g.answers.length}번`}</small>
+                <ul>{g.answers.map((a, k) => <li key={k}>{a}</li>)}</ul>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
     </>
   )
