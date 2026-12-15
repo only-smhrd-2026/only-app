@@ -103,7 +103,7 @@ def answer(
         action = {
             "kind": "ASK",
             "question": got.ask,
-            "note": "누르시면 심심이가 다음 대화에서 대신 여쭤보고 답을 알려 드려요.",
+            "note": "다음 대화에서 대신 여쭤보고 답을 알려 드려요.",
         }
     elif got.kind == "REQUEST" and got.topic:
         got.text = REQUEST_TEXT  # 무엇을 하는지는 버튼 아래 고정 문장(note)만 — AI 약속은 쓰지 않는다

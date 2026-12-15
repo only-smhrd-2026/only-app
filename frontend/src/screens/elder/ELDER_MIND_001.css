@@ -7,6 +7,12 @@
 .mind-rec { margin: 0; padding: 4px 16px; list-style: none; border-radius: var(--elder-radius); background: var(--elder-card); box-shadow: var(--elder-sh1); }
 .mind-rec li + li { border-top: 1px solid var(--elder-line); }
 .mind-rec button { width: 100%; display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 12px; padding: 14px 0; border: 0; background: none; color: var(--elder-fg); text-align: left; }
+/* 12/15 실기기: '기억력 놀이'처럼 이름이 길면 결과 글·소리 점이 판 밖으로 밀렸다 → 이름 아래에 결과 (두 줄) */
+.mind-rec button { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'f n s' 'f t s'; row-gap: 2px; }
+.mind-rec .elder-face { grid-area: f; }
+.mind-rec b { grid-area: n; }
+.mind-rec .mind-rec-say { grid-area: t; padding-left: 0; border-left: 0; }
+.mind-rec .mind-rec-spk { grid-area: s; }
 .mind-rec .elder-face { font-size: 44px; }
 .mind-rec b { font-size: var(--elder-font-size); font-weight: 800; white-space: nowrap; }
 .mind-rec-say { padding-left: 12px; border-left: 1px solid var(--elder-line); font-size: var(--elder-font-size-long); font-weight: 700; line-height: 1.35; word-break: keep-all; }

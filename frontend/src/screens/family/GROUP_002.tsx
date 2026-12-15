@@ -48,13 +48,13 @@ const SETS: SetDef[] = [
   {
     key: 'diary_time',
     name: '일기 시간',
-    help: (hon) => `매일 이 시간에 ${hon}께 오늘 일기를 써 보자고 알려 드려요 · 이미 쓰셨으면 안 알려요`,
+    help: (hon) => `이 시간에 ${hon}께 일기 쓰자고 알려 드려요`,
     opts: HOURS,
   },
   {
     key: 'weather_region',
     name: '사시는 동네',
-    help: (hon) => `심심이가 ${hon}께 이 동네 날씨를 알려 드려요`,
+    help: () => '날씨를 알려 드릴 동네',
     opts: [], // 시·도 → 시·군 두 단계 — 목록은 서버 GET /api/rooms/regions (D111). 고른 값은 '전남 영광군'처럼 그대로 보인다
   },
   {
@@ -547,7 +547,7 @@ function RoomTab() {
           {room.elder_name} {hon} 화면 설정
         </h2>
         <p className="fam-mini gr-owner-note">
-          {owner ? `바꾸면 바로 저장돼요 · ${hon}의 다음 대화부터 바뀌어요` : '방장만 바꿀 수 있어요. 다른 가족에게는 읽기만 보여요.'}
+          {owner ? '바로 저장돼요' : '방장만 바꿀 수 있어요. 다른 가족에게는 읽기만 보여요.'}
         </p>
         <div className="gr-setrow">
           <Avatar name={room.elder_name} src={room.elder_photo_url} />

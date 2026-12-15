@@ -241,7 +241,7 @@ export default function UPLOAD_001() {
           <>
             <p className="st-note">
               <FamIcon name="calendar" />
-              <span>올린 사진은 내일부터 '오늘의 한 장' 후보가 돼요</span>
+              <span>내일부터 '오늘의 한 장'에 나와요</span>
             </p>
             {/* 사진 국외 전송 안내 (D71). 자세히는 처리방침의 '맡기는 곳' */}
             <p className="st-note">
