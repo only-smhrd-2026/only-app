@@ -2,7 +2,7 @@
  * 화면 25개 + 지난 일기(11/13, D60) ↔ 경로 표 (설계안 v1 4절). 파일 이름 = 화면설계서 화면 ID (D11).
  * 아직 없는 화면은 NotYet 이 "준비 중" 을 보여 준다. 화면을 만들면 Screen 칸에 컴포넌트를 넣는다.
  */
-import { useEffect, type ComponentType } from 'react'
+import { lazy, Suspense, useEffect, type ComponentType } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import type { DeviceOut } from './api/types'
 import { ElderBackFrame } from './components/ElderUi'
@@ -10,40 +10,41 @@ import FamilyFrame, { SubFrame } from './components/FamilyFrame'
 import { useFetch } from './hooks/useFetch'
 import NotYet from './screens/NotYet'
 import NotFound from './screens/NotFound'
-import ELDER_ALBUM_001 from './screens/elder/ELDER_ALBUM_001'
-import ELDER_CHAT_001 from './screens/elder/ELDER_CHAT_001'
-import ELDER_CHAT_002 from './screens/elder/ELDER_CHAT_002'
-import ELDER_CONNECT_001 from './screens/elder/ELDER_CONNECT_001'
-import ELDER_DIARY_001 from './screens/elder/ELDER_DIARY_001'
-import ELDER_DIARY_002 from './screens/elder/ELDER_DIARY_002'
-import ELDER_DIARY_003 from './screens/elder/ELDER_DIARY_003'
-import ELDER_DIARY_004 from './screens/elder/ELDER_DIARY_004'
-import ELDER_FAMILY_001 from './screens/elder/ELDER_FAMILY_001'
-import ELDER_HOME_001 from './screens/elder/ELDER_HOME_001'
-import ELDER_MEMORY_001 from './screens/elder/ELDER_MEMORY_001'
-import ELDER_MIND_001 from './screens/elder/ELDER_MIND_001'
-import ELDER_MIND_002 from './screens/elder/ELDER_MIND_002'
-import ELDER_MOOD_002 from './screens/elder/ELDER_MOOD_002'
-import ELDER_RECALL_001 from './screens/elder/ELDER_RECALL_001'
-import ELDER_SETTING_001 from './screens/elder/ELDER_SETTING_001'
-import ACCOUNT_001 from './screens/family/ACCOUNT_001'
-import FDIARY_001 from './screens/family/FDIARY_001'
-import GROUP_001 from './screens/family/GROUP_001'
-import GROUP_002 from './screens/family/GROUP_002'
-import HOME_001 from './screens/family/HOME_001'
-import HOME_002 from './screens/family/HOME_002'
-import HOME_003 from './screens/family/HOME_003'
-import JOIN_001 from './screens/family/JOIN_001'
-import LOGIN_001 from './screens/family/LOGIN_001'
-import ME_001 from './screens/family/ME_001'
-import MEMORY_001 from './screens/family/MEMORY_001'
-import NOTI_001 from './screens/family/NOTI_001'
-import PHOTO_001 from './screens/family/PHOTO_001'
-import POLICY_001 from './screens/family/POLICY_001'
-import UPLOAD_001 from './screens/family/UPLOAD_001'
-import UPLOAD_002 from './screens/family/UPLOAD_002'
-import UPLOAD_003 from './screens/family/UPLOAD_003'
-import WEEKLY_001 from './screens/family/WEEKLY_001'
+
+const ELDER_ALBUM_001 = lazy(() => import('./screens/elder/ELDER_ALBUM_001'))
+const ELDER_CHAT_001 = lazy(() => import('./screens/elder/ELDER_CHAT_001'))
+const ELDER_CHAT_002 = lazy(() => import('./screens/elder/ELDER_CHAT_002'))
+const ELDER_CONNECT_001 = lazy(() => import('./screens/elder/ELDER_CONNECT_001'))
+const ELDER_DIARY_001 = lazy(() => import('./screens/elder/ELDER_DIARY_001'))
+const ELDER_DIARY_002 = lazy(() => import('./screens/elder/ELDER_DIARY_002'))
+const ELDER_DIARY_003 = lazy(() => import('./screens/elder/ELDER_DIARY_003'))
+const ELDER_DIARY_004 = lazy(() => import('./screens/elder/ELDER_DIARY_004'))
+const ELDER_FAMILY_001 = lazy(() => import('./screens/elder/ELDER_FAMILY_001'))
+const ELDER_HOME_001 = lazy(() => import('./screens/elder/ELDER_HOME_001'))
+const ELDER_MEMORY_001 = lazy(() => import('./screens/elder/ELDER_MEMORY_001'))
+const ELDER_MIND_001 = lazy(() => import('./screens/elder/ELDER_MIND_001'))
+const ELDER_MIND_002 = lazy(() => import('./screens/elder/ELDER_MIND_002'))
+const ELDER_MOOD_002 = lazy(() => import('./screens/elder/ELDER_MOOD_002'))
+const ELDER_RECALL_001 = lazy(() => import('./screens/elder/ELDER_RECALL_001'))
+const ELDER_SETTING_001 = lazy(() => import('./screens/elder/ELDER_SETTING_001'))
+const ACCOUNT_001 = lazy(() => import('./screens/family/ACCOUNT_001'))
+const FDIARY_001 = lazy(() => import('./screens/family/FDIARY_001'))
+const GROUP_001 = lazy(() => import('./screens/family/GROUP_001'))
+const GROUP_002 = lazy(() => import('./screens/family/GROUP_002'))
+const HOME_001 = lazy(() => import('./screens/family/HOME_001'))
+const HOME_002 = lazy(() => import('./screens/family/HOME_002'))
+const HOME_003 = lazy(() => import('./screens/family/HOME_003'))
+const JOIN_001 = lazy(() => import('./screens/family/JOIN_001'))
+const LOGIN_001 = lazy(() => import('./screens/family/LOGIN_001'))
+const ME_001 = lazy(() => import('./screens/family/ME_001'))
+const MEMORY_001 = lazy(() => import('./screens/family/MEMORY_001'))
+const NOTI_001 = lazy(() => import('./screens/family/NOTI_001'))
+const PHOTO_001 = lazy(() => import('./screens/family/PHOTO_001'))
+const POLICY_001 = lazy(() => import('./screens/family/POLICY_001'))
+const UPLOAD_001 = lazy(() => import('./screens/family/UPLOAD_001'))
+const UPLOAD_002 = lazy(() => import('./screens/family/UPLOAD_002'))
+const UPLOAD_003 = lazy(() => import('./screens/family/UPLOAD_003'))
+const WEEKLY_001 = lazy(() => import('./screens/family/WEEKLY_001'))
 
 export type ScreenDef = { id: string; path: string; title: string; Screen?: ComponentType }
 
@@ -134,18 +135,20 @@ const route = ({ id, path, title, Screen }: ScreenDef) => (
 
 export default function App() {
   return (
-    <Routes>
-      <Route element={<FamilyFrame />}>{SCREENS.filter((s) => TAB_SCREENS.has(s.id)).map(route)}</Route>
-      <Route element={<SubFrame />}>{SCREENS.filter((s) => SUB_SCREENS.has(s.id)).map(route)}</Route>
-      <Route element={<ElderBackFrame />}>{SCREENS.filter(isElderBacked).map(route)}</Route>
-      {SCREENS.filter((s) => !TAB_SCREENS.has(s.id) && !SUB_SCREENS.has(s.id) && !isElderBacked(s)).map(route)}
-      <Route path="/start" element={<Start />} />
-      {/* 11/23 옛 주소 — 올린 사진·가족 일기 쓰기·확인은 사진첩·오늘 소식으로 합쳐짐 */}
-      <Route path="/groups/:roomId/photos" element={<Navigate to="/photos" replace />} />
-      <Route path="/fdiary/*" element={<Navigate to="/fdiary" replace />} />
-      {/* 12/14 회상 마무리(ELDER_MEMORY_002)는 만들지 않음 — 마무리는 대화 화면 안, 다시 보기는 오늘 나눈 이야기 */}
-      <Route path="/elder/memory/:sessionId/done" element={<Navigate to="/elder/recall" replace />} />
-      <Route path="*" element={<NotFound />} />
-    </Routes>
+    <Suspense fallback={null}>
+      <Routes>
+        <Route element={<FamilyFrame />}>{SCREENS.filter((s) => TAB_SCREENS.has(s.id)).map(route)}</Route>
+        <Route element={<SubFrame />}>{SCREENS.filter((s) => SUB_SCREENS.has(s.id)).map(route)}</Route>
+        <Route element={<ElderBackFrame />}>{SCREENS.filter(isElderBacked).map(route)}</Route>
+        {SCREENS.filter((s) => !TAB_SCREENS.has(s.id) && !SUB_SCREENS.has(s.id) && !isElderBacked(s)).map(route)}
+        <Route path="/start" element={<Start />} />
+        {/* 11/23 옛 주소 — 올린 사진·가족 일기 쓰기·확인은 사진첩·오늘 소식으로 합쳐짐 */}
+        <Route path="/groups/:roomId/photos" element={<Navigate to="/photos" replace />} />
+        <Route path="/fdiary/*" element={<Navigate to="/fdiary" replace />} />
+        {/* 12/14 회상 마무리(ELDER_MEMORY_002)는 만들지 않음 — 마무리는 대화 화면 안, 다시 보기는 오늘 나눈 이야기 */}
+        <Route path="/elder/memory/:sessionId/done" element={<Navigate to="/elder/recall" replace />} />
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+    </Suspense>
   )
 }

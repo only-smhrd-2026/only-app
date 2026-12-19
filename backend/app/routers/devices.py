@@ -1,6 +1,6 @@
 """어르신 기기 연결(기기 쿠키 발급)·권한 저장. 기기 정보는 family_rooms 의 device_ 칸 (가족방당 1대, D38)."""
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Request, Response
 from sqlalchemy import select, update
 
 from app.config import now_kst
@@ -8,7 +8,7 @@ from app.deps import DB, CurrentDevice
 from app.errors import ApiError
 from app.models import FamilyRoom, Notification, RoomMember
 from app.schemas.rooms import DeviceConnectIn, DeviceOut, PermissionsIn
-from app.security import new_token, set_device_cookie, sha256_hex
+from app.security import invite_allowed, new_token, set_device_cookie, sha256_hex
 from app.services import push
 
 router = APIRouter(prefix="/devices", tags=["devices"])
@@ -66,7 +66,9 @@ def notify_family(
 
 
 @router.post("/connect", response_model=DeviceOut)
-def connect(body: DeviceConnectIn, response: Response, db: DB):
+def connect(body: DeviceConnectIn, request: Request, response: Response, db: DB):
+    if not invite_allowed(request.client.host if request.client else "unknown"):
+        raise ApiError(429, "TOO_MANY_ATTEMPTS", "잠시 후 다시 시도해 주세요")
     now = now_kst()
     raw = new_token()
     # 링크 소모 + 새 기기 등록을 UPDATE 한 문장으로 (동시 탭 2회 통과 방지, D16).

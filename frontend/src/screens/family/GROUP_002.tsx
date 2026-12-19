@@ -444,7 +444,7 @@ function RoomTab() {
             <>
               <p className="gr-lock">
                 <FamIcon name="lock" />
-                추억 사진을 3장 올리면 연결 링크를 보낼 수 있어요 (지금 {room.photo_count}장)
+                추억 사진을 1장 올리면 연결 링크를 보낼 수 있어요 (지금 {room.photo_count}장)
               </p>
               <Link className="fam-btn" to="/upload">
                 <FamIcon name="image" />
@@ -683,7 +683,7 @@ function RoomTab() {
                   <>
                     <p className="gr-warn">
                       <FamIcon name="lock" />
-                      추억 사진을 3장 올리면 만들 수 있어요 (지금 {room.photo_count}장)
+                      추억 사진을 1장 올리면 만들 수 있어요 (지금 {room.photo_count}장)
                     </p>
                     <Link className="fam-text-btn gr-to-upload" to="/upload"
                       onClick={(e) => (e.preventDefault(), leaveSheet(() => (close(), navigate('/upload'))))}>

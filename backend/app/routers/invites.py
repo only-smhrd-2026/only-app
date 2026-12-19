@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from sqlalchemy import or_, select
 
 from app.config import now_kst
@@ -11,7 +11,7 @@ from app.errors import ApiError
 from app.models import FamilyRoom, RoomMember, User
 from app.routers.rooms import INVITE_COLS, room_out
 from app.schemas.rooms import DeviceConnectIn, InviteAcceptIn, InviteStatusOut, RoomOut
-from app.security import sha256_hex
+from app.security import invite_allowed, sha256_hex
 
 router = APIRouter(prefix="/invites", tags=["invites"])
 
@@ -31,7 +31,9 @@ def _find(db, token: str, *, lock: bool = False) -> tuple[FamilyRoom, str, datet
 
 # 쓸 수 있는 링크 = 만료 전. 가족 링크는 7일 동안 여러 번, 기기 링크는 쓰는 순간 만료를 지금으로 바꿔 1회 (D16, D38)
 @router.post("/status", response_model=InviteStatusOut)
-def invite_status(body: DeviceConnectIn, db: DB):
+def invite_status(body: DeviceConnectIn, request: Request, db: DB):
+    if not invite_allowed(request.client.host if request.client else "unknown"):
+        raise ApiError(429, "TOO_MANY_ATTEMPTS", "잠시 후 다시 시도해 주세요")
     room, kind, expires_at = _find(db, body.token)
     # 초대한 사람 (11/23) — 링크를 누가 만들었는지는 저장하지 않아(D38) 방장. 탈퇴한 방장이면 null
     owner = db.get(User, room.owner_user_id)

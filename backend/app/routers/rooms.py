@@ -32,7 +32,7 @@ from app.services import push, storage
 
 router = APIRouter(prefix="/rooms", tags=["rooms"])
 
-ELDER_DEVICE_MIN_PHOTOS = 3
+ELDER_DEVICE_MIN_PHOTOS = 1
 # 링크 종류 → family_rooms 칸 (해시, 만료). 종류마다 링크 1개 (D38). routers/invites.py 도 쓴다
 INVITE_COLS = {
     "FAMILY": ("family_invite_hash", "family_invite_expires_at"),
@@ -165,7 +165,7 @@ def create_invite(room_id: int, body: InviteCreateIn, request: Request, user: Cu
     now = now_kst()
     if body.kind == "ELDER_DEVICE":
         if family_photo_count(db, room_id) < ELDER_DEVICE_MIN_PHOTOS:
-            raise ApiError(409, "NEED_PHOTOS", "사진을 3장 이상 올린 뒤에 어르신 기기를 연결할 수 있어요")
+            raise ApiError(409, "NEED_PHOTOS", "사진을 1장 이상 올린 뒤에 어르신 기기를 연결할 수 있어요")
         expires_at, path = now + timedelta(hours=24), "elder/connect"
     else:
         expires_at, path = now + timedelta(days=7), "join"

@@ -107,6 +107,7 @@ _signup_hits: dict[str, deque[float]] = defaultdict(deque)
 _account_failures: OrderedDict[str, deque[float]] = OrderedDict()
 _account_failure_lock = Lock()
 _stt_hits: dict[str, deque[float]] = defaultdict(deque)
+_invite_hits: dict[str, deque[float]] = defaultdict(deque)
 _family_ai_hits: dict[int, deque[float]] = defaultdict(deque)
 _speech_hits: dict[int, deque[float]] = defaultdict(deque)
 
@@ -176,6 +177,11 @@ def clear_integration_attempts(ip: str) -> None:
 def stt_allowed(ip: str) -> bool:
     """음성 인식은 부를 때마다 돈이 든다(리턴제로는 연결마다 최소 10초 과금). 같은 IP 에서 분당 상한까지만 (D46)."""
     return _allowed(_stt_hits[ip], STT_RATE_PER_MIN)
+
+
+def invite_allowed(ip: str) -> bool:
+    """초대 상태 조회·기기 연결에 대한 IP 분당 상한 — 무작위 토큰 대입 및 DB 부하 방어."""
+    return _allowed(_invite_hits[ip], 20)
 
 
 def family_ai_allowed(user_id: int) -> bool:
