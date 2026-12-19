@@ -48,7 +48,7 @@ const OTHER_NAME = { UCLA3: '외로움 체크', GAD7: '걱정 체크', SMCQ: '�
 const WEEK_NO = ['첫째', '둘째', '셋째', '넷째', '다섯째']
 // 아이폰 사파리 공유 버튼 자리는 버전마다 다르다 — 예전은 아래 줄, iOS 26 뒤는 주소창 왼쪽 ≡ 메뉴 안 (12/13 확인)
 const SAFARI_SHARE = '공유 버튼(아래쪽, 또는 주소창 옆 ≡ 메뉴 안)'
-const PHOTOS_FOR_LINK = 3 // 서버 ELDER_DEVICE_MIN_PHOTOS — 사진 3장이 있어야 폰 연결 링크를 준다
+const PHOTOS_FOR_LINK = 1 // 서버 ELDER_DEVICE_MIN_PHOTOS — 사진 1장만 있어도 폰 연결 링크를 준다
 
 // 'YYYY-MM-DD' 뒤에 T00:00:00 을 붙여야 날짜가 하루 밀리지 않는다
 const day = (ymd: string) => new Date(ymd + 'T00:00:00')

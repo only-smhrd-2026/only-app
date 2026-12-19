@@ -24,10 +24,14 @@ const MIC = `안녕하세요, 저는 꼬마심심이예요. 마이크로 말씀�
 const NOTIFY = '가족 소식이 오면 폰으로 알려 드릴게요. 이런 창이 뜨면 허용을 눌러 주세요.' // 11/30 점검 ⑤
 const FONT_ASK = '글자가 잘 보이세요? 제일 편한 크기를 눌러 주세요.'
 const CARE_NOTE = '힘든 말씀을 하시면 가족에게도 알려요.' // 마음 알림 동의 (D55·D94 — 전화 버튼은 없어서 '통화' 말은 뺌)
+const IN_APP_UA = /KAKAOTALK|NAVER|Line\/|Instagram|FBAN|FBAV/i
 
 export default function ELDER_CONNECT_001() {
   const nav = useNavigate()
   const token = window.location.hash.slice(1)
+  const [inApp] = useState(() => IN_APP_UA.test(navigator.userAgent))
+  const [bypassInApp, setBypassInApp] = useState(false)
+  const [android] = useState(() => /Android/i.test(navigator.userAgent))
   const [status, setStatus] = useState<InviteStatusOut>()
   const [error, setError] = useState<string | undefined>(
     token ? undefined : '링크가 올바르지 않아요. 가족에게 다시 받아 주세요.',
@@ -42,17 +46,20 @@ export default function ELDER_CONNECT_001() {
   const connected = useRef(false)
   const mic = useRef(false) // 마이크 허용 결과 — 알림 단계가 끝날 때 함께 서버에 알린다
   const name = status ? `${status.elder_name} 님` : ''
-  const guidance = error ?? {
-    invite: status
-      ? status.valid
-        ? `하루한장. ${name}, 가족이 초대했어요. ${CARE_NOTE} 아래 시작하기를 한 번 눌러 주세요.`
-        : '이 링크는 더 쓸 수 없어요. 가족에게 새 링크를 받아 주세요.'
-      : undefined,
-    permissions: MIC,
-    notify: NOTIFY,
-    font: FONT_ASK,
-    voice: undefined, // 아래에서 고정 안내 mp3 로
-  }[step]
+  const showInAppGuide = inApp && !bypassInApp && Boolean(status?.valid) && step === 'invite'
+  const guidance = error ?? (showInAppGuide
+    ? '카톡 안에서는 소리가 잘 안 들릴 수 있어요. 큰 인터넷 창으로 먼저 열어 주세요.'
+    : {
+        invite: status
+          ? status.valid
+            ? `하루한장. ${name}, 가족이 초대했어요. ${CARE_NOTE} 아래 시작하기를 한 번 눌러 주세요.`
+            : '이 링크는 더 쓸 수 없어요. 가족에게 새 링크를 받아 주세요.'
+          : undefined,
+        permissions: MIC,
+        notify: NOTIFY,
+        font: FONT_ASK,
+        voice: undefined, // 아래에서 고정 안내 mp3 로
+      }[step])
 
   useEffect(() => {
     if (!guidance) return
@@ -304,6 +311,33 @@ export default function ELDER_CONNECT_001() {
         <button type="button" className="elder-btn" onClick={() => void choose()} disabled={busy}>{busy ? '저장 중…' : '이 목소리로 할게요'}</button>
       </main>
     )
+
+  if (showInAppGuide) {
+    const chromeIntent = `intent://${window.location.host}${window.location.pathname}${window.location.hash}#Intent;scheme=https;package=com.android.chrome;end`
+    return (
+      <main className="elder elder--fit">
+        <h1>큰 인터넷 창으로 열어요</h1>
+        <div className="elder-greet">
+          <Sim face="hello" size={84} className="elder-sim" />
+          <Bub text="카톡 안에서는 소리가 잘 안 들릴 수 있어요. 큰 창으로 먼저 열어 주세요!" speed={0.9} className="elder-bub--tail" />
+        </div>
+        <div className="econ-inapp elder-grow">
+          <div className="econ-inapp-card">
+            <p><b>①</b> 오른쪽 아래(또는 위) <b>[ ⋮ ]</b> 또는 <b>[ ⋯ ]</b> 누르기</p>
+            <p><b>②</b> <b>[다른 브라우저로 열기]</b> 누르기</p>
+          </div>
+        </div>
+        {android && (
+          <a className="elder-btn" href={chromeIntent}>
+            큰 인터넷 창으로 열기
+          </a>
+        )}
+        <button type="button" className="econ-inapp-skip" onClick={() => setBypassInApp(true)}>
+          그냥 여기서 계속할게요
+        </button>
+      </main>
+    )
+  }
 
   return (
     <main className="elder elder--fit">

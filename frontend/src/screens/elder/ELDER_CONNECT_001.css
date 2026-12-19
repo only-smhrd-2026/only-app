@@ -9,3 +9,10 @@
 .econ-perm-cap { font-size: var(--elder-font-size-s); color: var(--elder-ink2); text-align: center; }
 .econ-perm-cap b { color: var(--elder-fg); }
 @media (prefers-reduced-motion: reduce) { .econ-perm-row i.yes::after { animation: none; } }
+
+/* 인앱 브라우저(카톡 등) 탈출 안내 — 1회용 토큰 소모 전에 외부 브라우저로 유도 */
+.econ-inapp { display: flex; align-items: center; justify-content: center; }
+.econ-inapp-card { box-sizing: border-box; width: 100%; padding: 20px; border-radius: 22px; background: var(--elder-card); box-shadow: var(--elder-sh2); display: grid; gap: 12px; font-size: var(--elder-font-size-s); line-height: 1.5; }
+.econ-inapp-card p { margin: 0; }
+.econ-inapp-card b { color: var(--elder-fg); }
+.econ-inapp-skip { min-height: 48px; border: 0; background: transparent; color: var(--elder-ink2); font-size: var(--elder-font-size-s); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
